@@ -5,11 +5,13 @@
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 $url = 'http://localhost:5175/design/today-v2.html'
+$icon = Join-Path $root 'design\assets\timetrace.ico'
 
-# URL 快捷方式内容（.url 文件，Windows 原生支持，双击即用默认浏览器打开）
+# URL 快捷方式内容（.url 文件，Windows 原生支持，双击即用默认浏览器打开；IconFile 指向时迹专属图标）
 $urlContent = @"
 [InternetShortcut]
 URL=$url
+IconFile=$icon
 IconIndex=0
 "@
 
@@ -27,5 +29,5 @@ foreach ($t in $targets) {
 }
 
 Write-Output ''
-Write-Output '完成。桌面/开始菜单/任务栏现在都有「时迹 · 今日」，点击即开实时页。'
-Write-Output '注：任务栏上的 .url 图标首次点击后可右键「固定到任务栏」获得钉住版。'
+Write-Output '完成。桌面/开始菜单/任务栏现在都有「时迹 · 今日」（专属时钟绿点图标），点击即开实时页。'
+Write-Output '注：若图标一时没刷新，是 Windows 图标缓存所致——注销重登或等几分钟即好。'
