@@ -36,7 +36,7 @@ async function awLive() {
         title: (cur.data?.title || '').slice(0, 60),
         url: cur.data?.url || null,
         since: new Date(start).toISOString(),
-        liveSec: Math.round((Date.now() - start) / 1000) + Math.round((cur.duration || 0)),
+        liveSec: Math.max(0, Math.round((Date.now() - start) / 1000)),
       };
     }
     // 今日实时聚合：直接从 AW 拉 24h 窗口事件，按 exe 聚合（实时版，不经 5 分钟同步延迟）
@@ -54,7 +54,12 @@ async function awLive() {
       total += s; blocks++;
     }
     out.today = { totalSec: Math.round(total), totalLabel: fmt(Math.round(total)), blocks, apps: [...map.entries()].sort((a,b)=>b[1]-a[1]).slice(0,8).map(([exe,sec])=>({ exe, sec: Math.round(sec), label: fmt(Math.round(sec)), pct: total?Math.round(sec*100/total):0 })) };
-    out.recent = day.slice(-8).reverse().map(e => ({ time: e.timestamp.slice(11,16), exe: e.data?.app||'—', title: (e.data?.title||'').slice(0,44), sec: Math.round(e.duration||0) }));
+    // AW 事件流按时间倒序返回（最新在前）：取头部 8 条才是「最近」；时刻转本机时区
+    out.recent = day.slice(0, 8).map(e => {
+      const t = new Date(e.timestamp);
+      const p = n => String(n).padStart(2, '0');
+      return { time: `${p(t.getHours())}:${p(t.getMinutes())}:${p(t.getSeconds())}`, exe: e.data?.app||'—', title: (e.data?.title||'').slice(0,44), sec: Math.round(e.duration||0) };
+    });
   }
   // 7 天（来自我们自己的库，有 afk 裁剪——历史准）
   try {
