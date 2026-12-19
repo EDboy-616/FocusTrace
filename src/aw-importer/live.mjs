@@ -6,22 +6,14 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import Database from 'better-sqlite3';
+import { detectApi, runSync, db, API } from './sync.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(__dirname, '..', '..');
 const PORT = 5175;
 const AW_BASE = process.env.AW_BASE || 'http://localhost:5600';
 
-let API = '/api/0';
-async function detectApi() {
-  for (const p of ['/api/0', '/api/1']) {
-    try { const r = await fetch(new URL(p + '/info', AW_BASE)); if (r.ok) { API = p; return; } } catch {}
-  }
-}
-await detectApi();
-
-const db = new Database(path.join(ROOT, 'data', 'events.db'), { readonly: true });
+const awRunning = await detectApi();
 const fmt = s => (s >= 3600 ? `${Math.floor(s/3600)}小时${Math.round(s%3600/60)}分` : s >= 60 ? `${Math.round(s/60)}分钟` : `${s}秒`);
 
 async function awLive() {
@@ -72,12 +64,22 @@ async function awLive() {
 }
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.json': 'application/json', '.js': 'text/javascript' };
+
+// 内嵌定时同步：每 5 分钟把 AW 数据抄进自己的库（取代独立的 TimeTrace-aw-sync 计划任务）
+let lastSync = { at: null, ok: null };
+async function syncTick() {
+  try { await runSync({ quiet: true }); lastSync = { at: new Date().toISOString(), ok: true }; }
+  catch { lastSync = { at: new Date().toISOString(), ok: false }; }
+}
+await syncTick();
+setInterval(syncTick, 5 * 60 * 1000);
 http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x');
   res.setHeader('Access-Control-Allow-Origin', '*');
   if (u.pathname === '/api/live') {
     try {
       const data = await awLive();
+      data.sync = lastSync;
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
       res.end(JSON.stringify(data));
     } catch (e) {

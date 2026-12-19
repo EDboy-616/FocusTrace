@@ -23,12 +23,11 @@ ActivityWatch（采集引擎，第三方的） → aw-importer（同步脚本）
 ## 开发
 
 ```powershell
-npx serve design   # 预览设计稿（localhost:端口）
-node src/aw-importer/sync.mjs   # 手动同步一次 AW → events（需本地 ActivityWatch 运行中）
-node src/aw-importer/status.mjs # 生成今日速览数据 → 刷新 design/today.html
+node src/aw-importer/live.mjs   # 实时服务（直读 AW + 内嵌每5分钟同步 + 托管速览页）→ localhost:5175
+node src/aw-importer/sync.mjs   # 手动同步一次 AW → events（也可被 live.mjs 内嵌调用）
 ```
 
-**新来的（或者换新电脑的）**：不用读英文文档，直接看 [docs/小白指南.md](docs/小白指南.md)——纯中文、每步带可复制的命令。想马上看今天用了啥：打开 `design/today.html`。
+**新来的（或者换新电脑的）**：不用读英文文档，直接看 [docs/小白指南.md](docs/小白指南.md)——纯中文、每步带可复制的命令。想马上看今天用了啥：开机后打开 `http://localhost:5175/design/today.html`。
 
 ## 红线（产品原则，实现不得违背）
 
