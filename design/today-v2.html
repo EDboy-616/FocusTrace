@@ -38,6 +38,17 @@
   .now .clock .k { font-size:11px; color:var(--ink2); margin-top:4px; letter-spacing:.1em; }
   .now.afk .clock .v { color:var(--afk); }
   .now.afk .app .bar-mark { background:var(--afk); }
+  /* 秒表在 tick：每秒一次轻微呼吸，暗示在走 */
+  .now .clock .v.live { animation:tickBreath 1s ease-in-out infinite; }
+  @keyframes tickBreath { 0%,100%{opacity:1} 50%{opacity:.82} }
+  /* 应用名切换淡入 */
+  .now .app.fresh { animation:fadeSlide .45s cubic-bezier(.2,.7,.3,1); }
+  /* 全局减少动态：所有动效归零 */
+  @media (prefers-reduced-motion: reduce) {
+    .breath i, .row .flow i.flow-live, .row.current .sw, .now .clock .v.live { animation:none !important; }
+    .row .n.entering, .now .app.fresh, .row.swapped { animation:none !important; }
+    .row .flow i, .row .sw { transition:none !important; }
+  }
 
   /* ── 第二问：这一天结束了，一共多少 ── */
   .total { margin-top:30px; display:flex; gap:clamp(14px, 3vw, 30px); align-items:baseline; flex-wrap:wrap; }
@@ -49,14 +60,24 @@
   /* ── 第三问：绝大部分时间花在哪儿（账行）── */
   .ledger { margin-top:26px; }
   .row { display:grid; grid-template-columns:22px minmax(72px, 120px) 1fr auto; gap:10px; align-items:center; padding:11px 0; border-bottom:1px dotted var(--hair); }
-  .row .sw { width:10px; height:10px; border-radius:50%; }
-  .row .n { font-size:15px; letter-spacing:.03em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .row .flow { position:relative; height:12px; }
+  .row .sw { width:10px; height:10px; border-radius:50%; transition:transform .4s, box-shadow .4s; }
+  .row.current .sw { box-shadow:0 0 0 3px rgba(46,139,87,.25); animation:swPulse 2.4s ease-in-out infinite; }
+  @keyframes swPulse { 0%,100%{box-shadow:0 0 0 3px rgba(46,139,87,.22)} 50%{box-shadow:0 0 0 6px rgba(46,139,87,.05)} }
+  .row .n { font-size:15px; letter-spacing:.03em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; transition:opacity .3s; }
+  .row .n.entering { animation:fadeSlide .5s cubic-bezier(.2,.7,.3,1); }
+  @keyframes fadeSlide { from { opacity:0; transform:translateX(-8px); } to { opacity:1; transform:none; } }
+  .row .flow { position:relative; height:12px; overflow:hidden; border-radius:0 4px 4px 0; }
   .row .flow i { position:absolute; left:0; top:0; bottom:0; border-radius:0 4px 4px 0; transition:width .7s cubic-bezier(.2,.7,.3,1); }
+  /* 第一名的活条：底纹流光（数据在涨，条子是活的） */
+  .row .flow i.flow-live { background-image:linear-gradient(100deg, rgba(255,255,255,0) 30%, rgba(255,255,255,.35) 50%, rgba(255,255,255,0) 70%); background-size:200% 100%; animation:stream 2.8s linear infinite; }
+  @keyframes stream { from { background-position:180% 0; } to { background-position:-20% 0; } }
   .row .flow .ghost { opacity:.22; }
   .row .t { font-variant-numeric:tabular-nums; font-size:14px; white-space:nowrap; text-align:right; min-width:64px; }
   .row .t small { display:block; font-size:11px; color:var(--ink2); text-align:right; }
   .row.top1 .n { font-weight:600; }
+  /* 名次变动涟漪：交换行短暂高亮 */
+  .row.swapped { animation:swapFlash 1.2s ease-out; }
+  @keyframes swapFlash { 0% { background:rgba(46,139,87,.10); } 100% { background:transparent; } }
 
   /* ── 呼吸带：当天节奏，一维时间轴 ── */
   .strip-wrap { margin-top:30px; }
@@ -152,6 +173,26 @@ const fmt = s => s>=3600 ? `${Math.floor(s/3600)}小时${Math.round(s%3600/60)}�
 const clock = s => `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
 const strip = n => (n||'—').replace(/\.exe$/i,'');
 let dayStartMs = new Date(new Date().setHours(0,0,0,0)).getTime();
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let prevOrder = null;      // 上一帧账行名次（检测名次交换→涟漪）
+let prevApp = null;        // 上一帧当前应用（检测切换→淡入）
+let totalAnim = null;      // 大数字滚动动画句柄
+
+function animateNumber(el, targetSec) {
+  // 大数字滚动：从当前显示值滚到新值（今天总量只增不减，动画柔和）
+  if (reduceMotion) { el.textContent = fmt(targetSec); return; }
+  const cur = el._sec || 0;
+  if (targetSec <= cur) { el.textContent = fmt(targetSec); el._sec = targetSec; return; }
+  if (totalAnim) cancelAnimationFrame(totalAnim);
+  const start = performance.now(), dur = 900, from = cur;
+  const step = t => {
+    const p = Math.min(1, (t - start) / dur);
+    const eased = 1 - Math.pow(1 - p, 3);
+    el.textContent = fmt(Math.round(from + (targetSec - from) * eased));
+    if (p < 1) totalAnim = requestAnimationFrame(step); else { el._sec = targetSec; totalAnim = null; }
+  };
+  totalAnim = requestAnimationFrame(step);
+}
 
 async function tick() {
   try {
@@ -173,23 +214,36 @@ async function tick() {
       now.classList.add('afk');
     } else if (d.current) {
       now.classList.remove('afk');
-      document.getElementById('nowApp').textContent = strip(d.current.exe);
+      const appEl = document.getElementById('nowApp');
+      const name = strip(d.current.exe);
+      // 应用切换检测：名字变了→淡入动画
+      if (prevApp && prevApp !== name) {
+        appEl.classList.remove('fresh'); void appEl.offsetWidth; appEl.classList.add('fresh');
+      }
+      prevApp = name;
+      appEl.textContent = name;
       document.getElementById('nowObj').textContent = d.current.title || '—';
-      document.getElementById('nowClock').textContent = clock(d.current.liveSec);
+      const clkEl = document.getElementById('nowClock');
+      clkEl.textContent = clock(d.current.liveSec);
+      clkEl.classList.add('live');
       sw.style.background = COLORS[0];
     }
 
     // 第二问 + 第三问（账行：实底=今日实况，可叠 ghost=均值，未来接）
     if (d.today) {
-      document.getElementById('todayTotal').textContent = d.today.totalLabel;
+      animateNumber(document.getElementById('todayTotal'), d.today.totalSec);
       document.getElementById('todayBlocks').textContent = d.today.blocks;
       document.getElementById('todayApps').textContent = d.today.apps.length;
       const max = d.today.apps[0]?.sec || 1;
+      const names = d.today.apps.map(a => strip(a.exe)).join('|');
+      // 名次交换检测：对比上一帧顺序
+      const swapped = prevOrder && prevOrder !== names;
+      prevOrder = names;
       document.getElementById('ledger').innerHTML = d.today.apps.map((a,i) => `
-        <div class="row ${i===0?'top1':''}">
-          <span class="sw" style="background:${COLORS[i%COLORS.length]}"></span>
+        <div class="row ${i===0?'top1':''} ${swapped ? 'swapped' : ''}">
+          <span class="sw ${i===0 && !reduceMotion ? 'current' : ''}" style="background:${COLORS[i%COLORS.length]}"></span>
           <span class="n">${strip(a.exe)}</span>
-          <div class="flow"><i style="width:${Math.max(1.5, a.sec*100/max)}%; background:${COLORS[i%COLORS.length]}"></i></div>
+          <div class="flow"><i class="${i===0 && !reduceMotion ? 'flow-live' : ''}" style="width:${Math.max(1.5, a.sec*100/max)}%; background:${COLORS[i%COLORS.length]}"></i></div>
           <div class="t">${a.label}<small>${a.pct}%</small></div>
         </div>`).join('');
     }
