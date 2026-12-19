@@ -22,7 +22,15 @@ npm install
 node src\aw-importer\live.mjs
 ```
 
-然后浏览器打开 **http://localhost:5175/design/today-v3.html** ——看到带秒表的「今日实时」页面就全通了。
+浏览器打开 [时迹 · 单日视图](http://localhost:5175/design/today-v4.html)。用「潮汐」看每小时的用时起伏，用「手札」按时间回顾一天，用「星轨」追溯各应用的使用轨迹，用「日轮」看时间分配。四个视图共用日期、时段和外观设置。
+
+右上角「设置」可选择明暗模式、皮肤、四档字号、启动视图和减少动态效果。偏好保存在当前浏览器。皮肤默认随视图配色，也可以指定统一的颜色。系统启用减少动态效果时优先遵循系统设置。数据来源可临时切换到[示例数据](http://localhost:5175/design/today-v4.html?demo)，普通链接默认使用本机记录。
+
+单日视图每分钟检查一次本机同步情况，页面隐藏时暂停检查。服务每 5 分钟同步一次，页面展示已同步到时迹的记录。明细显示到秒，按需显示窗口标题。应用图标优先使用本机 `reports/day-icons/` 下的可选 PNG，缺失时用首字母或首字代替。
+
+单日视图按浏览器当前时区显示。把鼠标悬停在日期上可查看时区及当天总长度。更换时区会重新划分本地日期，跨午夜的时间分别计入两天。夏令时回拨时，¹ 和 ² 分别标记第一次、第二次出现的同一钟点。统计使用真实经过的时长。最近几分钟的记录可能随窗口延长或空闲状态回填而增减。
+
+**核对已同步用时**　运行 `node scripts/check-day.mjs YYYY-MM-DD HH:mm`，默认按本机时区核对从当天起点到指定时分之前的记录。可追加 `--tz=Asia/Shanghai` 指定时区。省略时间可核对已结束的整天。脚本只读本机 ActivityWatch（5600）和时迹（5175）接口，不输出窗口标题。退出码 0 表示每段的应用、起止时间均匹配，1 表示存在差异，2 表示无法完成核对。核对结果衡量同步一致性，不能据此判断人的专注程度。
 
 **设为开机自启（可选，一次）**：管理员 PowerShell 里跑
 
@@ -39,7 +47,8 @@ schtasks /create /tn "TimeTrace-live" /tr "node.exe D:\你的路径\TimeTrace\sr
 
 | 想看什么 | 去哪看 |
 |---|---|
-| 今天用了啥（实时、带秒表） | `http://localhost:5175/design/today-v3.html` |
+| 按天回顾、按时段查看应用占比 | `http://localhost:5175/design/today-v4.html` |
+| 当前窗口和实时秒表（旧版） | `http://localhost:5175/design/today-v3.html` |
 | 采集员（AW）还在工作吗 | `http://localhost:5600`（AW 自带管理页） |
 | 想暂停记录（开会/演示） | 托盘 AW 小图标右键 → 暂停 |
 | 想彻底删除 | 停自启任务 + 删两个文件夹，零残留（见小白指南） |
@@ -49,7 +58,8 @@ schtasks /create /tn "TimeTrace-live" /tr "node.exe D:\你的路径\TimeTrace\sr
 ```
 ActivityWatch（采集，别人的成熟软件，只读）
    → aw-importer（本项目：live.mjs 实时服务 + 每5分钟同步进自己的 SQLite）
-      → today-v3.html（实时页面） → 攒够数据后：面积图日报（design/report-v3.html 定稿）
+      → /api/day → today-v4.html（已同步的单日记录，扣除已识别的空闲）
+      → /api/live → today-v3.html（实时页面）
 ```
 
 **改动边界红线**：AW 程序与数据**零改动、零 fork、零补丁**——我们只通过它公开的本机 API 只读数据。详见 [docs/边界与溯源.md](docs/边界与溯源.md)。
@@ -61,7 +71,7 @@ ActivityWatch（采集，别人的成熟软件，只读）
 | [docs/小白指南.md](docs/小白指南.md) | 纯中文保姆版：装机/日常/排障，每步带可复制命令 |
 | [docs/边界与溯源.md](docs/边界与溯源.md) | **改动边界红线**＋AW 上游同步流程＋资产溯源清单 |
 | [docs/产品设计.md](docs/产品设计.md) | 产品原则 / 功能 / 结构 / 报告与仪表盘定稿规格 |
-| [docs/技术实现.md](docs/技术实现.md) | 采集层 API 路线（M1 自研时的依据）＋同类项目调研 |
+| [docs/技术实现.md](docs/技术实现.md) | 开发路线与精度验收，依次推进同步精度、界面分析、Windows 封装和性能优化 |
 | [docs/开工前清单.md](docs/开工前清单.md) | M0 步骤 / 待拍板 / 设计遗留 |
 | [docs/构思草案.md](docs/构思草案.md) | 立项思考与已知坑 |
 | design/ | 概念稿（report-v3 为主形态定稿版） |
@@ -71,6 +81,7 @@ ActivityWatch（采集，别人的成熟软件，只读）
 ```powershell
 node src\aw-importer\live.mjs   # 实时服务（直读 AW + 内嵌每5分钟同步 + 托管速览页）
 node src\aw-importer\sync.mjs   # 手动同步一次 AW → events（live.mjs 已内嵌，一般不用手动）
+npm test                         # 隔离测试同步、数据库和时区计算
 npx serve design                # 只想看设计稿不启动服务时用
 ```
 
