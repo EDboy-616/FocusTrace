@@ -38,7 +38,8 @@ CREATE TABLE IF NOT EXISTS events (
   app_name TEXT,
   window_title TEXT,
   url_domain TEXT,
-  sync_source TEXT NOT NULL DEFAULT 'aw'
+  sync_source TEXT NOT NULL DEFAULT 'aw',
+  host TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS idx_events_start ON events(ts_start);
 CREATE TABLE IF NOT EXISTS sync_state (key TEXT PRIMARY KEY, value TEXT);
@@ -119,6 +120,7 @@ async function main() {
   }
 
   const inserts = [];
+  const HOST = process.env.COMPUTERNAME || 'unknown-host';
   for (const ev of winEvents) {
     const s = new Date(ev.timestamp).getTime();
     const dur = (ev.duration || 0) * 1000;
@@ -134,13 +136,14 @@ async function main() {
         app_name: ev.data?.app || null,
         window_title: (ev.data?.title || '').slice(0, 180),
         url_domain: domainOf(ev.data?.url),
+        host: HOST,
       });
     }
   }
 
   // 跨零点切块 + 同 (start) 幂等去重
   const tx = db.transaction(() => {
-    const stmt = db.prepare(`INSERT INTO events (ts_start, ts_end, exe, app_name, window_title, url_domain, sync_source) VALUES (@ts_start, @ts_end, @exe, @app_name, @window_title, @url_domain, 'aw')`);
+    const stmt = db.prepare(`INSERT INTO events (ts_start, ts_end, exe, app_name, window_title, url_domain, sync_source, host) VALUES (@ts_start, @ts_end, @exe, @app_name, @window_title, @url_domain, 'aw', @host)`);
     let n = 0;
     for (const r of inserts) {
       const s = new Date(r.ts_start).getTime(), e = new Date(r.ts_end).getTime();
