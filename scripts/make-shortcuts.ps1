@@ -4,7 +4,7 @@
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
-$url = 'http://localhost:5175/design/today-v2.html'
+$url = 'http://localhost:5175/design/today-v3.html'
 $icon = Join-Path $root 'design\assets\timetrace.ico'
 
 # URL 快捷方式内容（.url 文件，Windows 原生支持，双击即用默认浏览器打开；IconFile 指向时迹专属图标）

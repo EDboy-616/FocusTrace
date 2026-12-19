@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // live.mjs · 本地实时小服务：把 AW 实时事件流和今日聚合喂给速览页
-// 端口 5175，只监听 127.0.0.1，纯本机访问。读取 /design/today.html 时静态返回。
+// 端口 5175，只监听 127.0.0.1，纯本机访问。读取 /design/today-v3.html 时静态返回。
 // 用法：node src/aw-importer/live.mjs   （或计划任务开机自启）
 import http from 'node:http';
 import fs from 'node:fs';
@@ -101,4 +101,4 @@ http.createServer(async (req, res) => {
   }
   res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream' });
   fs.createReadStream(file).pipe(res);
-}).listen(PORT, '127.0.0.1', () => console.log(`时迹实时服务 → http://localhost:${PORT}/design/today.html`));
+}).listen(PORT, '127.0.0.1', () => console.log(`时迹实时服务 → http://localhost:${PORT}/design/today-v3.html`));

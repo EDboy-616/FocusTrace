@@ -22,7 +22,7 @@ npm install
 node src\aw-importer\live.mjs
 ```
 
-然后浏览器打开 **http://localhost:5175/design/today.html** ——看到带秒表的「今日实时」页面就全通了。
+然后浏览器打开 **http://localhost:5175/design/today-v3.html** ——看到带秒表的「今日实时」页面就全通了。
 
 **设为开机自启（可选，一次）**：管理员 PowerShell 里跑
 
@@ -39,7 +39,7 @@ schtasks /create /tn "TimeTrace-live" /tr "node.exe D:\你的路径\TimeTrace\sr
 
 | 想看什么 | 去哪看 |
 |---|---|
-| 今天用了啥（实时、带秒表） | `http://localhost:5175/design/today.html` |
+| 今天用了啥（实时、带秒表） | `http://localhost:5175/design/today-v3.html` |
 | 采集员（AW）还在工作吗 | `http://localhost:5600`（AW 自带管理页） |
 | 想暂停记录（开会/演示） | 托盘 AW 小图标右键 → 暂停 |
 | 想彻底删除 | 停自启任务 + 删两个文件夹，零残留（见小白指南） |
@@ -49,7 +49,7 @@ schtasks /create /tn "TimeTrace-live" /tr "node.exe D:\你的路径\TimeTrace\sr
 ```
 ActivityWatch（采集，别人的成熟软件，只读）
    → aw-importer（本项目：live.mjs 实时服务 + 每5分钟同步进自己的 SQLite）
-      → today.html（实时页面） → 攒够数据后：面积图日报（design/report-v3.html 定稿）
+      → today-v3.html（实时页面） → 攒够数据后：面积图日报（design/report-v3.html 定稿）
 ```
 
 **改动边界红线**：AW 程序与数据**零改动、零 fork、零补丁**——我们只通过它公开的本机 API 只读数据。详见 [docs/边界与溯源.md](docs/边界与溯源.md)。
