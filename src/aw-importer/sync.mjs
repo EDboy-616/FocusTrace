@@ -15,6 +15,18 @@ const DB_PATH = path.join(__dirname, '..', '..', 'data', 'events.db');
 const DEFAULT_BUCKET_WINDOW = 'aw-watcher-window_';
 const DEFAULT_BUCKET_AFK = 'aw-watcher-afk_';
 
+// aw-server（Flask）用 /api/1，aw-server-rust 用 /api/0——启动时探测一次
+let API = '/api/0';
+async function detectApi() {
+  for (const p of ['/api/0', '/api/1']) {
+    try {
+      const r = await fetch(new URL(p + '/info', AW_BASE));
+      if (r.ok) { API = p; return; }
+    } catch { /* try next */ }
+  }
+  throw new Error('ActivityWatch API 不可达（' + AW_BASE + '）——先启动 aw-server / aw-qt。');
+}
+
 const db = Database(fs.existsSync(DB_PATH) ? DB_PATH : (fs.mkdirSync(path.dirname(DB_PATH), { recursive: true }), DB_PATH));
 db.pragma('journal_mode = WAL');
 db.exec(`
@@ -34,7 +46,7 @@ CREATE TABLE IF NOT EXISTS sync_state (key TEXT PRIMARY KEY, value TEXT);
 
 // ---------- AW API ----------
 async function aw(path_, params) {
-  const url = new URL(path_, AW_BASE);
+  const url = new URL(API + path_, AW_BASE);
   if (params) url.search = new URLSearchParams(params).toString();
   const res = await fetch(url);
   if (!res.ok) throw new Error(`AW ${res.status} ${path_}`);
@@ -42,7 +54,7 @@ async function aw(path_, params) {
 }
 
 async function getBuckets() {
-  const buckets = await aw('/api/1/buckets/');
+  const buckets = await aw('/buckets/');
   const win = Object.keys(buckets).find(k => k.startsWith(DEFAULT_BUCKET_WINDOW) && k.includes('windows') || k.startsWith(DEFAULT_BUCKET_WINDOW));
   const afk = Object.keys(buckets).find(k => k.startsWith(DEFAULT_BUCKET_AFK));
   if (!win) throw new Error('未找到 aw-watcher-window 桶——ActivityWatch 在运行吗？');
@@ -51,7 +63,7 @@ async function getBuckets() {
 
 async function getEvents(bucketId, sinceISO) {
   // -limit 取最近事件；AW 返回按时间倒序
-  const evts = await aw(`/api/1/buckets/${encodeURIComponent(bucketId)}/events`, { limit: 10000, end: null });
+  const evts = await aw(`/buckets/${encodeURIComponent(bucketId)}/events`, { limit: 10000 });
   return evts.filter(e => !sinceISO || e.timestamp >= sinceISO);
 }
 
@@ -79,6 +91,7 @@ function domainOf(url) {
 }
 
 async function main() {
+  await detectApi();
   const { win, afk } = await getBuckets();
 
   // 增量：从上次同步点开始；首次默认今天+昨天
