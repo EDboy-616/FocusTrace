@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>时迹 · 2026-12-18 昨日</title>
+<style>
+  :root {
+    color-scheme: light;
+    --surface: #ffffff;
+    --plane: #f9f9f9;
+    --ink-1: #191919;
+    --ink-2: #666666;
+    --hairline: #e7e7e7;
+    --axis: #c2c2c2;
+    --ring: rgba(11,11,11,0.10);
+    --c-focus: #257de0;   /* 专注创作 */
+    --c-comm:  #f47230;   /* 沟通 */
+    --c-info:  #00b894;   /* 信息浏览 */
+    --c-play:  #f2a600;   /* 消遣 */
+    --c-tool:  #ee7fac;   /* 事务工具 */
+    --c-life:  #008a17;   /* 生活 */
+    --c-other: #9c9c9c;   /* 其他（上下文灰） */
+    --idle:    #e7e7e7;   /* 空闲隙 */
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+    background: var(--plane);
+    color: var(--ink-1);
+    line-height: 1.5;
+  }
+  .sheet {
+    max-width: 720px;
+    margin: 0 auto;
+    background: var(--surface);
+    min-height: 100vh;
+    padding: 0 0 48px;
+  }
+  .inner { padding: 0 44px; }
+
+  /* ── 头 ───────────────────────────── */
+  header { padding: 56px 44px 0; }
+  .date-row {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    border-bottom: 2px solid var(--ink-1);
+    padding-bottom: 18px;
+  }
+  .date-row .dow {
+    font-size: 13px;
+    color: var(--ink-2);
+    letter-spacing: 0.35em;
+  }
+  h1 { font-size: 40px; font-weight: 700; letter-spacing: 0.02em; }
+  .verdict {
+    margin-top: 22px;
+    font-size: 17px;
+    line-height: 1.7;
+    max-width: 34em;
+  }
+  .verdict strong { font-weight: 600; }
+
+  /* ── 英雄色带 ─────────────────────── */
+  .hero { margin-top: 44px; }
+  .band {
+    display: flex;
+    height: 64px;
+    border-radius: 6px;
+    overflow: hidden;
+  }
+  .band i { display: block; height: 100%; }
+  .band .idle { background: repeating-linear-gradient(135deg, var(--idle), var(--idle) 3px, var(--surface) 3px, var(--surface) 6px); }
+  .scale {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 10px;
+    font-size: 12px;
+    color: var(--ink-2);
+    font-variant-numeric: tabular-nums;
+  }
+  .scale span { position: relative; }
+  .scale span::before {
+    content: "";
+    position: absolute;
+    top: -6px; left: 0;
+    width: 1px; height: 4px;
+    background: var(--axis);
+  }
+  .mini-stats {
+    display: flex;
+    gap: 0;
+    margin-top: 28px;
+    border-top: 1px solid var(--hairline);
+  }
+  .mini-stats div {
+    flex: 1;
+    padding: 14px 0 0;
+    border-left: 1px solid var(--hairline);
+    padding-left: 18px;
+  }
+  .mini-stats div:first-child { border-left: none; padding-left: 0; }
+  .mini-stats .v { font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .mini-stats .k { font-size: 12px; color: var(--ink-2); margin-top: 2px; }
+
+  /* ── 段落通用 ─────────────────────── */
+  section { margin-top: 52px; }
+  h2 {
+    font-size: 15px;
+    font-weight: 650;
+    letter-spacing: 0.12em;
+    color: var(--ink-2);
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--hairline);
+    margin-bottom: 20px;
+  }
+  h2 .en { font-weight: 400; margin-left: 10px; font-size: 12px; letter-spacing: 0.08em; color: var(--axis); }
+
+  /* ── 类目条 ───────────────────────── */
+  .cat-row {
+    display: grid;
+    grid-template-columns: 92px 1fr 118px;
+    gap: 14px;
+    align-items: center;
+    padding: 9px 0;
+  }
+  .cat-name { font-size: 14px; white-space: nowrap; }
+  .cat-bar-track { position: relative; height: 22px; }
+  .cat-bar {
+    position: absolute; inset: 0 auto 0 0;
+    border-radius: 0 4px 4px 0;
+    min-width: 3px;
+  }
+  .cat-val { font-size: 13px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .cat-val .delta { display: block; font-size: 11px; color: var(--ink-2); }
+  .cat-val .delta.big { color: var(--ink-1); font-weight: 600; }
+
+  /* ── Top 榜 ───────────────────────── */
+  .tops { display: grid; grid-template-columns: 1fr 1fr; gap: 36px; }
+  .tops h3 { font-size: 13px; color: var(--ink-2); font-weight: 600; margin-bottom: 12px; }
+  .top-item {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    padding: 7px 0;
+    border-bottom: 1px solid var(--hairline);
+    font-size: 14px;
+  }
+  .top-item .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; align-self: center; }
+  .top-item .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .top-item .t { font-variant-numeric: tabular-nums; color: var(--ink-1); white-space: nowrap; }
+  .top-item .t small { color: var(--ink-2); font-weight: 400; margin-left: 4px; font-size: 11px; }
+
+  /* ── 专注块 ───────────────────────── */
+  .focus-note { font-size: 14px; color: var(--ink-2); margin-bottom: 16px; }
+  .focus-item {
+    display: grid;
+    grid-template-columns: 108px 1fr auto;
+    gap: 14px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--hairline);
+    font-size: 14px;
+    align-items: baseline;
+  }
+  .focus-item .time { font-variant-numeric: tabular-nums; color: var(--ink-2); font-size: 13px; }
+  .focus-item .app { display: flex; align-items: center; gap: 8px; }
+  .focus-item .dur { font-variant-numeric: tabular-nums; font-weight: 600; }
+
+  /* ── 周趋势 ───────────────────────── */
+  .week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; align-items: end; height: 120px; margin-top: 6px; }
+  .week .day { display: flex; flex-direction: column; justify-content: flex-end; height: 100%; gap: 0; }
+  .week .day i { display: block; width: 100%; }
+  .week .day i + i { border-top: 2px solid var(--surface); }
+  .week .lbl { text-align: center; font-size: 11px; color: var(--ink-2); margin-top: 8px; }
+  .week-cap { font-size: 12px; color: var(--ink-2); margin-top: 4px; }
+
+  /* ── 尾 ───────────────────────────── */
+  footer { margin-top: 56px; padding: 0 44px; }
+  .pending {
+    border: 1px solid var(--ring);
+    border-left: 3px solid var(--c-other);
+    padding: 14px 18px;
+    font-size: 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+  }
+  .pending b { font-weight: 600; }
+  .pending .act { font-size: 13px; color: var(--ink-2); white-space: nowrap; }
+  .sig {
+    margin-top: 36px;
+    padding-top: 16px;
+    border-top: 2px solid var(--ink-1);
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--ink-2);
+  }
+
+  @media (max-width: 640px) {
+    .inner, header, footer { padding-left: 24px; padding-right: 24px; }
+    .tops { grid-template-columns: 1fr; }
+    h1 { font-size: 32px; }
+    .cat-row { grid-template-columns: 76px 1fr 96px; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .band i { animation: grow 0.9s cubic-bezier(0.2,0.7,0.3,1) backwards; }
+    .cat-bar { animation: grow 0.7s cubic-bezier(0.2,0.7,0.3,1) backwards; }
+  }
+  @keyframes grow { from { transform: scaleX(0); transform-origin: left; } }
+</style>
+</head>
+<body>
+<div class="sheet">
+
+  <header>
+    <div class="date-row">
+      <h1>12月18日</h1>
+      <span class="dow">星期四 · 昨日</span>
+    </div>
+    <p class="verdict">
+      屏显 <strong>7 小时 42 分</strong>，比近 7 日均值多 34 分钟。下午的消遣比平时多出
+      <strong>50 分钟</strong>——多半在 B 站；上午倒是有一次近两小时的专注。
+    </p>
+  </header>
+
+  <div class="inner">
+
+    <!-- 英雄区：一天的颜色 -->
+    <div class="hero">
+      <div class="band" role="img" aria-label="08:00 至 23:00 的一日类目色带，灰色斜纹为空闲">
+        <i style="flex:210; background:var(--c-focus)"></i>
+        <i class="idle" style="flex:26"></i>
+        <i style="flex:34; background:var(--c-comm)"></i>
+        <i style="flex:12; background:var(--c-info)"></i>
+        <i class="idle" style="flex:56"></i>
+        <i style="flex:23; background:var(--c-focus)"></i>
+        <i style="flex:41; background:var(--c-play)"></i>
+        <i class="idle" style="flex:14"></i>
+        <i style="flex:18; background:var(--c-comm)"></i>
+        <i style="flex:64; background:var(--c-focus)"></i>
+        <i style="flex:11; background:var(--c-life)"></i>
+        <i class="idle" style="flex:38"></i>
+        <i style="flex:47; background:var(--c-play)"></i>
+        <i class="idle" style="flex:31"></i>
+        <i style="flex:22; background:var(--c-info)"></i>
+        <i style="flex:9;  background:var(--c-tool)"></i>
+        <i class="idle" style="flex:104"></i>
+      </div>
+      <div class="scale">
+        <span>08:00</span><span>10:00</span><span>12:00</span><span>14:00</span>
+        <span>16:00</span><span>18:00</span><span>20:00</span><span>23:00</span>
+      </div>
+      <div class="mini-stats">
+        <div><div class="v">2h 24m</div><div class="k">空闲</div></div>
+        <div><div class="v">63</div><div class="k">切换次数</div></div>
+        <div><div class="v">1h 52m</div><div class="k">最长专注块</div></div>
+        <div><div class="v">3 段</div><div class="k">专注块（≥25 分钟）</div></div>
+      </div>
+    </div>
+
+    <!-- 时间去哪了 -->
+    <section>
+      <h2>时间去哪了<span class="en">CATEGORIES</span></h2>
+      <div class="cat-row">
+        <div class="cat-name">专注创作</div>
+        <div class="cat-bar-track"><div class="cat-bar" style="width:88%; background:var(--c-focus)"></div></div>
+        <div class="cat-val">3h 47m <span class="delta">+38m 较均值</span></div>
+      </div>
+      <div class="cat-row">
+        <div class="cat-name">消遣</div>
+        <div class="cat-bar-track"><div class="cat-bar" style="width:60%; background:var(--c-play)"></div></div>
+        <div class="cat-val">2h 35m <span class="delta big">+50m 较均值</span></div>
+      </div>
+      <div class="cat-row">
+        <div class="cat-name">沟通</div>
+        <div class="cat-bar-track"><div class="cat-bar" style="width:22%; background:var(--c-comm)"></div></div>
+        <div class="cat-val">58m <span class="delta">−12m</span></div>
+      </div>
+      <div class="cat-row">
+        <div class="cat-name">信息浏览</div>
+        <div class="cat-bar-track"><div class="cat-bar" style="width:16%; background:var(--c-info)"></div></div>
+        <div class="cat-val">39m <span class="delta">−9m</span></div>
+      </div>
+      <div class="cat-row">
+        <div class="cat-name">生活</div>
+        <div class="cat-bar-track"><div class="cat-bar" style="width:5%; background:var(--c-life)"></div></div>
+        <div class="cat-val">11m <span class="delta">+4m</span></div>
+      </div>
+      <div class="cat-row">
+        <div class="cat-name">事务工具</div>
+        <div class="cat-bar-track"><div class="cat-bar" style="width:4%; background:var(--c-tool)"></div></div>
+        <div class="cat-val">9m <span class="delta">−3m</span></div>
+      </div>
+      <div class="cat-row">
+        <div class="cat-name">其他</div>
+        <div class="cat-bar-track"><div class="cat-bar" style="width:2%; background:var(--c-other)"></div></div>
+        <div class="cat-val">6m</div>
+      </div>
+    </section>
+
+    <!-- 应用与域名 -->
+    <section>
+      <h2>应用与域名<span class="en">TOP APPS · DOMAINS</span></h2>
+      <div class="tops">
+        <div>
+          <h3>应用</h3>
+          <div class="top-item"><span class="dot" style="background:var(--c-focus)"></span><span class="name">VS Code — 时迹/docs</span><span class="t">2h 41m</span></div>
+          <div class="top-item"><span class="dot" style="background:var(--c-play)"></span><span class="name">哔哩哔哩</span><span class="t">1h 47m</span></div>
+          <div class="top-item"><span class="dot" style="background:var(--c-focus)"></span><span class="name">Obsidian</span><span class="t">58m</span></div>
+          <div class="top-item"><span class="dot" style="background:var(--c-comm)"></span><span class="name">微信</span><span class="t">44m</span></div>
+          <div class="top-item"><span class="dot" style="background:var(--c-info)"></span><span class="name">Edge</span><span class="t">39m</span></div>
+          <div class="top-item"><span class="dot" style="background:var(--c-comm)"></span><span class="name">邮件</span><span class="t">14m</span></div>
+        </div>
+        <div>
+          <h3>浏览器域名（Edge 内部）</h3>
+          <div class="top-item"><span class="dot" style="background:var(--c-info)"></span><span class="name">github.com</span><span class="t">14m <small>36%</small></span></div>
+          <div class="top-item"><span class="dot" style="background:var(--c-info)"></span><span class="name">stackoverflow.com</span><span class="t">9m <small>23%</small></span></div>
+          <div class="top-item"><span class="dot" style="background:var(--c-play)"></span><span class="name">bilibili.com</span><span class="t">8m <small>21%</small></span></div>
+          <div class="top-item"><span class="dot" style="background:var(--c-info)"></span><span class="name">zhihu.com</span><span class="t">5m <small>13%</small></span></div>
+          <div class="top-item"><span class="dot" style="background:var(--c-other)"></span><span class="name">其余 6 个域名</span><span class="t">3m</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 专注块 -->
+    <section>
+      <h2>专注块<span class="en">FOCUS BLOCKS</span></h2>
+      <p class="focus-note">三段专注全部给了 VS Code——今天没有一段阅读专注。</p>
+      <div class="focus-item"><span class="time">09:04 – 10:56</span><span class="app"><span class="dot" style="width:9px;height:9px;border-radius:50%;background:var(--c-focus)"></span>VS Code — 时迹/docs</span><span class="dur">1h 52m</span></div>
+      <div class="focus-item"><span class="time">13:20 – 13:51</span><span class="app"><span class="dot" style="width:9px;height:9px;border-radius:50%;background:var(--c-focus)"></span>VS Code — 时迹/docs</span><span class="dur">31m</span></div>
+      <div class="focus-item"><span class="time">20:02 – 20:29</span><span class="app"><span class="dot" style="width:9px;height:9px;border-radius:50%;background:var(--c-focus)"></span>Obsidian — 人物卡</span><span class="dur">27m</span></div>
+    </section>
+
+    <!-- 周趋势 -->
+    <section>
+      <h2>最近 7 天<span class="en">WEEK</span></h2>
+      <div class="week">
+        <div class="day"><i style="height:24%; background:var(--c-focus)"></i><i style="height:7%; background:var(--c-comm)"></i><i style="height:6%; background:var(--c-info)"></i><i style="height:9%; background:var(--c-play)"></i><div class="lbl">五 12</div></div>
+        <div class="day"><i style="height:30%; background:var(--c-focus)"></i><i style="height:8%; background:var(--c-comm)"></i><i style="height:10%; background:var(--c-info)"></i><i style="height:6%; background:var(--c-play)"></i><div class="lbl">六 13</div></div>
+        <div class="day"><i style="height:20%; background:var(--c-focus)"></i><i style="height:6%; background:var(--c-comm)"></i><i style="height:8%; background:var(--c-info)"></i><i style="height:16%; background:var(--c-play)"></i><div class="lbl">日 14</div></div>
+        <div class="day"><i style="height:38%; background:var(--c-focus)"></i><i style="height:9%; background:var(--c-comm)"></i><i style="height:7%; background:var(--c-info)"></i><i style="height:5%; background:var(--c-play)"></i><div class="lbl">一 15</div></div>
+        <div class="day"><i style="height:34%; background:var(--c-focus)"></i><i style="height:10%; background:var(--c-comm)"></i><i style="height:9%; background:var(--c-info)"></i><i style="height:7%; background:var(--c-play)"></i><div class="lbl">二 16</div></div>
+        <div class="day"><i style="height:31%; background:var(--c-focus)"></i><i style="height:8%; background:var(--c-comm)"></i><i style="height:8%; background:var(--c-info)"></i><i style="height:10%; background:var(--c-play)"></i><div class="lbl">三 17</div></div>
+        <div class="day"><i style="height:36%; background:var(--c-focus)"></i><i style="height:7%; background:var(--c-comm)"></i><i style="height:6%; background:var(--c-info)"></i><i style="height:14%; background:var(--c-play)"></i><div class="lbl">四 18</div></div>
+      </div>
+      <p class="week-cap">柱高＝屏显时长，分段＝类目。窗口为 12–18 日，含昨日、不含今日。</p>
+    </section>
+  </div>
+
+  <footer>
+    <div class="pending">
+      <span><b>2 个应用待归类</b> — pxssh.exe、Lark Meeting</span>
+      <span class="act">仪表盘 → 规则页，各 10 秒</span>
+    </div>
+    <div class="sig">
+      <span>时迹 TimeTrace · 数据未离开这台电脑</span>
+      <span>生成于 2026-12-19 08:05</span>
+    </div>
+  </footer>
+
+</div>
+</body>
+</html>

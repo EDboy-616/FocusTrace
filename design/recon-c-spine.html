@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>重构 R3 · 垂直脊柱（一天从上往下长）</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg:#ffffff; --ink:#191919; --ink2:#666666; --line:#e7e7e7; --axis:#c2c2c2;
+    --f:#257de0; --c:#f47230; --i:#00b894; --p:#f2a600; --t:#ee7fac; --l:#008a17; --o:#9c9c9c;
+  }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:#f9f9f9; color:var(--ink); font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif; line-height:1.5; }
+  .sheet { max-width:860px; margin:0 auto; background:var(--bg); min-height:100vh; padding-bottom:56px; }
+
+  header { padding:56px 48px 28px; border-bottom:2px solid var(--ink); display:flex; justify-content:space-between; align-items:flex-start; }
+  h1 { font-size:28px; font-weight:700; }
+  h1 small { display:block; font-size:13px; font-weight:400; color:var(--ink2); margin-top:6px; letter-spacing:.08em; }
+  .total { text-align:right; }
+  .total .v { font-size:40px; font-weight:700; font-variant-numeric:tabular-nums; line-height:1; }
+  .total .k { font-size:12px; color:var(--ink2); margin-top:6px; }
+  .total .k b { color:var(--ink); }
+
+  /* ── 脊柱主舞台 ── */
+  .stage { display:grid; grid-template-columns: 56px 30px 1fr; margin-top:40px; padding:0 48px; }
+  .hours { display:flex; flex-direction:column; justify-content:space-between; text-align:right; font-size:11px; color:var(--axis); font-variant-numeric:tabular-nums; padding:6px 8px 6px 0; height:960px; }
+  .hours span { position:relative; top:-7px; }
+
+  .spine { position:relative; width:30px; height:960px; }
+  .spine .rail { position:absolute; left:50%; top:0; bottom:0; width:2px; margin-left:-1px; background:var(--line); }
+  .seg { position:absolute; left:50%; width:30px; margin-left:-15px; border-radius:6px; }
+  .seg.idle { width:4px; margin-left:-2px; background:var(--line); border-radius:2px; }
+  .seg.now { box-shadow:0 0 0 3px rgba(37,125,224,.18); }
+
+  /* 事件卡：绝对定位在右栏 */
+  .lane { position:relative; height:960px; }
+  .card { position:absolute; left:0; right:0; display:flex; align-items:flex-start; gap:12px; }
+  .card .sw { width:10px; height:10px; border-radius:3px; margin-top:5px; flex:none; }
+  .card .body { min-width:0; }
+  .card .app { font-size:14px; font-weight:600; }
+  .card .time { font-size:11px; color:var(--ink2); font-variant-numeric:tabular-nums; margin-top:2px; }
+  .card .note { font-size:12px; color:var(--ink2); margin-top:3px; line-height:1.55; }
+  .card .dur { font-size:12px; font-variant-numeric:tabular-nums; color:var(--ink); background:#f2f2f2; border-radius:3px; padding:2px 7px; margin-top:6px; display:inline-block; }
+
+  .card.focus-card .app { color:var(--f); }
+  .card.focus-card .dur { background:rgba(37,125,224,.09); }
+
+  /* 脊柱下的当日汇总条 */
+  .sum { display:grid; grid-template-columns:repeat(6, 1fr); gap:4px; margin:44px 48px 0; }
+  .sum .cell2 { border-top:3px solid var(--c-col,var(--axis)); padding-top:10px; }
+  .sum .v { font-size:17px; font-weight:650; font-variant-numeric:tabular-nums; }
+  .sum .k { font-size:11px; color:var(--ink2); margin-top:2px; }
+
+  section { margin-top:50px; padding:0 48px; }
+  h2 { font-size:14px; font-weight:650; letter-spacing:.12em; color:var(--ink2); padding-bottom:10px; border-bottom:1px solid var(--line); margin-bottom:18px; }
+
+  .week { display:grid; grid-template-columns:repeat(7, 1fr); gap:10px; align-items:end; height:100px; }
+  .week .day { display:flex; flex-direction:column; justify-content:flex-end; height:100%; }
+  .week .day i { display:block; width:100%; }
+  .week .day i + i { border-top:2px solid var(--bg); }
+  .week .lbl { text-align:center; font-size:11px; color:var(--ink2); margin-top:8px; }
+
+  footer { margin-top:56px; padding:0 48px; }
+  .sig { border-top:2px solid var(--ink); padding-top:16px; display:flex; justify-content:space-between; font-size:12px; color:var(--ink2); }
+
+  @media (max-width:860px) {
+    header, section, footer, .stage, .sum { padding-left:20px; padding-right:20px; margin-left:0; margin-right:0; }
+    .sum { margin:44px 20px 0; }
+    .hours { display:none; }
+    .stage { grid-template-columns:30px 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="sheet">
+
+  <header>
+    <h1>12月18日<small>星期四 · 昨日 — 一天从上往下长</small></h1>
+    <div class="total">
+      <div class="v">7:42</div>
+      <div class="k">屏显 · 较 7 日均值 <b>+34 分钟</b></div>
+    </div>
+  </header>
+
+  <div class="stage">
+    <div class="hours">
+      <span>08:00</span><span>10:00</span><span>12:00</span><span>14:00</span>
+      <span>16:00</span><span>18:00</span><span>20:00</span><span>22:00</span>
+    </div>
+
+    <div class="spine">
+      <div class="rail"></div>
+      <!-- 08:00=0px，每 2h=123px -->
+      <div class="seg" style="top:8px;    height:130px; background:var(--f)"></div>
+      <div class="seg idle" style="top:142px; height:16px"></div>
+      <div class="seg" style="top:162px; height:21px; background:var(--c)"></div>
+      <div class="seg" style="top:185px; height:7px; background:var(--i)"></div>
+      <div class="seg idle" style="top:196px; height:34px"></div>
+      <div class="seg" style="top:234px; height:14px; background:var(--f)"></div>
+      <div class="seg" style="top:250px; height:25px; background:var(--p)"></div>
+      <div class="seg idle" style="top:279px; height:9px"></div>
+      <div class="seg" style="top:291px; height:11px; background:var(--c)"></div>
+      <div class="seg now" style="top:304px; height:40px; background:var(--f)"></div>
+      <div class="seg" style="top:347px; height:7px; background:var(--l)"></div>
+      <div class="seg idle" style="top:357px; height:23px"></div>
+      <div class="seg" style="top:383px; height:29px; background:var(--p)"></div>
+      <div class="seg idle" style="top:415px; height:19px"></div>
+      <div class="seg" style="top:437px; height:14px; background:var(--i)"></div>
+      <div class="seg" style="top:453px; height:6px; background:var(--t)"></div>
+      <div class="seg idle" style="top:461px; height:520px"></div>
+    </div>
+
+    <div class="lane">
+      <div class="card" style="top:6px">
+        <span class="sw" style="background:var(--f)"></span>
+        <div class="body">
+          <div class="app focus-card" style="color:var(--f)">专注块 · VS Code — 时迹/docs</div>
+          <div class="time">09:04 – 10:56 · 1h 52m</div>
+          <div class="note">当日最长专注。三段专注全部给了代码，没有一段阅读专注。</div>
+          <span class="dur">1h 52m</span>
+        </div>
+      </div>
+      <div class="card" style="top:160px">
+        <span class="sw" style="background:var(--c)"></span>
+        <div class="body">
+          <div class="app">微信</div>
+          <div class="time">11:22 起 · 21m</div>
+        </div>
+      </div>
+      <div class="card" style="top:194px">
+        <span class="sw" style="background:var(--i)"></span>
+        <div class="body">
+          <div class="app">Edge</div>
+          <div class="time">11:50 起 · 7m · github.com / stackoverflow.com</div>
+        </div>
+      </div>
+      <div class="card" style="top:232px">
+        <span class="sw" style="background:var(--f)"></span>
+        <div class="body">
+          <div class="app focus-card" style="color:var(--f)">专注块 · VS Code — 时迹/docs</div>
+          <div class="time">13:20 – 13:51 · 31m</div>
+          <span class="dur">31m</span>
+        </div>
+      </div>
+      <div class="card" style="top:268px">
+        <span class="sw" style="background:var(--p)"></span>
+        <div class="body">
+          <div class="app">哔哩哔哩</div>
+          <div class="time">13:58 起 · 25m</div>
+          <div class="note">下午消遣从这里开始，比平时多出的 50 分钟主要在这。</div>
+        </div>
+      </div>
+      <div class="card" style="top:302px">
+        <span class="sw" style="background:var(--f)"></span>
+        <div class="body">
+          <div class="app focus-card" style="color:var(--f)">专注块 · VS Code — 时迹/docs</div>
+          <div class="time">14:18 – 15:04 · 40m（当日第三段）</div>
+        </div>
+      </div>
+      <div class="card" style="top:345px">
+        <span class="sw" style="background:var(--l)"></span>
+        <div class="body">
+          <div class="app">网易云音乐</div>
+          <div class="time">15:38 起 · 7m</div>
+        </div>
+      </div>
+      <div class="card" style="top:381px">
+        <span class="sw" style="background:var(--p)"></span>
+        <div class="body">
+          <div class="app">哔哩哔哩 + Steam</div>
+          <div class="time">17:28 – 18:45 · 29m + 18m</div>
+          <div class="note">晚间连续段。这一天消遣合计 2h 35m，较均值 +50m。</div>
+        </div>
+      </div>
+      <div class="card" style="top:435px">
+        <span class="sw" style="background:var(--i)"></span>
+        <div class="body">
+          <div class="app">Edge</div>
+          <div class="time">19:52 起 · 14m</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sum">
+    <div class="cell2" style="--c-col:var(--f)"><div class="v">3h 47m</div><div class="k">专注创作 +38m</div></div>
+    <div class="cell2" style="--c-col:var(--p)"><div class="v">2h 35m</div><div class="k">消遣 +50m</div></div>
+    <div class="cell2" style="--c-col:var(--c)"><div class="v">58m</div><div class="k">沟通 −12m</div></div>
+    <div class="cell2" style="--c-col:var(--i)"><div class="v">39m</div><div class="k">信息浏览 −9m</div></div>
+    <div class="cell2" style="--c-col:var(--l)"><div class="v">11m</div><div class="k">生活 +4m</div></div>
+    <div class="cell2" style="--c-col:var(--t)"><div class="v">9m</div><div class="k">事务工具 −3m</div></div>
+  </div>
+
+  <section>
+    <h2>最近 7 天</h2>
+    <div class="week">
+      <div class="day"><i style="height:24%; background:var(--f)"></i><i style="height:7%; background:var(--c)"></i><i style="height:6%; background:var(--i)"></i><i style="height:9%; background:var(--p)"></i><div class="lbl">五 12</div></div>
+      <div class="day"><i style="height:30%; background:var(--f)"></i><i style="height:8%; background:var(--c)"></i><i style="height:10%; background:var(--i)"></i><i style="height:6%; background:var(--p)"></i><div class="lbl">六 13</div></div>
+      <div class="day"><i style="height:20%; background:var(--f)"></i><i style="height:6%; background:var(--c)"></i><i style="height:8%; background:var(--i)"></i><i style="height:16%; background:var(--p)"></i><div class="lbl">日 14</div></div>
+      <div class="day"><i style="height:38%; background:var(--f)"></i><i style="height:9%; background:var(--c)"></i><i style="height:7%; background:var(--i)"></i><i style="height:5%; background:var(--p)"></i><div class="lbl">一 15</div></div>
+      <div class="day"><i style="height:34%; background:var(--f)"></i><i style="height:10%; background:var(--c)"></i><i style="height:9%; background:var(--i)"></i><i style="height:7%; background:var(--p)"></i><div class="lbl">二 16</div></div>
+      <div class="day"><i style="height:31%; background:var(--f)"></i><i style="height:8%; background:var(--c)"></i><i style="height:8%; background:var(--i)"></i><i style="height:10%; background:var(--p)"></i><div class="lbl">三 17</div></div>
+      <div class="day"><i style="height:36%; background:var(--f)"></i><i style="height:7%; background:var(--c)"></i><i style="height:6%; background:var(--i)"></i><i style="height:14%; background:var(--p)"></i><div class="lbl">四 18</div></div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="sig">
+      <span>时迹 TimeTrace · 数据未离开这台电脑</span>
+      <span>生成于 2026-12-19 08:05</span>
+    </div>
+  </footer>
+</div>
+</body>
+</html>

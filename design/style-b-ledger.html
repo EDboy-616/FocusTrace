@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>方向 B · 时迹账本</title>
+<style>
+  :root {
+    --paper:#f6f4ef; --sheet:#fdfcfa; --ink:#211d18; --ink2:#6e675d;
+    --line:#d9d3c7; --red:#a63a2e;
+    --f:#4a6f9e; --c:#bd7d4f; --i:#4e9c86; --p:#c29a45; --t:#b3718f; --l:#5d8a45; --o:#a09a90;
+  }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:var(--paper); color:var(--ink); font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif; line-height:1.6; }
+  .serif { font-family:Georgia,"Noto Serif SC","Source Han Serif SC","SimSun",serif; }
+  .sheet { max-width:720px; margin:0 auto; background:var(--sheet); min-height:100vh; padding-bottom:56px; box-shadow:0 0 0 1px var(--line); }
+  .inner { padding:0 48px; }
+
+  header { padding:56px 48px 0; }
+  .stamp-row { display:flex; justify-content:space-between; align-items:flex-start; border-bottom:1px solid var(--ink); padding-bottom:20px; }
+  h1 { font-size:34px; font-weight:600; letter-spacing:.06em; }
+  h1 small { display:block; font-size:14px; font-weight:400; color:var(--ink2); letter-spacing:.35em; margin-top:10px; }
+  .seal { border:2px solid var(--red); color:var(--red); font-size:15px; letter-spacing:.28em; padding:7px 8px 7px 12px; border-radius:2px; transform:rotate(-2deg); flex:none; }
+  .verdict { margin-top:24px; font-size:16px; line-height:1.85; max-width:33em; color:var(--ink); }
+  .verdict strong { font-weight:600; }
+
+  .hero { margin-top:42px; }
+  .band { display:flex; height:58px; border:1px solid var(--line); }
+  .band i { display:block; height:100%; }
+  .band .idle { background:repeating-linear-gradient(135deg, var(--line), var(--line) 1px, transparent 1px 7px); }
+  .scale { display:flex; justify-content:space-between; margin-top:10px; font-size:12px; color:var(--ink2); font-variant-numeric:tabular-nums; }
+  .minis { display:flex; margin-top:26px; border-top:1px solid var(--line); border-bottom:1px solid var(--line); }
+  .minis div { flex:1; padding:14px 0 12px 18px; border-left:1px solid var(--line); }
+  .minis div:first-child { border-left:none; padding-left:0; }
+  .minis .v { font-size:21px; font-variant-numeric:tabular-nums; }
+  .minis .k { font-size:12px; color:var(--ink2); margin-top:3px; letter-spacing:.1em; }
+
+  section { margin-top:50px; }
+  h2 { font-size:16px; font-weight:600; letter-spacing:.22em; padding-bottom:10px; border-bottom:1px solid var(--ink); margin-bottom:16px; display:flex; justify-content:space-between; align-items:baseline; }
+  h2 .no { font-size:12px; color:var(--ink2); letter-spacing:.1em; font-weight:400; }
+
+  .led { display:flex; align-items:baseline; padding:10px 0; border-bottom:1px dotted var(--line); font-size:15px; }
+  .led .sw { width:10px; height:10px; border-radius:50%; margin-right:12px; align-self:center; flex:none; }
+  .led .n { font-size:15px; letter-spacing:.08em; white-space:nowrap; }
+  .led .lead { flex:1; border-bottom:1px dotted #b5b0a6; margin:0 10px 5px; min-width:24px; }
+  .led .tm { font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .led .d { font-size:12px; margin-left:10px; color:var(--ink2); }
+  .led .d.neg { color:var(--red); }
+
+  .tops { display:grid; grid-template-columns:1fr 1fr; gap:36px; }
+  .tops h3 { font-size:13px; color:var(--ink2); font-weight:600; letter-spacing:.15em; margin-bottom:10px; }
+  .ti { display:flex; align-items:baseline; gap:10px; padding:8px 0; border-bottom:1px dotted var(--line); font-size:14px; }
+  .ti .dot { width:8px; height:8px; border-radius:50%; flex:none; align-self:center; }
+  .ti .nm { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .ti .tm { font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .ti small { color:var(--ink2); margin-left:4px; font-size:11px; }
+
+  footer { margin-top:56px; padding:0 48px; }
+  .sig { border-top:1px solid var(--ink); padding-top:18px; display:flex; justify-content:space-between; font-size:12px; color:var(--ink2); letter-spacing:.06em; }
+
+  @media (max-width:640px) {
+    .inner, header, footer { padding-left:24px; padding-right:24px; }
+    .tops { grid-template-columns:1fr; }
+    h1 { font-size:27px; }
+  }
+</style>
+</head>
+<body>
+<div class="sheet">
+  <header>
+    <div class="stamp-row">
+      <h1 class="serif">十二月十八日<small>星期四 · 昨日一账</small></h1>
+      <span class="seal serif">时迹</span>
+    </div>
+    <p class="verdict">
+      屏显 <strong>7 小时 42 分</strong>，比近 7 日均值多 34 分钟。下午的消遣比平时多出
+      <strong>50 分钟</strong>——多半在 B 站；上午倒是有一次近两小时的专注。
+    </p>
+  </header>
+
+  <div class="inner">
+    <div class="hero">
+      <div class="band" role="img" aria-label="08:00 至 23:00 的一日类目墨带">
+        <i style="flex:210; background:var(--f)"></i><i class="idle" style="flex:26"></i>
+        <i style="flex:34; background:var(--c)"></i><i style="flex:12; background:var(--i)"></i>
+        <i class="idle" style="flex:56"></i><i style="flex:23; background:var(--f)"></i>
+        <i style="flex:41; background:var(--p)"></i><i class="idle" style="flex:14"></i>
+        <i style="flex:18; background:var(--c)"></i><i style="flex:64; background:var(--f)"></i>
+        <i style="flex:11; background:var(--l)"></i><i class="idle" style="flex:38"></i>
+        <i style="flex:47; background:var(--p)"></i><i class="idle" style="flex:31"></i>
+        <i style="flex:22; background:var(--i)"></i><i style="flex:9; background:var(--t)"></i>
+        <i class="idle" style="flex:104"></i>
+      </div>
+      <div class="scale">
+        <span>08:00</span><span>10:00</span><span>12:00</span><span>14:00</span>
+        <span>16:00</span><span>18:00</span><span>20:00</span><span>23:00</span>
+      </div>
+      <div class="minis">
+        <div><div class="v serif">2h 24m</div><div class="k">空闲</div></div>
+        <div><div class="v serif">63</div><div class="k">切换次数</div></div>
+        <div><div class="v serif">1h 52m</div><div class="k">最长专注块</div></div>
+        <div><div class="v serif">3 段</div><div class="k">专注块（≥25 分钟）</div></div>
+      </div>
+    </div>
+
+    <section>
+      <h2 class="serif">时间去哪了<span class="no">账目 · 较七日均值</span></h2>
+      <div class="led"><span class="sw" style="background:var(--f)"></span><span class="n serif">专注创作</span><span class="lead"></span><span class="tm serif">3h 47m</span><span class="d">增 38m</span></div>
+      <div class="led"><span class="sw" style="background:var(--p)"></span><span class="n serif">消遣</span><span class="lead"></span><span class="tm serif">2h 35m</span><span class="d neg">赤 50m</span></div>
+      <div class="led"><span class="sw" style="background:var(--c)"></span><span class="n serif">沟通</span><span class="lead"></span><span class="tm serif">58m</span><span class="d neg">赤 12m</span></div>
+      <div class="led"><span class="sw" style="background:var(--i)"></span><span class="n serif">信息浏览</span><span class="lead"></span><span class="tm serif">39m</span><span class="d neg">赤 9m</span></div>
+      <div class="led"><span class="sw" style="background:var(--l)"></span><span class="n serif">生活</span><span class="lead"></span><span class="tm serif">11m</span><span class="d">增 4m</span></div>
+      <div class="led"><span class="sw" style="background:var(--t)"></span><span class="n serif">事务工具</span><span class="lead"></span><span class="tm serif">9m</span><span class="d neg">赤 3m</span></div>
+      <div class="led"><span class="sw" style="background:var(--o)"></span><span class="n serif">其他</span><span class="lead"></span><span class="tm serif">6m</span></div>
+    </section>
+
+    <section>
+      <h2 class="serif">去处明细<span class="no">应用 · 域名</span></h2>
+      <div class="tops">
+        <div>
+          <h3>应用</h3>
+          <div class="ti"><span class="dot" style="background:var(--f)"></span><span class="nm">VS Code — 时迹/docs</span><span class="tm">2h 41m</span></div>
+          <div class="ti"><span class="dot" style="background:var(--p)"></span><span class="nm">哔哩哔哩</span><span class="tm">1h 47m</span></div>
+          <div class="ti"><span class="dot" style="background:var(--f)"></span><span class="nm">Obsidian</span><span class="tm">58m</span></div>
+          <div class="ti"><span class="dot" style="background:var(--c)"></span><span class="nm">微信</span><span class="tm">44m</span></div>
+          <div class="ti"><span class="dot" style="background:var(--i)"></span><span class="nm">Edge</span><span class="tm">39m</span></div>
+        </div>
+        <div>
+          <h3>浏览器域名</h3>
+          <div class="ti"><span class="dot" style="background:var(--i)"></span><span class="nm">github.com</span><span class="tm">14m <small>36%</small></span></div>
+          <div class="ti"><span class="dot" style="background:var(--i)"></span><span class="nm">stackoverflow.com</span><span class="tm">9m <small>23%</small></span></div>
+          <div class="ti"><span class="dot" style="background:var(--p)"></span><span class="nm">bilibili.com</span><span class="tm">8m <small>21%</small></span></div>
+          <div class="ti"><span class="dot" style="background:var(--i)"></span><span class="nm">zhihu.com</span><span class="tm">5m <small>13%</small></span></div>
+          <div class="ti"><span class="dot" style="background:var(--o)"></span><span class="nm">其余 6 个域名</span><span class="tm">3m</span></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <footer>
+    <div class="sig">
+      <span>时迹 TimeTrace · 数据未离开这台电脑</span>
+      <span>生成于 2026-12-19 08:05</span>
+    </div>
+  </footer>
+</div>
+</body>
+</html>

@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>重构 R2 · 时间面积图（Treemap 一屏制）</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg:#ffffff; --ink:#191919; --ink2:#666666; --line:#e7e7e7;
+    --f:#257de0; --c:#f47230; --i:#00b894; --p:#f2a600; --t:#ee7fac; --l:#008a17; --o:#9c9c9c;
+  }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:#f9f9f9; color:var(--ink); font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif; line-height:1.5; }
+  .sheet { max-width:860px; margin:0 auto; background:var(--bg); min-height:100vh; padding-bottom:56px; }
+  .pad { padding:0 48px; }
+
+  header { padding:52px 48px 0; display:grid; grid-template-columns:1fr auto; gap:24px; align-items:end; border-bottom:2px solid var(--ink); padding-bottom:20px; }
+  h1 { font-size:26px; font-weight:700; }
+  h1 small { display:block; font-size:13px; font-weight:400; color:var(--ink2); margin-top:6px; letter-spacing:.08em; }
+  .verdict { grid-column:1 / -1; font-size:15px; line-height:1.7; color:var(--ink); max-width:38em; margin-top:6px; }
+  .verdict strong { font-weight:650; }
+
+  /* ── 主舞台：面积图 ── */
+  .map { display:grid; grid-template-columns: 5fr 3fr 2fr; grid-template-rows: 3fr 2fr 2fr; gap:4px; height:460px; margin-top:36px; }
+  .cell { position:relative; border-radius:4px; overflow:hidden; display:flex; flex-direction:column; justify-content:flex-end; padding:14px 16px; color:#fff; }
+  .cell .nm { font-size:15px; font-weight:600; line-height:1.3; }
+  .cell .tm { font-size:24px; font-weight:700; font-variant-numeric:tabular-nums; margin-top:3px; }
+  .cell .d { font-size:12px; opacity:.85; margin-top:2px; }
+  .cell .apps { font-size:12px; opacity:.8; margin-top:8px; line-height:1.6; }
+  .cell .apps b { font-weight:600; opacity:1; }
+  .cell.dim { color:rgba(255,255,255,.92); }
+  .cell.small .nm { font-size:13px; }
+  .cell.small .tm { font-size:17px; }
+
+  .c-f { background:var(--f); } .c-c { background:var(--c); } .c-i { background:var(--i); }
+  .c-p { background:var(--p); } .c-t { background:var(--t); } .c-l { background:var(--l); }
+  .c-o { background:var(--o); }
+  .cell.c-p, .cell.c-t { color:#141414; }
+  .cell.c-p .d, .cell.c-t .d, .cell.c-p .apps, .cell.c-t .apps { opacity:.75; }
+
+  /* 底部附注行 */
+  .notes { display:grid; grid-template-columns:repeat(4, 1fr); border-top:1px solid var(--line); margin-top:36px; }
+  .notes div { padding:14px 0 0 18px; border-left:1px solid var(--line); }
+  .notes div:first-child { border-left:none; padding-left:0; }
+  .notes .v { font-size:21px; font-weight:650; font-variant-numeric:tabular-nums; }
+  .notes .k { font-size:12px; color:var(--ink2); margin-top:2px; }
+
+  section { margin-top:50px; }
+  h2 { font-size:14px; font-weight:650; letter-spacing:.12em; color:var(--ink2); padding-bottom:10px; border-bottom:1px solid var(--line); margin-bottom:18px; }
+
+  .week { display:grid; grid-template-columns:repeat(7, 1fr); gap:10px; align-items:end; height:110px; }
+  .week .day { display:flex; flex-direction:column; justify-content:flex-end; height:100%; }
+  .week .day i { display:block; width:100%; }
+  .week .day i + i { border-top:2px solid var(--bg); }
+  .week .lbl { text-align:center; font-size:11px; color:var(--ink2); margin-top:8px; }
+  .week-cap { font-size:12px; color:var(--ink2); margin-top:8px; }
+
+  .fb { display:grid; grid-template-columns:108px 1fr auto; gap:14px; padding:10px 0; border-bottom:1px solid var(--line); font-size:14px; align-items:baseline; }
+  .fb .time { font-variant-numeric:tabular-nums; color:var(--ink2); font-size:13px; }
+  .fb .app { display:flex; align-items:center; gap:8px; }
+  .fb .app .sw { width:9px; height:9px; border-radius:50%; }
+  .fb .dur { font-variant-numeric:tabular-nums; font-weight:600; }
+
+  footer { margin-top:56px; padding:0 48px; }
+  .sig { border-top:2px solid var(--ink); padding-top:16px; display:flex; justify-content:space-between; font-size:12px; color:var(--ink2); }
+
+  @media (max-width:860px) {
+    .pad, header, footer { padding-left:24px; padding-right:24px; }
+    .map { grid-template-columns:1fr 1fr; grid-template-rows:auto; height:auto; }
+    .cell { min-height:110px; }
+    .cell.xl { grid-column:1 / -1; min-height:150px; }
+    .notes { grid-template-columns:1fr 1fr; gap:14px 0; }
+  }
+</style>
+</head>
+<body>
+<div class="sheet">
+
+  <header>
+    <h1>12月18日 · 时间面积<small>星期四 · 昨日 — 面积即时长，嵌块即明细</small></h1>
+    <div class="verdict">
+      屏显 <strong>7 小时 42 分</strong>，较 7 日均值多 34 分钟。面积最大的两块——专注创作与消遣——走向相反：
+      前者比平日多 38 分钟，后者多出 <strong>50 分钟</strong>，多半在 B 站。
+    </div>
+  </header>
+
+  <div class="pad">
+    <div class="map">
+      <div class="cell c-f xl" style="grid-row:1 / 3;">
+        <div class="nm">专注创作</div>
+        <div class="tm">3h 47m</div>
+        <div class="d">较均值 +38m</div>
+        <div class="apps"><b>VS Code</b> 2h 41m · Obsidian 58m · Word 8m</div>
+      </div>
+      <div class="cell c-p">
+        <div class="nm">消遣</div>
+        <div class="tm">2h 35m</div>
+        <div class="d">较均值 +50m</div>
+        <div class="apps">哔哩哔哩 <b>1h 47m</b> · Steam 48m</div>
+      </div>
+      <div class="cell c-c" style="grid-row:2 / 4;">
+        <div class="nm">沟通</div>
+        <div class="tm">58m</div>
+        <div class="d">较均值 −12m</div>
+        <div class="apps">微信 44m · 邮件 14m</div>
+      </div>
+      <div class="cell c-i">
+        <div class="nm">信息浏览</div>
+        <div class="tm">39m</div>
+        <div class="d">较均值 −9m</div>
+        <div class="apps">Edge 39m：github 14m · so 9m · b站 8m</div>
+      </div>
+      <div class="cell c-l small">
+        <div class="nm">生活</div>
+        <div class="tm">11m</div>
+      </div>
+      <div class="cell c-t small">
+        <div class="nm">事务工具</div>
+        <div class="tm">9m</div>
+      </div>
+      <div class="cell c-o small">
+        <div class="nm">其他</div>
+        <div class="tm">6m</div>
+      </div>
+    </div>
+
+    <div class="notes">
+      <div><div class="v">2h 24m</div><div class="k">空闲（不在图内）</div></div>
+      <div><div class="v">63</div><div class="k">切换次数</div></div>
+      <div><div class="v">1h 52m</div><div class="k">最长专注块</div></div>
+      <div><div class="v">3 段</div><div class="k">专注块（≥25 分钟）</div></div>
+    </div>
+
+    <section>
+      <h2>最近 7 天</h2>
+      <div class="week">
+        <div class="day"><i style="height:24%; background:var(--f)"></i><i style="height:7%; background:var(--c)"></i><i style="height:6%; background:var(--i)"></i><i style="height:9%; background:var(--p)"></i><div class="lbl">五 12</div></div>
+        <div class="day"><i style="height:30%; background:var(--f)"></i><i style="height:8%; background:var(--c)"></i><i style="height:10%; background:var(--i)"></i><i style="height:6%; background:var(--p)"></i><div class="lbl">六 13</div></div>
+        <div class="day"><i style="height:20%; background:var(--f)"></i><i style="height:6%; background:var(--c)"></i><i style="height:8%; background:var(--i)"></i><i style="height:16%; background:var(--p)"></i><div class="lbl">日 14</div></div>
+        <div class="day"><i style="height:38%; background:var(--f)"></i><i style="height:9%; background:var(--c)"></i><i style="height:7%; background:var(--i)"></i><i style="height:5%; background:var(--p)"></i><div class="lbl">一 15</div></div>
+        <div class="day"><i style="height:34%; background:var(--f)"></i><i style="height:10%; background:var(--c)"></i><i style="height:9%; background:var(--i)"></i><i style="height:7%; background:var(--p)"></i><div class="lbl">二 16</div></div>
+        <div class="day"><i style="height:31%; background:var(--f)"></i><i style="height:8%; background:var(--c)"></i><i style="height:8%; background:var(--i)"></i><i style="height:10%; background:var(--p)"></i><div class="lbl">三 17</div></div>
+        <div class="day"><i style="height:36%; background:var(--f)"></i><i style="height:7%; background:var(--c)"></i><i style="height:6%; background:var(--i)"></i><i style="height:14%; background:var(--p)"></i><div class="lbl">四 18</div></div>
+      </div>
+      <p class="week-cap">柱高＝屏显时长，分段＝类目。窗口 12–18 日，含昨日、不含今日。</p>
+    </section>
+
+    <section>
+      <h2>专注块</h2>
+      <div class="fb"><span class="time">09:04 – 10:56</span><span class="app"><span class="sw" style="background:var(--f)"></span>VS Code — 时迹/docs</span><span class="dur">1h 52m</span></div>
+      <div class="fb"><span class="time">13:20 – 13:51</span><span class="app"><span class="sw" style="background:var(--f)"></span>VS Code — 时迹/docs</span><span class="dur">31m</span></div>
+      <div class="fb"><span class="time">20:02 – 20:29</span><span class="app"><span class="sw" style="background:var(--f)"></span>Obsidian — 人物卡</span><span class="dur">27m</span></div>
+    </section>
+  </div>
+
+  <footer>
+    <div class="sig">
+      <span>时迹 TimeTrace · 数据未离开这台电脑</span>
+      <span>生成于 2026-12-19 08:05</span>
+    </div>
+  </footer>
+</div>
+</body>
+</html>

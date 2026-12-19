@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>时迹 v3 · 仪表盘（四标签定稿概念稿）</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg:#fff; --plane:#f9f9f9; --ink:#191919; --ink2:#666; --line:#e7e7e7; --axis:#c2c2c2;
+    --f:#257de0; --c:#f47230; --i:#00b894; --p:#f2a600; --t:#ee7fac; --l:#008a17; --o:#9c9c9c;
+  }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:var(--plane); color:var(--ink); font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif; line-height:1.5; }
+  .win { max-width:960px; margin:32px auto; background:var(--bg); border:1px solid var(--axis); border-radius:10px; overflow:hidden; box-shadow:0 1px 4px rgba(0,0,0,.06); }
+  .bar { height:40px; background:#f4f4f4; border-bottom:1px solid var(--line); display:flex; align-items:center; padding:0 16px; gap:10px; }
+  .bar .dots { display:flex; gap:6px; } .bar .dots i { width:10px; height:10px; border-radius:50%; background:var(--axis); }
+  .bar .ttl { font-size:13px; color:var(--ink2); }
+  .bar .run { margin-left:auto; font-size:12px; color:var(--ink2); }
+  .bar .run b { color:var(--ink); font-weight:600; }
+
+  .tabs { display:flex; border-bottom:1px solid var(--line); padding:0 24px; }
+  .tabs button { border:none; background:none; font:inherit; font-size:14px; padding:15px 20px; color:var(--ink2); cursor:pointer; border-bottom:2px solid transparent; margin-bottom:-1px; }
+  .tabs button.on { color:var(--ink); font-weight:600; border-bottom-color:var(--ink); }
+  .page { padding:26px 28px; min-height:430px; display:none; }
+  .page.on { display:block; }
+
+  /* 今日 */
+  .t-grid { display:grid; grid-template-columns:1fr 1fr; gap:18px; }
+  .panel { border:1px solid var(--line); border-radius:8px; padding:18px 20px; }
+  .panel .ph { font-size:12px; color:var(--ink2); letter-spacing:.06em; margin-bottom:10px; }
+  .panel .big { font-size:30px; font-weight:700; font-variant-numeric:tabular-nums; }
+  .panel .sm { font-size:12px; color:var(--ink2); margin-top:6px; }
+  .spark { height:52px; margin-top:14px; display:flex; align-items:end; gap:4px; }
+  .spark i { flex:1; background:var(--f); border-radius:2px 2px 0 0; opacity:.85; }
+  .spark i.idle { background:var(--line); }
+  .now .app { font-size:18px; font-weight:650; }
+  .now .dot2 { display:inline-block; width:11px; height:11px; border-radius:3px; background:var(--f); margin-right:9px; }
+  .pending-line { margin-top:18px; border:1px solid var(--line); border-left:3px solid var(--o); border-radius:0 6px 6px 0; padding:12px 16px; font-size:13px; display:flex; justify-content:space-between; }
+  .pending-line b { font-weight:600; }
+  .pending-line .go { color:var(--ink2); }
+
+  /* 周 */
+  .w-grid { display:grid; grid-template-columns:1fr 300px; gap:22px; }
+  .week7 { display:grid; grid-template-columns:repeat(7,1fr); gap:9px; }
+  .wd { border:1px solid var(--line); border-radius:6px; overflow:hidden; cursor:pointer; }
+  .wd.sel { border-color:var(--ink); border-width:2px; }
+  .wd .mini { height:80px; }
+  .wd .lbl { font-size:11px; color:var(--ink2); text-align:center; padding:6px 0; border-top:1px solid var(--line); font-variant-numeric:tabular-nums; }
+  .wd.sel .lbl { color:var(--ink); font-weight:600; }
+  .day-detail { border:1px solid var(--line); border-radius:8px; padding:16px; }
+  .day-detail .dh { font-size:12px; color:var(--ink2); margin-bottom:10px; }
+  .day-detail .dm { display:grid; grid-template-columns:5fr 3fr 2fr; grid-template-rows:3fr 2fr; gap:3px; height:150px; }
+  .dm .bc { border-radius:3px; color:#fff; padding:7px 9px; display:flex; flex-direction:column; justify-content:flex-end; font-size:11px; }
+  .dm .bc .n { font-weight:600; font-size:11px; } .dm .bc .t { font-size:13px; font-weight:700; font-variant-numeric:tabular-nums; }
+  .dm .bc.p2 { color:#141414; }
+  .cap { font-size:12px; color:var(--ink2); margin-top:12px; }
+
+  /* 月 */
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th { text-align:left; font-size:12px; color:var(--ink2); font-weight:600; padding:8px 10px; border-bottom:1px solid var(--axis); letter-spacing:.06em; }
+  td { padding:9px 10px; border-bottom:1px solid var(--line); font-variant-numeric:tabular-nums; }
+  td.cat { font-weight:600; font-variant-numeric:normal; }
+  td .sw { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:8px; vertical-align:-1px; }
+  .up::after { content:" ↑"; color:var(--ink2); } .down::after { content:" ↓"; color:var(--ink2); }
+  .month-note { margin-top:16px; font-size:13px; color:var(--ink); border-top:1px solid var(--line); padding-top:12px; }
+
+  /* 规则 */
+  .rules-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; }
+  .rules-head .grp { font-size:13px; font-weight:650; }
+  .rules-head .cnt { font-size:12px; color:var(--ink2); }
+  .rule-row { display:grid; grid-template-columns:1fr 1fr 130px 110px; gap:12px; align-items:center; padding:9px 0; border-bottom:1px solid var(--line); font-size:13px; }
+  .rule-row.head2 { font-size:11px; color:var(--ink2); border-bottom:1px solid var(--axis); letter-spacing:.06em; }
+  .rule-row .nm { font-weight:600; font-variant-numeric:normal; }
+  .rule-row .src { color:var(--ink2); font-size:12px; }
+  .sel3 { border:1px solid var(--axis); border-radius:5px; padding:5px 10px; font-size:13px; background:#fff; color:var(--ink); width:100%; font:inherit; }
+  .rule-row .catdot { display:inline-block; width:9px; height:9px; border-radius:2px; margin-right:7px; }
+  .rule-group-title { font-size:12px; letter-spacing:.1em; color:var(--ink2); margin:20px 0 6px; }
+  .rule-group-title.first { margin-top:0; }
+  .rule-group-title b { color:var(--ink); font-weight:600; }
+
+  @media (max-width:960px) {
+    .win { margin:16px; }
+    .t-grid { grid-template-columns:1fr; }
+    .w-grid { grid-template-columns:1fr; }
+    .rule-row { grid-template-columns:1fr 90px 110px; }
+    .rule-row .src { display:none; }
+  }
+</style>
+</head>
+<body>
+<div class="win">
+  <div class="bar">
+    <span class="dots"><i></i><i></i><i></i></span>
+    <span class="ttl">时迹 — 仪表盘</span>
+    <span class="run">采集运行中 · <b>72 天</b> · 规则 84 条</span>
+  </div>
+  <div class="tabs" id="tabs">
+    <button class="on" data-p="today">今日</button>
+    <button data-p="week">周</button>
+    <button data-p="month">月</button>
+    <button data-p="rules">规则</button>
+  </div>
+
+  <div class="page on" id="p-today">
+    <div class="t-grid">
+      <div class="panel">
+        <div class="ph">今日屏显（实时）</div>
+        <div class="big">4h 12m</div>
+        <div class="sm">截至 16:44 · 较均值同时段 +22m · 空闲 1h 03m</div>
+        <div class="spark">
+          <i class="idle" style="height:18%"></i><i style="height:34%"></i><i style="height:52%"></i>
+          <i style="height:44%"></i><i class="idle" style="height:12%"></i><i style="height:61%"></i>
+          <i style="height:78%"></i><i style="height:56%"></i><i class="idle" style="height:22%"></i>
+          <i style="height:70%"></i><i style="height:64%"></i>
+        </div>
+      </div>
+      <div class="panel now">
+        <div class="ph">当前状态</div>
+        <div class="app"><span class="dot2"></span>VS Code — 时迹/docs</div>
+        <div class="sm">本块 38 分钟 · 今日专注 2 段 · 切换 41 次</div>
+        <div class="spark" style="margin-top:18px">
+          <i style="height:30%; background:var(--f)"></i><i style="height:24%; background:var(--p)"></i>
+          <i style="height:52%; background:var(--f)"></i><i style="height:18%; background:var(--c)"></i>
+          <i style="height:44%; background:var(--i)"></i><i style="height:61%; background:var(--f)"></i>
+          <i style="height:38%; background:var(--p)"></i><i style="height:70%; background:var(--f)"></i>
+        </div>
+      </div>
+    </div>
+    <div class="pending-line">
+      <span><b>2 个应用待归类</b> · pxssh.exe · Lark Meeting</span>
+      <span class="go">规则页 →</span>
+    </div>
+  </div>
+
+  <div class="page" id="p-week">
+    <div class="w-grid">
+      <div>
+        <div class="week7">
+          <div class="wd"><div class="mini" style="background:linear-gradient(160deg,var(--f) 0 46%,var(--c) 46% 60%,var(--i) 60% 74%,var(--p) 74% 100%)"></div><div class="lbl">五 12</div></div>
+          <div class="wd"><div class="mini" style="background:linear-gradient(160deg,var(--f) 0 44%,var(--c) 44% 58%,var(--i) 58% 76%,var(--p) 76% 100%)"></div><div class="lbl">六 13</div></div>
+          <div class="wd"><div class="mini" style="background:linear-gradient(200deg,var(--p) 0 34%,var(--i) 34% 48%,var(--c) 48% 58%,var(--f) 58% 100%)"></div><div class="lbl">日 14</div></div>
+          <div class="wd"><div class="mini" style="background:linear-gradient(160deg,var(--f) 0 52%,var(--c) 52% 66%,var(--i) 66% 78%,var(--p) 78% 100%)"></div><div class="lbl">一 15</div></div>
+          <div class="wd"><div class="mini" style="background:linear-gradient(160deg,var(--f) 0 49%,var(--c) 49% 63%,var(--i) 63% 79%,var(--p) 79% 100%)"></div><div class="lbl">二 16</div></div>
+          <div class="wd"><div class="mini" style="background:linear-gradient(160deg,var(--f) 0 47%,var(--c) 47% 61%,var(--i) 61% 75%,var(--p) 75% 100%)"></div><div class="lbl">三 17</div></div>
+          <div class="wd sel"><div class="mini" style="background:linear-gradient(160deg,var(--f) 0 49%,var(--p) 49% 82%,var(--c) 82% 90%,var(--i) 90% 100%)"></div><div class="lbl">四 18 · 7h42m</div></div>
+        </div>
+        <p class="cap">点任一天，右侧出当日构成（只读）</p>
+      </div>
+      <div class="day-detail">
+        <div class="dh">12月18日 · 星期四 · 7h 42m</div>
+        <div class="dm">
+          <div class="bc" style="background:var(--f); grid-row:1/3"><span class="n">专注创作</span><span class="t">3h 47m</span></div>
+          <div class="bc p2" style="background:var(--p)"><span class="n">消遣</span><span class="t">2h 35m</span></div>
+          <div class="bc" style="background:var(--c); grid-row:1/3"><span class="n">沟通</span><span class="t">58m</span></div>
+          <div class="bc" style="background:var(--i)"><span class="n">信息浏览</span><span class="t">39m</span></div>
+          <div class="bc" style="background:#9c9c9c"><span class="n">其他</span><span class="t">6m</span></div>
+        </div>
+        <p class="cap">专注 3 段 · 最长 1h 52m</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="page" id="p-month">
+    <table>
+      <thead><tr><th>类目</th><th>本月占比</th><th>上月占比</th><th>漂移</th><th>本月合计</th></tr></thead>
+      <tbody>
+        <tr><td class="cat"><span class="sw" style="background:var(--f)"></span>专注创作</td><td>41.2%</td><td>38.6%</td><td class="up">+2.6pt</td><td>38h 14m</td></tr>
+        <tr><td class="cat"><span class="sw" style="background:var(--p)"></span>消遣</td><td>28.7%</td><td>25.1%</td><td class="up">+3.6pt</td><td>26h 39m</td></tr>
+        <tr><td class="cat"><span class="sw" style="background:var(--c)"></span>沟通</td><td>13.5%</td><td>15.2%</td><td class="down">−1.7pt</td><td>12h 31m</td></tr>
+        <tr><td class="cat"><span class="sw" style="background:var(--i)"></span>信息浏览</td><td>11.4%</td><td>13.8%</td><td class="down">−2.4pt</td><td>10h 33m</td></tr>
+        <tr><td class="cat"><span class="sw" style="background:var(--l)"></span>生活</td><td>3.1%</td><td>2.8%</td><td class="up">+0.3pt</td><td>2h 52m</td></tr>
+        <tr><td class="cat"><span class="sw" style="background:var(--t)"></span>事务工具</td><td>2.1%</td><td>4.5%</td><td class="down">−2.4pt</td><td>1h 56m</td></tr>
+      </tbody>
+    </table>
+    <p class="month-note">本月消遣占比 +3.6pt，为最大漂移；专注创作同步 +2.6pt——两块同涨，挤掉的是沟通与信息浏览。</p>
+  </div>
+
+  <div class="page" id="p-rules">
+    <div class="rule-group-title first"><b>待归类</b> · 2 个 · 处理完即从图中灰块消失</div>
+    <div class="rule-row head2"><span>应用 / 域名</span><span>来源</span><span>类目</span><span>显示名（可选）</span></div>
+    <div class="rule-row"><span class="nm">pxssh.exe</span><span class="src">本周 3 次 · 昨日 6m</span><span><select class="sel3"><option>选择类目…</option><option>专注创作</option><option>沟通</option><option>信息浏览</option><option>消遣</option><option>事务工具</option><option>生活</option></select></span><span><input class="sel3" placeholder="如：远维终端"></span></div>
+    <div class="rule-row"><span class="nm">Lark Meeting</span><span class="src">昨日 22m</span><span><select class="sel3"><option>选择类目…</option><option>专注创作</option><option>沟通</option><option>信息浏览</option><option>消遣</option><option>事务工具</option><option>生活</option></select></span><span><input class="sel3" placeholder="可选"></span></div>
+
+    <div class="rule-group-title"><b>已归类</b> · 82 条 · 按 12-15 编辑排序</div>
+    <div class="rule-row head2"><span>应用 / 域名</span><span>来源</span><span>类目</span><span>显示名（可选）</span></div>
+    <div class="rule-row"><span class="nm"><span class="catdot" style="background:var(--f)"></span>Code.exe</span><span class="src">自动 · 主程序</span><span>专注创作</span><span>VS Code</span></div>
+    <div class="rule-row"><span class="nm"><span class="catdot" style="background:var(--f)"></span>Obsidian.exe</span><span class="src">自动</span><span>专注创作</span><span>Obsidian</span></div>
+    <div class="rule-row"><span class="nm"><span class="catdot" style="background:var(--p)"></span>bilibili.com</span><span class="src">浏览器域名</span><span>消遣</span><span>哔哩哔哩</span></div>
+    <div class="rule-row"><span class="nm"><span class="catdot" style="background:var(--c)"></span>WeChat.exe</span><span class="src">自动</span><span>沟通</span><span>微信</span></div>
+    <div class="rule-row"><span class="nm"><span class="catdot" style="background:var(--i)"></span>github.com</span><span class="src">浏览器域名</span><span>信息浏览</span><span></span></div>
+    <div class="rule-row"><span class="nm"><span class="catdot" style="background:var(--l)"></span>CloudMusic.exe</span><span class="src">自动</span><span>生活</span><span>网易云音乐</span></div>
+  </div>
+</div>
+
+<script>
+document.getElementById('tabs').addEventListener('click', function (e) {
+  var btn = e.target.closest('button'); if (!btn) return;
+  document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.toggle('on', b === btn); });
+  document.querySelectorAll('.page').forEach(function (p) { p.classList.toggle('on', p.id === 'p-' + btn.dataset.p); });
+});
+</script>
+</body>
+</html>

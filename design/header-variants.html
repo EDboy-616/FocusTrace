@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>时迹 · 报头部三种开篇结构</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg:#fff; --plane:#f9f9f9; --ink:#191919; --ink2:#666; --line:#e7e7e7; --axis:#c2c2c2;
+    --f:#257de0; --p:#f2a600; --c:#f47230; --i:#00b894;
+  }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:var(--plane); color:var(--ink); font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif; line-height:1.5; }
+  .variant { max-width:860px; margin:28px auto 0; background:var(--bg); padding-bottom:36px; }
+  .vtag { font-size:12px; letter-spacing:.18em; color:#fff; background:var(--ink); display:inline-block; padding:5px 12px; border-radius:3px; margin:36px 0 0 48px; }
+  .vname { font-size:19px; font-weight:700; margin:14px 48px 0; }
+  .vdesc { font-size:13px; color:var(--ink2); margin:6px 48px 0; max-width:44em; line-height:1.7; }
+  .divider { max-width:860px; margin:36px auto 0; border-top:2px dashed var(--axis); }
+
+  /* 迷你主舞台示意（三案共用，按比例缩小） */
+  .mini-map { display:grid; grid-template-columns: 5fr 3fr 2fr; grid-template-rows: 3fr 2fr; gap:4px; height:190px; }
+  .mc { border-radius:4px; position:relative; padding:10px 12px; color:#fff; display:flex; flex-direction:column; justify-content:flex-end; }
+  .mc .n { font-size:12px; font-weight:600; } .mc .t { font-size:17px; font-weight:700; font-variant-numeric:tabular-nums; }
+  .mc.p, .mc.t2 { color:#141414; }
+  .f { background:var(--f); } .p2 { background:var(--p); } .cc { background:var(--c); } .i2 { background:var(--i); }
+  .oo { background:#9c9c9c; }
+
+  /* ── 方案甲：社论开篇 ── */
+  .a-head { padding:26px 48px 0; }
+  .a-date { display:flex; align-items:baseline; gap:14px; }
+  .a-date h2 { font-size:30px; font-weight:700; }
+  .a-date span { font-size:13px; color:var(--ink2); letter-spacing:.14em; }
+  .a-rule { border-top:2px solid var(--ink); margin-top:16px; }
+  .a-verdict { margin-top:18px; font-size:17px; line-height:1.85; max-width:33em; }
+  .a-verdict strong { font-weight:650; }
+  .a-verdict .asидe { color:var(--ink2); }
+  .a-verdict .aside { color:var(--ink2); }
+  .a-mapwrap { margin:26px 48px 0; }
+  .a-cap { font-size:11px; color:var(--ink2); margin-top:8px; letter-spacing:.06em; }
+
+  /* ── 方案乙：读数开篇 ── */
+  .b-head { padding:26px 48px 0; }
+  .b-toprow { display:flex; justify-content:space-between; align-items:flex-end; }
+  .b-date { font-size:14px; color:var(--ink2); letter-spacing:.1em; }
+  .b-date b { display:block; font-size:20px; color:var(--ink); font-weight:700; letter-spacing:0; margin-top:2px; }
+  .b-tot { text-align:right; }
+  .b-tot .v { font-size:52px; font-weight:700; font-variant-numeric:tabular-nums; line-height:1; letter-spacing:-.02em; }
+  .b-tot .v span { font-size:15px; font-weight:400; color:var(--ink2); letter-spacing:0; margin-left:6px; }
+  .b-strip { display:grid; grid-template-columns:repeat(4,1fr); border-top:2px solid var(--ink); margin-top:20px; }
+  .b-strip div { padding:12px 0 0 16px; border-left:1px solid var(--line); }
+  .b-strip div:first-child { border-left:none; padding-left:0; }
+  .b-strip .v { font-size:20px; font-weight:650; font-variant-numeric:tabular-nums; }
+  .b-strip .k { font-size:11px; color:var(--ink2); margin-top:2px; }
+  .b-verdict { margin-top:16px; font-size:14px; line-height:1.7; color:var(--ink); max-width:42em; }
+  .b-verdict strong { font-weight:650; }
+  .b-mapwrap { margin:24px 48px 0; }
+
+  /* ── 方案丙：图即封面 ── */
+  .c-head { padding:26px 48px 0; }
+  .c-meta { display:flex; justify-content:space-between; font-size:12px; color:var(--ink2); letter-spacing:.12em; }
+  .c-meta b { color:var(--ink); font-weight:600; letter-spacing:0; }
+  .c-mapwrap { margin:16px 48px 0; }
+  .c-map { display:grid; grid-template-columns: 5fr 3fr 2fr; grid-template-rows: 3fr 2fr 2fr; gap:4px; height:330px; }
+  .c-map .mc { padding:12px 14px; }
+  .c-map .mc .n { font-size:14px; } .c-map .mc .t { font-size:23px; }
+  .c-tot { display:grid; grid-template-columns:repeat(4,1fr); border-top:2px solid var(--ink); margin:22px 48px 0; }
+  .c-tot div { padding:12px 0 0 16px; border-left:1px solid var(--line); }
+  .c-tot div:first-child { border-left:none; padding-left:0; }
+  .c-tot .v { font-size:20px; font-weight:650; font-variant-numeric:tabular-nums; }
+  .c-tot .k { font-size:11px; color:var(--ink2); margin-top:2px; }
+  .c-verdict { margin:18px 48px 0; font-size:14px; line-height:1.7; max-width:44em; color:var(--ink); }
+  .c-verdict strong { font-weight:650; }
+
+  @media (max-width:860px) {
+    .a-date h2, .vname { margin-left:24px; }
+    .a-head, .b-head, .c-head { padding-left:24px; padding-right:24px; }
+    .a-verdict, .b-verdict, .c-verdict { margin-left:24px; margin-right:24px; }
+    .vtag { margin-left:24px; }
+    .a-mapwrap, .b-mapwrap, .c-mapwrap { margin-left:24px; margin-right:24px; }
+    .c-tot { margin-left:24px; margin-right:24px; }
+    .mini-map { height:160px; }
+    .c-map { height:260px; }
+    .b-tot .v { font-size:38px; }
+  }
+</style>
+</head>
+<body>
+
+  <div class="variant" style="margin-top:0">
+    <span class="vtag">方案甲</span>
+    <div class="vname">社论开篇 —「一句话领着进图」</div>
+    <p class="vdesc">大日期＋一句结论作为整份报告的第一主角，图是它的论据。读报告像读一篇专栏的开头：先给你判断和事实，再展开证据。适合「每天 30 秒扫完」的用法——扫完那句话就完成了 80% 的阅读。</p>
+    <div class="a-head">
+      <div class="a-date"><h2>12月18日</h2><span>星期四 · 昨日</span></div>
+      <div class="a-rule"></div>
+      <p class="a-verdict">
+        屏显 <strong>7 小时 42 分</strong>，比近 7 日均值多 34 分钟。最大的两块走向相反：专注创作比平日厚
+        38 分钟，消遣却厚出 <strong>50 分钟</strong>——多半在 B 站。<span class="aside">下面这张图，就是这一天。</span>
+      </p>
+    </div>
+    <div class="a-mapwrap">
+      <div class="mini-map">
+        <div class="mc f" style="grid-row:1/3"><span class="n">专注创作</span><span class="t">3h 47m</span></div>
+        <div class="mc p2"><span class="n">消遣</span><span class="t">2h 35m</span></div>
+        <div class="mc cc" style="grid-row:1/3"><span class="n">沟通</span><span class="t">58m</span></div>
+        <div class="mc i2"><span class="n">信息浏览</span><span class="t">39m</span></div>
+        <div class="mc oo"><span class="n">其他</span><span class="t">6m</span></div>
+      </div>
+      <div class="a-cap">面积即时长 · 点色块展开明细 · 右上可切 7 日均值</div>
+    </div>
+  </div>
+
+  <div class="divider"></div>
+
+  <div class="variant">
+    <span class="vtag">方案乙</span>
+    <div class="vname">读数开篇 —「先给读数，再给判断」</div>
+    <p class="vdesc">仪表式：超大屏显读数＋一排四格统计先立起来，结论句子降为次级。适合「我想先知道数字，判断我自己做」的读者。风险：数字排太大，句子容易被跳过——判断层被弱化。</p>
+    <div class="b-head">
+      <div class="b-toprow">
+        <div class="b-date">昨日 · 星期四<b>12月18日</b></div>
+        <div class="b-tot"><div class="v">7:42<span>屏显</span></div></div>
+      </div>
+      <div class="b-strip">
+        <div><div class="v">+34m</div><div class="k">较 7 日均值</div></div>
+        <div><div class="v">1h 52m</div><div class="k">最长专注块</div></div>
+        <div><div class="v">63</div><div class="k">切换次数</div></div>
+        <div><div class="v">2h 24m</div><div class="k">空闲</div></div>
+      </div>
+      <p class="b-verdict">最大的两块走向相反：专注比平日厚 38 分钟，消遣厚出 <strong>50 分钟</strong>——多半在 B 站。</p>
+    </div>
+    <div class="b-mapwrap">
+      <div class="mini-map">
+        <div class="mc f" style="grid-row:1/3"><span class="n">专注创作</span><span class="t">3h 47m</span></div>
+        <div class="mc p2"><span class="n">消遣</span><span class="t">2h 35m</span></div>
+        <div class="mc cc" style="grid-row:1/3"><span class="n">沟通</span><span class="t">58m</span></div>
+        <div class="mc i2"><span class="n">信息浏览</span><span class="t">39m</span></div>
+        <div class="mc oo"><span class="n">其他</span><span class="t">6m</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="divider"></div>
+
+  <div class="variant">
+    <span class="vtag">方案丙</span>
+    <div class="vname">图即封面 —「图就是头版，一切压进图」</div>
+    <p class="vdesc">最激进：开篇没有任何前置文字，面积图直接当封面，日期只做角标。读数条和结论全部退到图下方——图先说话，文字补充。省一次滚动，但失去了「一句话先把注意力指到对的地方」的能力：图很大，眼睛没有引导。</p>
+    <div class="c-head">
+      <div class="c-meta"><span>时迹 TIMETRACE</span><b>12月18日 · 星期四 · 昨日</b><span>第 72 天</span></div>
+    </div>
+    <div class="c-mapwrap">
+      <div class="c-map">
+        <div class="mc f" style="grid-row:1/3"><span class="n">专注创作</span><span class="t">3h 47m</span></div>
+        <div class="mc p2"><span class="n">消遣</span><span class="t">2h 35m</span></div>
+        <div class="mc cc" style="grid-row:1/3"><span class="n">沟通</span><span class="t">58m</span></div>
+        <div class="mc i2"><span class="n">信息浏览</span><span class="t">39m</span></div>
+        <div class="mc oo"><span class="n">其他</span><span class="t">6m</span></div>
+        <div class="mc oo"><span class="n">待归类</span><span class="t">2 个</span></div>
+      </div>
+    </div>
+    <div class="c-tot">
+      <div><div class="v">7:42</div><div class="k">屏显 · 较均值 +34m</div></div>
+      <div><div class="v">1h 52m</div><div class="k">最长专注块</div></div>
+      <div><div class="v">63</div><div class="k">切换次数</div></div>
+      <div><div class="v">34%</div><div class="k">专注占屏显比</div></div>
+    </div>
+    <p class="c-verdict">最大的两块走向相反：专注比平日厚 38 分钟，消遣厚出 <strong>50 分钟</strong>——多半在 B 站。</p>
+  </div>
+
+</body>
+</html>

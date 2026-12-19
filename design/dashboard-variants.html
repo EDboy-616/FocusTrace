@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>时迹 · 仪表盘三种结构</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg:#fff; --plane:#f9f9f9; --ink:#191919; --ink2:#666; --line:#e7e7e7; --axis:#c2c2c2;
+    --f:#257de0; --p:#f2a600; --c:#f47230; --i:#00b894; --o:#9c9c9c;
+  }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:var(--plane); color:var(--ink); font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif; line-height:1.5; }
+  .variant { max-width:860px; margin:28px auto 0; background:var(--bg); padding-bottom:40px; }
+  .variant:first-child { margin-top:0; }
+  .vtag { font-size:12px; letter-spacing:.18em; color:#fff; background:var(--ink); display:inline-block; padding:5px 12px; border-radius:3px; margin:36px 0 0 48px; }
+  .vname { font-size:19px; font-weight:700; margin:14px 48px 0; }
+  .vdesc { font-size:13px; color:var(--ink2); margin:6px 48px 0; max-width:47em; line-height:1.7; }
+  .divider { max-width:860px; margin:36px auto 0; border-top:2px dashed var(--axis); }
+
+  /* 窗口框示意 */
+  .win { margin:20px 48px 0; border:1px solid var(--axis); border-radius:8px; overflow:hidden; }
+  .win-bar { height:34px; background:#f2f2f2; border-bottom:1px solid var(--line); display:flex; align-items:center; gap:8px; padding:0 14px; }
+  .win-bar .dots { display:flex; gap:5px; }
+  .win-bar .dots i { width:9px; height:9px; border-radius:50%; background:var(--axis); }
+  .win-bar .ttl { font-size:12px; color:var(--ink2); margin-left:8px; }
+  .win-body { min-height:340px; background:#fff; position:relative; }
+
+  /* ── 甲：标签页 ── */
+  .tabs { display:flex; border-bottom:1px solid var(--line); padding:0 20px; }
+  .tabs button { border:none; background:none; font:inherit; font-size:14px; padding:14px 18px; color:var(--ink2); cursor:pointer; border-bottom:2px solid transparent; margin-bottom:-1px; }
+  .tabs button.on { color:var(--ink); font-weight:600; border-bottom-color:var(--ink); }
+  .tabs .right { margin-left:auto; align-self:center; font-size:12px; color:var(--ink2); }
+  .tab-body { padding:22px 24px; display:grid; grid-template-columns:1fr 1fr; gap:18px; }
+  .panel { border:1px solid var(--line); border-radius:6px; padding:16px; }
+  .panel .ph { font-size:12px; color:var(--ink2); margin-bottom:12px; letter-spacing:.06em; }
+  .panel .big { font-size:26px; font-weight:700; font-variant-numeric:tabular-nums; }
+  .panel .sm { font-size:12px; color:var(--ink2); margin-top:4px; }
+  .spark { height:44px; margin-top:12px; display:flex; align-items:end; gap:3px; }
+  .spark i { flex:1; background:var(--f); border-radius:2px 2px 0 0; opacity:.85; }
+  .panel .pending-line { font-size:13px; padding:8px 0; border-top:1px solid var(--line); display:flex; justify-content:space-between; margin-top:10px; }
+  .panel .pending-line b { font-weight:600; }
+  .panel .pending-line .go { color:var(--ink2); font-size:12px; }
+
+  /* ── 乙：单页滚动 ── */
+  .one-top { padding:18px 24px 0; display:flex; justify-content:space-between; align-items:baseline; }
+  .one-top h4 { font-size:16px; font-weight:650; }
+  .one-top .rng { font-size:12px; color:var(--ink2); }
+  .one-strip { display:grid; grid-template-columns:repeat(4,1fr); margin:14px 24px 0; border:1px solid var(--line); border-radius:6px; overflow:hidden; }
+  .one-strip div { padding:12px 14px; border-left:1px solid var(--line); }
+  .one-strip div:first-child { border-left:none; }
+  .one-strip .v { font-size:19px; font-weight:650; font-variant-numeric:tabular-nums; }
+  .one-strip .k { font-size:11px; color:var(--ink2); margin-top:2px; }
+  .one-strip .big-col { background:#f7f9fd; }
+  .one-sec { padding:16px 24px 0; }
+  .one-sec .sh { font-size:12px; color:var(--ink2); letter-spacing:.08em; margin-bottom:10px; }
+  .one-map { display:grid; grid-template-columns:5fr 3fr 2fr; grid-template-rows:3fr 2fr; gap:3px; height:130px; }
+  .oc { border-radius:3px; color:#fff; padding:8px 10px; display:flex; flex-direction:column; justify-content:flex-end; font-size:11px; }
+  .oc .n { font-weight:600; font-size:12px; } .oc .t { font-size:14px; font-weight:700; font-variant-numeric:tabular-nums; }
+  .oc.p2 { color:#141414; }
+  .of2 { background:var(--f); } .op2 { background:var(--p); } .occ { background:var(--c); } .oi2 { background:var(--i); }
+  .range-row { display:flex; gap:8px; padding:18px 24px 0; align-items:center; }
+  .range-row .lbl { font-size:12px; color:var(--ink2); margin-right:4px; }
+  .range-row button { border:1px solid var(--line); background:#fff; font:inherit; font-size:12px; padding:5px 12px; border-radius:4px; color:var(--ink2); cursor:pointer; }
+  .range-row button.on { background:var(--ink); color:#fff; border-color:var(--ink); }
+
+  /* ── 丙：图为壳 ── */
+  .c-top { padding:18px 24px 0; display:flex; justify-content:space-between; align-items:center; }
+  .c-top h4 { font-size:16px; font-weight:650; }
+  .c-period { display:flex; border:1px solid var(--axis); border-radius:6px; overflow:hidden; }
+  .c-period button { border:none; background:none; font:inherit; font-size:12px; padding:6px 14px; color:var(--ink2); cursor:pointer; }
+  .c-period button.on { background:var(--ink); color:#fff; font-weight:600; }
+  .c-main { margin:14px 24px 0; border:1px solid var(--line); border-radius:6px; padding:14px; display:grid; grid-template-columns: 5fr 3fr 2fr; grid-template-rows: 3fr 2fr; gap:4px; height:150px; }
+  .c-side { margin:12px 24px 0; display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .c-side .panel { padding:12px 14px; }
+  .c-side .panel .ph { margin-bottom:8px; }
+  .c-side .panel .big { font-size:19px; }
+  .c-rules { margin:16px 24px 0; border:1px solid var(--line); border-radius:6px; padding:12px 14px; display:flex; justify-content:space-between; align-items:center; font-size:13px; }
+  .c-rules b { font-weight:600; }
+  .c-rules .go { font-size:12px; color:var(--ink2); }
+
+  .foot { margin:26px 48px 0; font-size:12px; color:var(--ink2); }
+
+  @media (max-width:860px) {
+    .vname { margin:14px 24px 0; } .vtag { margin-left:24px; }
+    .vdesc, .foot { margin-left:24px; margin-right:24px; }
+    .win { margin-left:24px; margin-right:24px; }
+    .tab-body { grid-template-columns:1fr; }
+    .one-strip { grid-template-columns:1fr 1fr; }
+    .one-map { height:110px; }
+    .c-side { grid-template-columns:1fr; }
+  }
+</style>
+</head>
+<body>
+
+  <div class="variant">
+    <span class="vtag">仪表盘 · 结构甲</span>
+    <div class="vname">四标签工作台 —「报告是报告，查数是查数」</div>
+    <p class="vdesc">原方案：四个平级标签（今日/周/月/规则），每个标签是一个独立工作面。结构最正统，功能最全——但四个标签是四套版式，且「今日」标签和日报长图内容高度重复：同一个信息做两遍，维护两套口径的诱惑就在这。</p>
+    <div class="win">
+      <div class="win-bar"><span class="dots"><i></i><i></i><i></i></span><span class="ttl">时迹 — 仪表盘</span></div>
+      <div class="win-body">
+        <div class="tabs">
+          <button class="on">今日</button><button>周</button><button>月</button><button>规则</button>
+          <span class="right">采集运行中 · 72 天</span>
+        </div>
+        <div class="tab-body">
+          <div class="panel">
+            <div class="ph">今日屏显（实时）</div>
+            <div class="big">4h 12m</div>
+            <div class="sm">截至 16:44 · 较均值同时段 +22m</div>
+            <div class="spark"><i style="height:30%"></i><i style="height:55%"></i><i style="height:40%"></i><i style="height:70%"></i><i style="height:62%"></i><i style="height:80%"></i><i style="height:45%"></i><i style="height:66%"></i></div>
+          </div>
+          <div class="panel">
+            <div class="ph">当前状态</div>
+            <div class="big" style="font-size:17px; font-weight:600">VS Code — 时迹/docs</div>
+            <div class="sm">本块 38 分钟 · 今日专注 2 段</div>
+            <div class="pending-line"><span><b>2 个待归类</b> pxssh.exe · Lark Meeting</span><span class="go">规则页 →</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="foot">标签页解决「功能分类」，不解决「和日报重复」——今日标签的终局要么是日报的实时版（那日报呢？），要么是缩水日报。</p>
+  </div>
+
+  <div class="divider"></div>
+
+  <div class="variant">
+    <span class="vtag">仪表盘 · 结构乙</span>
+    <div class="vname">单页滚动 —「一页到底，只有一段历史」</div>
+    <p class="vdesc">没有标签。页面就是一条连续的历史：顶部实时条（现在状态＋今日累计），往下是面积图主舞台（可切 7/30 天），再往下是趋势段。全部信息一页滚完。口径天然只有一套——仪表盘就是日报的实时版。代价：规则表编辑没有独立位置，30 天视图会被拉得很长。</p>
+    <div class="win">
+      <div class="win-bar"><span class="dots"><i></i><i></i><i></i></span><span class="ttl">时迹 — 仪表盘</span></div>
+      <div class="win-body">
+        <div class="one-top">
+          <h4>现在 · VS Code — 时迹/docs，本块 38 分钟</h4>
+          <span class="rng">今日 4h 12m · 较均值同时段 +22m</span>
+        </div>
+        <div class="one-strip">
+          <div class="big-col"><div class="v">4h 12m</div><div class="k">今日屏显（实时）</div></div>
+          <div><div class="v">2 段</div><div class="k">今日专注</div></div>
+          <div><div class="v">41</div><div class="k">今日切换</div></div>
+          <div><div class="v">1h 03m</div><div class="k">今日空闲</div></div>
+        </div>
+        <div class="one-sec">
+          <div class="sh">时间面积 · 可切 7 / 30 天</div>
+          <div class="one-map">
+            <div class="oc of2" style="grid-row:1/3"><span class="n">专注创作</span><span class="t">1h 54m</span></div>
+            <div class="oc op2"><span class="n">消遣</span><span class="t">48m</span></div>
+            <div class="oc occ" style="grid-row:1/3"><span class="n">沟通</span><span class="t">36m</span></div>
+            <div class="oc oi2"><span class="n">信息浏览</span><span class="t">31m</span></div>
+            <div class="oc oi2" style="background:#9c9c9c"><span class="n">其他</span><span class="t">23m</span></div>
+          </div>
+        </div>
+        <div class="range-row"><span class="lbl">趋势</span><button>7 天</button><button class="on">30 天</button><button>90 天</button></div>
+      </div>
+    </div>
+    <p class="foot">最统一，但规则表被挤没了——而「待归类置顶的规则编辑器」是分类体系的日常入口，不能只活在托盘菜单里。</p>
+  </div>
+
+  <div class="divider"></div>
+
+  <div class="variant">
+    <span class="vtag">仪表盘 · 结构丙</span>
+    <div class="vname">图为壳 —「面积图就是仪表盘，规则是它的侧厅」</div>
+    <p class="vdesc">激进方案：仪表盘没有自己的版式——它就是面积图主舞台加一个周期切换（今日实时/7 天/30 天），下钻即查数；侧边两块小面板（当前状态＋今日累计）随周期联动；规则表作为唯一的「编辑面」从图里独立出来（工具栏按钮或右侧抽屉）。结构与日报完全同源：同一张图、同一套口径、同一个交互，只是多了「实时」和「编辑」两个日报没有的能力。</p>
+    <div class="win">
+      <div class="win-bar"><span class="dots"><i></i><i></i><i></i></span><span class="ttl">时迹 — 仪表盘</span></div>
+      <div class="win-body">
+        <div class="c-top">
+          <h4>时间面积</h4>
+          <div class="c-period"><button class="on">今日实时</button><button>7 天</button><button>30 天</button><button style="border-left:1px solid var(--line)">⚙ 规则</button></div>
+        </div>
+        <div class="c-main">
+          <div class="oc of2" style="grid-row:1/3"><span class="n">专注创作</span><span class="t">1h 54m</span></div>
+          <div class="oc op2"><span class="n">消遣</span><span class="t">48m</span></div>
+          <div class="oc occ" style="grid-row:1/3"><span class="n">沟通</span><span class="t">36m</span></div>
+          <div class="oc oi2"><span class="n">信息浏览</span><span class="t">31m</span></div>
+          <div class="oc oi2" style="background:#9c9c9c"><span class="n">其他</span><span class="t">23m</span></div>
+        </div>
+        <div class="c-side">
+          <div class="panel">
+            <div class="ph">当前状态</div>
+            <div class="big" style="font-size:16px; font-weight:600">VS Code — 时迹/docs</div>
+            <div class="sm">本块 38 分钟 · 今日专注 2 段</div>
+          </div>
+          <div class="panel">
+            <div class="ph">今日累计（实时）</div>
+            <div class="big">4h 12m</div>
+            <div class="sm">较均值同时段 +22m · 空闲 1h 03m</div>
+          </div>
+        </div>
+        <div class="c-rules">
+          <span><b>2 个应用待归类</b> · pxssh.exe · Lark Meeting</span>
+          <span class="go">打开规则抽屉 →</span>
+        </div>
+      </div>
+    </div>
+    <p class="foot">一套组件服务两个产品面：日报是它的存档形态，仪表盘是它的实时形态。规则表是唯一的多出来的版式——因为它是编辑面，不是阅读面。</p>
+  </div>
+
+</body>
+</html>

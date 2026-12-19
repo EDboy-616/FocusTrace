@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>重构 R1 · 日晷盘（今日×均值双环）</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg:#ffffff; --ink:#191919; --ink2:#666666; --line:#e7e7e7; --axis:#c2c2c2;
+    --f:#257de0; --c:#f47230; --i:#00b894; --p:#f2a600; --t:#ee7fac; --l:#008a17; --o:#9c9c9c;
+  }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:#f9f9f9; color:var(--ink); font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif; line-height:1.5; }
+  .sheet { max-width:860px; margin:0 auto; background:var(--bg); min-height:100vh; padding-bottom:56px; }
+  .pad { padding:0 48px; }
+
+  header { padding:56px 48px 0; display:flex; justify-content:space-between; align-items:flex-start; }
+  h1 { font-size:30px; font-weight:700; }
+  h1 small { display:block; font-size:13px; font-weight:400; color:var(--ink2); margin-top:6px; letter-spacing:.1em; }
+  .total { text-align:right; }
+  .total .v { font-size:44px; font-weight:700; font-variant-numeric:tabular-nums; line-height:1; }
+  .total .v span { font-size:16px; font-weight:400; color:var(--ink2); margin-left:4px; }
+  .total .k { font-size:12px; color:var(--ink2); margin-top:6px; }
+  .total .k b { color:var(--ink); font-weight:600; }
+
+  /* ── 双环盘 ── */
+  .dial-zone { display:grid; grid-template-columns: 400px 1fr; gap:40px; align-items:center; margin-top:44px; padding:0 48px; }
+  .dial-wrap { position:relative; width:400px; height:400px; }
+  .dial-center { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; pointer-events:none; }
+  .dial-center .big { font-size:30px; font-weight:700; font-variant-numeric:tabular-nums; }
+  .dial-center .lbl { font-size:12px; color:var(--ink2); margin-top:4px; }
+  .dial-center .delta { font-size:13px; margin-top:8px; color:var(--ink2); }
+  .dial-center .delta b { color:var(--ink); }
+
+  /* 图例即对比表：右栏直接列六类双值 */
+  .legend { display:flex; flex-direction:column; }
+  .lg-row { display:grid; grid-template-columns:14px 1fr 74px 74px; gap:12px; align-items:center; padding:11px 0; border-bottom:1px solid var(--line); }
+  .lg-row .sw { width:11px; height:11px; border-radius:50%; }
+  .lg-row .nm { font-size:14px; }
+  .lg-row .nm small { display:block; font-size:11px; color:var(--ink2); font-weight:400; margin-top:1px; }
+  .lg-row .today { font-variant-numeric:tabular-nums; text-align:right; font-weight:600; font-size:14px; }
+  .lg-row .avg { font-variant-numeric:tabular-nums; text-align:right; color:var(--ink2); font-size:13px; }
+  .lg-head { display:grid; grid-template-columns:14px 1fr 74px 74px; gap:12px; padding-bottom:8px; border-bottom:1px solid var(--axis); font-size:11px; color:var(--ink2); letter-spacing:.08em; }
+  .lg-head .today { text-align:right; }
+  .lg-head .avg { text-align:right; }
+  .bar-in { height:4px; border-radius:2px; background:var(--c-cat,var(--line)); position:relative; margin-top:6px; width:100%; }
+  .bar-in i { position:absolute; inset:0 auto 0 0; background:var(--c-cat); opacity:.28; border-radius:2px; }
+  .bar-in b { position:absolute; inset:0 auto 0 0; background:var(--c-cat); border-radius:2px; }
+
+  section { margin-top:54px; }
+  h2 { font-size:14px; font-weight:650; letter-spacing:.12em; color:var(--ink2); padding-bottom:10px; border-bottom:1px solid var(--line); margin-bottom:18px; }
+
+  /* 时间刻度条：环的平面投影，专为悬停读时段 */
+  .strip { position:relative; height:34px; margin-top:8px; }
+  .strip i { position:absolute; top:0; bottom:0; }
+  .strip .idle { background:repeating-linear-gradient(135deg, var(--line), var(--line) 2px, #fff 2px, #fff 5px); }
+  .strip-lbl { display:flex; justify-content:space-between; font-size:11px; color:var(--axis); margin-top:6px; font-variant-numeric:tabular-nums; }
+
+  .focus-list { }
+  .fb { display:grid; grid-template-columns:108px 1fr auto; gap:14px; padding:10px 0; border-bottom:1px solid var(--line); font-size:14px; align-items:baseline; }
+  .fb .time { font-variant-numeric:tabular-nums; color:var(--ink2); font-size:13px; }
+  .fb .app { display:flex; align-items:center; gap:8px; }
+  .fb .app .sw { width:9px; height:9px; border-radius:50%; }
+  .fb .dur { font-variant-numeric:tabular-nums; font-weight:600; }
+
+  footer { margin-top:56px; padding:0 48px; }
+  .sig { border-top:2px solid var(--ink); padding-top:16px; display:flex; justify-content:space-between; font-size:12px; color:var(--ink2); }
+
+  @media (max-width:860px) {
+    .dial-zone { grid-template-columns:1fr; padding:0 24px; }
+    .dial-wrap { margin:0 auto; max-width:400px; width:100%; }
+    .pad, header, footer { padding-left:24px; padding-right:24px; }
+    header { flex-direction:column; gap:20px; }
+    .total { text-align:left; }
+  }
+</style>
+</head>
+<body>
+<div class="sheet">
+
+  <header>
+    <h1>12月18日<small>星期四 · 昨日</small></h1>
+    <div class="total">
+      <div class="v">7:42<span>屏显</span></div>
+      <div class="k">较 7 日均值 <b>+34 分钟</b> · 63 次切换</div>
+    </div>
+  </header>
+
+  <div class="dial-zone">
+    <div class="dial-wrap">
+      <svg viewBox="0 0 400 400" width="100%" role="img" aria-label="外环今日、内环七日均值的 24 小时日晷盘">
+        <!-- 空闲底环 -->
+        <circle cx="200" cy="200" r="158" fill="none" stroke="#e7e7e7" stroke-width="34"/>
+        <circle cx="200" cy="200" r="112" fill="none" stroke="#e7e7e7" stroke-width="30"/>
+        <!-- 环刻度：24h，顶部为 00:00 -->
+        <g stroke="#c2c2c2" stroke-width="1">
+          <line x1="200" y1="30" x2="200" y2="42"/>
+          <line x1="200" y1="358" x2="200" y2="370"/>
+          <line x1="30" y1="200" x2="42" y2="200"/>
+          <line x1="358" y1="200" x2="370" y2="200"/>
+        </g>
+        <!-- 外环：今日（08:04 起） -->
+        <g transform="rotate(123 200 200)">
+          <circle cx="200" cy="200" r="158" fill="none" stroke="#257de0" stroke-width="34"
+                  stroke-dasharray="424 568" stroke-dashoffset="0" opacity="0.95"/>
+          <circle cx="200" cy="200" r="158" fill="none" stroke="#f2a600" stroke-width="34"
+                  stroke-dasharray="141 851" stroke-dashoffset="-424"/>
+          <circle cx="200" cy="200" r="158" fill="none" stroke="#f47230" stroke-width="34"
+                  stroke-dasharray="53 939" stroke-dashoffset="-565"/>
+          <circle cx="200" cy="200" r="158" fill="none" stroke="#00b894" stroke-width="34"
+                  stroke-dasharray="36 956" stroke-dashoffset="-618"/>
+          <circle cx="200" cy="200" r="158" fill="none" stroke="#008a17" stroke-width="34"
+                  stroke-dasharray="10 982" stroke-dashoffset="-654"/>
+          <circle cx="200" cy="200" r="158" fill="none" stroke="#ee7fac" stroke-width="34"
+                  stroke-dasharray="8 984" stroke-dashoffset="-664"/>
+        </g>
+        <!-- 内环：7 日均值 -->
+        <g transform="rotate(135 200 200)">
+          <circle cx="200" cy="200" r="112" fill="none" stroke="#257de0" stroke-width="30"
+                  stroke-dasharray="384 320" opacity="0.45"/>
+          <circle cx="200" cy="200" r="112" fill="none" stroke="#f2a600" stroke-width="30"
+                  stroke-dasharray="110 594" stroke-dashoffset="-384" opacity="0.45"/>
+          <circle cx="200" cy="200" r="112" fill="none" stroke="#f47230" stroke-width="30"
+                  stroke-dasharray="65 639" stroke-dashoffset="-494" opacity="0.45"/>
+          <circle cx="200" cy="200" r="112" fill="none" stroke="#00b894" stroke-width="30"
+                  stroke-dasharray="45 659" stroke-dashoffset="-559" opacity="0.45"/>
+          <circle cx="200" cy="200" r="112" fill="none" stroke="#008a17" stroke-width="30"
+                  stroke-dasharray="7 697" stroke-dashoffset="-604" opacity="0.45"/>
+        </g>
+        <!-- 中心读数 -->
+        <circle cx="200" cy="200" r="82" fill="#ffffff"/>
+        <text x="200" y="188" text-anchor="middle" font-size="28" font-weight="700" fill="#191919" font-family="Segoe UI,sans-serif">+34m</text>
+        <text x="200" y="212" text-anchor="middle" font-size="12" fill="#666">较 7 日均值</text>
+        <text x="200" y="234" text-anchor="middle" font-size="12" fill="#666">外环今日 · 内环均值</text>
+      </svg>
+    </div>
+
+    <div class="legend">
+      <div class="lg-head"><span></span><span>类目</span><span class="today">今日</span><span class="avg">均值</span></div>
+      <div class="lg-row" style="--c-cat:var(--f)">
+        <span class="sw" style="background:var(--f)"></span>
+        <div class="nm">专注创作<div class="bar-in"><i style="width:71%"></i><b style="width:78%"></b></div></div>
+        <div class="today">3h 47m</div><div class="avg">3h 09m</div>
+      </div>
+      <div class="lg-row" style="--c-cat:var(--p)">
+        <span class="sw" style="background:var(--p)"></span>
+        <div class="nm">消遣<div class="bar-in"><i style="width:54%"></i><b style="width:70%"></b></div></div>
+        <div class="today">2h 35m</div><div class="avg">1h 45m</div>
+      </div>
+      <div class="lg-row" style="--c-cat:var(--c)">
+        <span class="sw" style="background:var(--c)"></span>
+        <div class="nm">沟通<div class="bar-in"><i style="width:30%"></i><b style="width:24%"></b></div></div>
+        <div class="today">58m</div><div class="avg">1h 10m</div>
+      </div>
+      <div class="lg-row" style="--c-cat:var(--i)">
+        <span class="sw" style="background:var(--i)"></span>
+        <div class="nm">信息浏览<div class="bar-in"><i style="width:20%"></i><b style="width:27%"></b></div></div>
+        <div class="today">39m</div><div class="avg">48m</div>
+      </div>
+      <div class="lg-row" style="--c-cat:var(--l)">
+        <span class="sw" style="background:var(--l)"></span>
+        <div class="nm">生活<div class="bar-in"><i style="width:6%"></i><b style="width:4%"></b></div></div>
+        <div class="today">11m</div><div class="avg">7m</div>
+      </div>
+      <div class="lg-row" style="--c-cat:var(--t)">
+        <span class="sw" style="background:var(--t)"></span>
+        <div class="nm">事务工具<div class="bar-in"><i style="width:5%"></i><b style="width:6%"></b></div></div>
+        <div class="today">9m</div><div class="avg">12m</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="pad">
+    <section>
+      <h2>时段投影 · 悬停色块读时段</h2>
+      <div class="strip" role="img" aria-label="24 小时水平投影条">
+        <i class="idle" style="left:0; width:33.5%"></i>
+        <i style="left:33.5%; width:14.5%; background:var(--f)"></i>
+        <i class="idle" style="left:48%; width:1.8%"></i>
+        <i style="left:49.8%; width:2.4%; background:var(--c)"></i>
+        <i style="left:52.2%; width:0.9%; background:var(--i)"></i>
+        <i class="idle" style="left:53.1%; width:3.9%"></i>
+        <i style="left:57%; width:1.6%; background:var(--f)"></i>
+        <i style="left:58.6%; width:2.9%; background:var(--p)"></i>
+        <i class="idle" style="left:61.5%; width:1%"></i>
+        <i style="left:62.5%; width:1.3%; background:var(--c)"></i>
+        <i style="left:63.8%; width:4.4%; background:var(--f)"></i>
+        <i style="left:68.2%; width:0.8%; background:var(--l)"></i>
+        <i class="idle" style="left:69%; width:2.6%"></i>
+        <i style="left:71.6%; width:3.3%; background:var(--p)"></i>
+        <i class="idle" style="left:74.9%; width:2.2%"></i>
+        <i style="left:77.1%; width:1.5%; background:var(--i)"></i>
+        <i style="left:78.6%; width:0.6%; background:var(--t)"></i>
+        <i class="idle" style="left:79.2%; width:20.8%"></i>
+      </div>
+      <div class="strip-lbl"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div>
+    </section>
+
+    <section>
+      <h2>专注块</h2>
+      <div class="fb"><span class="time">09:04 – 10:56</span><span class="app"><span class="sw" style="background:var(--f)"></span>VS Code — 时迹/docs</span><span class="dur">1h 52m</span></div>
+      <div class="fb"><span class="time">13:20 – 13:51</span><span class="app"><span class="sw" style="background:var(--f)"></span>VS Code — 时迹/docs</span><span class="dur">31m</span></div>
+      <div class="fb"><span class="time">20:02 – 20:29</span><span class="app"><span class="sw" style="background:var(--f)"></span>Obsidian — 人物卡</span><span class="dur">27m</span></div>
+    </section>
+  </div>
+
+  <footer>
+    <div class="sig">
+      <span>时迹 TimeTrace · 数据未离开这台电脑</span>
+      <span>生成于 2026-12-19 08:05</span>
+    </div>
+  </footer>
+</div>
+</body>
+</html>

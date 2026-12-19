@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>方向 C · 数据海报</title>
+<style>
+  :root {
+    --bg:#f2f2f0; --ink:#141414; --ink2:#757575;
+    --line:#dcdcdc; --f:#257de0; --p:#f2a600;
+  }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:var(--bg); color:var(--ink); font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif; line-height:1.5; }
+  .sheet { max-width:720px; margin:0 auto; background:var(--bg); min-height:100vh; padding-bottom:56px; }
+  .inner { padding:0 44px; }
+
+  header { padding:64px 44px 0; }
+  .kicker { font-size:12px; letter-spacing:.3em; color:var(--ink2); }
+  .huge { font-size:118px; font-weight:700; letter-spacing:-0.04em; line-height:1; margin-top:14px; font-variant-numeric:tabular-nums; }
+  .huge .unit { font-size:30px; font-weight:600; letter-spacing:0; color:var(--ink2); margin-left:8px; }
+  .sub { display:flex; gap:0; margin-top:22px; border-top:3px solid var(--ink); }
+  .sub div { flex:1; padding:12px 0 0 16px; border-left:1px solid var(--line); }
+  .sub div:first-child { border-left:none; padding-left:0; }
+  .sub .v { font-size:26px; font-weight:650; font-variant-numeric:tabular-nums; }
+  .sub .k { font-size:12px; color:var(--ink2); margin-top:2px; }
+  .verdict { margin-top:26px; font-size:16px; line-height:1.8; max-width:33em; }
+  .verdict strong { font-weight:650; }
+
+  .hero { margin-top:46px; }
+  .band { display:flex; height:72px; }
+  .band i { display:block; height:100%; }
+  .band .idle { background:repeating-linear-gradient(135deg, #d8d8d6, #d8d8d6 3px, transparent 3px, transparent 7px); }
+  .scale { display:flex; justify-content:space-between; margin-top:10px; font-size:12px; color:var(--ink2); font-variant-numeric:tabular-nums; border-bottom:1px solid var(--line); padding-bottom:12px; }
+
+  section { margin-top:54px; }
+  h2 { font-size:28px; font-weight:700; letter-spacing:-0.01em; margin-bottom:20px; }
+  h2 small { display:block; font-size:12px; font-weight:400; letter-spacing:.22em; color:var(--ink2); margin-top:4px; }
+
+  .cat { display:grid; grid-template-columns:1fr auto; align-items:baseline; padding:12px 0; border-bottom:1px solid var(--line); }
+  .cat .n { font-size:16px; font-weight:600; }
+  .cat .n .sw { display:inline-block; width:11px; height:11px; border-radius:50%; margin-right:10px; }
+  .cat .v { font-size:26px; font-weight:700; font-variant-numeric:tabular-nums; }
+  .cat .v .d { font-size:12px; font-weight:400; color:var(--ink2); display:block; text-align:right; margin-top:2px; }
+  .cat .v .d.big { color:var(--ink); font-weight:600; }
+  .cat .track { grid-column:1 / -1; height:8px; margin-top:10px; background:var(--line); position:relative; }
+  .cat .track b { position:absolute; inset:0 auto 0 0; display:block; }
+
+  .tops { display:grid; grid-template-columns:1fr 1fr; gap:36px; }
+  .tops h3 { font-size:13px; color:var(--ink2); font-weight:600; margin-bottom:10px; letter-spacing:.12em; }
+  .ti { display:flex; align-items:baseline; gap:10px; padding:8px 0; border-bottom:1px solid var(--line); font-size:14px; }
+  .ti .rank { font-size:12px; color:var(--ink2); font-variant-numeric:tabular-nums; width:18px; flex:none; }
+  .ti .nm { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; }
+  .ti .tm { font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .ti small { color:var(--ink2); margin-left:4px; font-size:11px; }
+
+  footer { margin-top:60px; padding:0 44px; }
+  .sig { border-top:3px solid var(--ink); padding-top:16px; display:flex; justify-content:space-between; font-size:12px; color:var(--ink2); letter-spacing:.1em; }
+
+  @media (max-width:640px) {
+    .inner, header, footer { padding-left:24px; padding-right:24px; }
+    .tops { grid-template-columns:1fr; }
+    .huge { font-size:82px; }
+    h2 { font-size:22px; }
+  }
+</style>
+</head>
+<body>
+<div class="sheet">
+  <header>
+    <div class="kicker">时迹 TIMETRACE — 2026.12.18 星期四</div>
+    <div class="huge">7:42<span class="unit">小时 · 屏显</span></div>
+    <div class="sub">
+      <div><div class="v">+34m</div><div class="k">较 7 日均值</div></div>
+      <div><div class="v">1h 52m</div><div class="k">最长专注块</div></div>
+      <div><div class="v">63</div><div class="k">切换次数</div></div>
+      <div><div class="v">2h 24m</div><div class="k">空闲</div></div>
+    </div>
+    <p class="verdict">
+      比近 7 日均值多 34 分钟。下午的消遣比平时多出 <strong>50 分钟</strong>——多半在
+      B 站；上午倒是有一次近两小时的专注。
+    </p>
+  </header>
+
+  <div class="inner">
+    <div class="hero">
+      <div class="band" role="img" aria-label="08:00 至 23:00 的一日类目色带">
+        <i style="flex:210; background:var(--f)"></i><i class="idle" style="flex:26"></i>
+        <i style="flex:34; background:#e76624"></i><i style="flex:12; background:#00a888"></i>
+        <i class="idle" style="flex:56"></i><i style="flex:23; background:var(--f)"></i>
+        <i style="flex:41; background:var(--p)"></i><i class="idle" style="flex:14"></i>
+        <i style="flex:18; background:#e76624"></i><i style="flex:64; background:var(--f)"></i>
+        <i style="flex:11; background:#008a17"></i><i class="idle" style="flex:38"></i>
+        <i style="flex:47; background:var(--p)"></i><i class="idle" style="flex:31"></i>
+        <i style="flex:22; background:#00a888"></i><i style="flex:9; background:#ee7fac"></i>
+        <i class="idle" style="flex:104"></i>
+      </div>
+      <div class="scale">
+        <span>08:00</span><span>10:00</span><span>12:00</span><span>14:00</span>
+        <span>16:00</span><span>18:00</span><span>20:00</span><span>23:00</span>
+      </div>
+    </div>
+
+    <section>
+      <h2>时间去哪了<small>CATEGORIES · 较 7 日均值</small></h2>
+      <div class="cat">
+        <div class="n"><span class="sw" style="background:var(--f)"></span>专注创作</div>
+        <div class="v">3h 47m<span class="d">+38m 较均值</span></div>
+        <div class="track"><b style="width:88%; background:var(--f)"></b></div>
+      </div>
+      <div class="cat">
+        <div class="n"><span class="sw" style="background:var(--p)"></span>消遣</div>
+        <div class="v">2h 35m<span class="d big">+50m 较均值</span></div>
+        <div class="track"><b style="width:60%; background:var(--p)"></b></div>
+      </div>
+      <div class="cat">
+        <div class="n"><span class="sw" style="background:#e76624"></span>沟通</div>
+        <div class="v">58m<span class="d">−12m</span></div>
+        <div class="track"><b style="width:22%; background:#e76624"></b></div>
+      </div>
+      <div class="cat">
+        <div class="n"><span class="sw" style="background:#00a888"></span>信息浏览</div>
+        <div class="v">39m<span class="d">−9m</span></div>
+        <div class="track"><b style="width:16%; background:#00a888"></b></div>
+      </div>
+      <div class="cat">
+        <div class="n"><span class="sw" style="background:#008a17"></span>生活</div>
+        <div class="v">11m<span class="d">+4m</span></div>
+        <div class="track"><b style="width:5%; background:#008a17"></b></div>
+      </div>
+      <div class="cat">
+        <div class="n"><span class="sw" style="background:#ee7fac"></span>事务工具</div>
+        <div class="v">9m<span class="d">−3m</span></div>
+        <div class="track"><b style="width:4%; background:#ee7fac"></b></div>
+      </div>
+      <div class="cat">
+        <div class="n"><span class="sw" style="background:#9c9c9c"></span>其他</div>
+        <div class="v">6m<span class="d">&nbsp;</span></div>
+        <div class="track"><b style="width:2%; background:#9c9c9c"></b></div>
+      </div>
+    </section>
+
+    <section>
+      <h2>应用与域名<small>TOP APPS · DOMAINS</small></h2>
+      <div class="tops">
+        <div>
+          <h3>应用</h3>
+          <div class="ti"><span class="rank">01</span><span class="nm">VS Code — 时迹/docs</span><span class="tm">2h 41m</span></div>
+          <div class="ti"><span class="rank">02</span><span class="nm">哔哩哔哩</span><span class="tm">1h 47m</span></div>
+          <div class="ti"><span class="rank">03</span><span class="nm">Obsidian</span><span class="tm">58m</span></div>
+          <div class="ti"><span class="rank">04</span><span class="nm">微信</span><span class="tm">44m</span></div>
+          <div class="ti"><span class="rank">05</span><span class="nm">Edge</span><span class="tm">39m</span></div>
+        </div>
+        <div>
+          <h3>浏览器域名</h3>
+          <div class="ti"><span class="rank">01</span><span class="nm">github.com</span><span class="tm">14m <small>36%</small></span></div>
+          <div class="ti"><span class="rank">02</span><span class="nm">stackoverflow.com</span><span class="tm">9m <small>23%</small></span></div>
+          <div class="ti"><span class="rank">03</span><span class="nm">bilibili.com</span><span class="tm">8m <small>21%</small></span></div>
+          <div class="ti"><span class="rank">04</span><span class="nm">zhihu.com</span><span class="tm">5m <small>13%</small></span></div>
+          <div class="ti"><span class="rank">05</span><span class="nm">其余 6 个域名</span><span class="tm">3m</span></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <footer>
+    <div class="sig">
+      <span>时迹 TIMETRACE · 数据未离开这台电脑</span>
+      <span>2026-12-19 08:05 生成</span>
+    </div>
+  </footer>
+</div>
+</body>
+</html>
