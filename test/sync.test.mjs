@@ -9,6 +9,7 @@ const ms = (seconds) => origin + Math.round(seconds * 1000);
 const iso = (seconds) => new Date(ms(seconds)).toISOString();
 const win = (s, e, app = 'A') => ({ s: ms(s), e: ms(e), data: { app, title: 'private title' } });
 const afk = (s, e) => ({ s: ms(s), e: ms(e), data: { status: 'afk' } });
+const active = (s, e) => ({ s: ms(s), e: ms(e), data: { status: 'not-afk' } });
 
 // 模拟本机接口的倒序、裁剪和上限，不读开发者本地数据库。
 function bucket(rows) {
@@ -169,7 +170,8 @@ test('窗口跨越回看起点，空闲段位于更早时刻，仍应完整扣�
     db,
     host: 'pc',
     now: ms(4000),
-    read: (s, e) => readActivity(s, e, [bucket([win(0, 3980)]), bucket([afk(40, 70)])]),
+    read: (s, e) =>
+      readActivity(s, e, [bucket([win(0, 3980)]), bucket([active(0, 40), afk(40, 70), active(70, 3980)])]),
   });
   assert.deepEqual(
     list().map((r) => r.slice(1)),
@@ -221,7 +223,8 @@ test('部分历史窗口缺失空闲状态时保留已扣除空闲的结果', as
     db,
     host: 'pc',
     now: ms(600),
-    read: (s, e) => readActivity(s, e, [bucket([win(0, 100), win(300, 400)]), bucket([afk(300, 380)])]),
+    read: (s, e) =>
+      readActivity(s, e, [bucket([win(0, 100), win(300, 400)]), bucket([afk(300, 380), active(380, 400)])]),
   });
   assert.equal(result.missing, 1);
   assert.deepEqual(
@@ -246,4 +249,105 @@ test('首次同步为空时仍能读到稍后补回的较早记录', async (t) =
     },
   });
   assert.equal(list().length, 1);
+});
+function fromBuckets(db, now, windows, states) {
+  return runSync({
+    db,
+    host: 'pc',
+    now: ms(now),
+    read: (s, e) => readActivity(s, e, [bucket(windows), bucket(states)]),
+  });
+}
+
+test('空闲心跳落后时不预支尾部时间，状态恢复后仅补齐已确认部分', async (t) => {
+  const { db, list } = setup(t);
+  const rows = [win(0, 90), win(91, 120)];
+  const result = await fromBuckets(db, 130, rows, [active(0, 60)]);
+  assert.equal(result.at, iso(60));
+  assert.equal(result.pending, true);
+  assert.equal(result.missing, 0);
+  assert.deepEqual(
+    list().map((r) => r.slice(1)),
+    [[0, 60]],
+  );
+  const next = await fromBuckets(db, 150, rows, [active(0, 62), afk(62, 96), active(96, 130)]);
+  assert.equal(next.at, iso(120));
+  assert.equal(next.pending, false);
+  assert.deepEqual(
+    list().map((r) => r.slice(1)),
+    [
+      [0, 62],
+      [96, 120],
+    ],
+  );
+});
+
+test('空闲采集停更不能把整个后续窗口记作使用，也不能覆盖此前已裁剪的同一窗口', async (t) => {
+  const { db, list } = setup(t);
+  await fromBuckets(db, 110, [win(0, 100)], [active(0, 10), afk(10, 90), active(90, 100)]);
+  const before = list();
+  const result = await fromBuckets(db, 7200, [win(0, 100), win(160, 3760)], [active(0, 10)]);
+  assert.equal(result.missing, 2);
+  assert.equal(result.stale, true);
+  assert.deepEqual(list(), before);
+});
+
+test('跳过部分缺失状态的历史窗口，下轮越过常规回看起点补查，恢复后清除缺口', async (t) => {
+  const { db, list } = setup(t);
+  const rows = [win(0, 100), win(3500, 3600)];
+  const partial = await fromBuckets(db, 3610, rows, [active(0, 20), active(80, 100), active(3500, 3600)]);
+  assert.equal(partial.missing, 1);
+  assert.deepEqual(
+    list().map((r) => r.slice(1)),
+    [[3500, 3600]],
+  );
+  const complete = await fromBuckets(db, 4000, rows, [
+    active(0, 20),
+    afk(20, 80),
+    active(80, 100),
+    active(3500, 3600),
+  ]);
+  assert.equal(complete.missing, 0);
+  assert.deepEqual(
+    list().map((r) => r.slice(1)),
+    [
+      [0, 20],
+      [80, 100],
+      [3500, 3600],
+    ],
+  );
+  assert.equal(db.prepare("SELECT * FROM sync_state WHERE key='retry_from'").get(), undefined);
+});
+
+test('同一毫秒不同事件 ID 独立续写，重叠部分按 ID 稳定裁剪，短片段不会撤销长窗口', async (t) => {
+  const { db, list } = setup(t);
+  const rows = [win(0, 60, 'A'), win(0, 0.2, 'B'), win(0, 20, 'C')];
+  await fromBuckets(db, 80, rows, [active(0, 80)]);
+  assert.equal(list().length, 2);
+  const again = await fromBuckets(db, 120, rows, [active(0, 120)]);
+  assert.equal(again.updated + again.inserted + again.removed, 0);
+  const day = dayData(db, '2026-12-18', 'UTC', false, 'pc');
+  assert.deepEqual(day.events, [
+    [1435, 1435 + 1 / 3, 'C'],
+    [1435 + 1 / 3, 1436, 'A'],
+  ]);
+  assert.equal(day.overlapMs, 20000);
+});
+
+test('跨午夜的重叠窗口先按原始起点排序，日合计、昨日、周统计、标题一致', async (t) => {
+  const { db, sync } = setup(t);
+  const a = win(-1500, 3900, 'A'),
+    b = win(-300, 2100, 'B');
+  a.data.title = 'A title';
+  b.data.title = 'B title';
+  await sync(7200, [a, b]);
+  const current = dayData(db, '2026-12-19', 'UTC', true, 'pc');
+  assert.equal(current.yesterday, 30);
+  assert.equal(current.overlapMs, 1800000);
+  assert.deepEqual(current.events, [
+    [0, 30, 'B', 'B title'],
+    [30, 60, 'A', 'A title'],
+  ]);
+  assert.equal(dayData(db, '2026-12-20', 'UTC', false, 'pc').yesterday, 60);
+  assert.equal(weekData(db, ms(7200), 'UTC', 'pc').at(-1).hours, 1);
 });

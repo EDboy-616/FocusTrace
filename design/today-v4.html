@@ -3,77 +3,84 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>时迹 · 一天</title>
+    <title>时迹 · 总览</title>
     <link rel="icon" href="assets/timetrace.ico" />
     <script src="appearance.js"></script>
     <link rel="stylesheet" href="day.css" />
     <link rel="stylesheet" href="appearance.css" />
     <script defer src="motion.js"></script>
+    <link rel="stylesheet" href="analysis.css" />
+    <link rel="stylesheet" href="interaction.css" />
+    <script defer src="comparison.js"></script>
     <script defer src="day.js"></script>
+    <script defer src="analysis.js"></script>
+    <script defer src="interaction.js"></script>
   </head>
   <body>
     <header>
       <div class="bar">
         <div class="brand"><i></i><i></i><i></i><strong>时迹</strong></div>
-        <nav aria-label="单日视图">
-          <button data-view="a" title="按小时查看用时起伏和应用排名">
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.8"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <path d="M4 19v-6m5 6V5m6 14V9m5 10v-4" /></svg
-            >潮汐
-          </button>
-          <button data-view="b" title="按时间顺序回顾一天的活动">
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.8"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <rect x="5" y="3" width="15" height="18" rx="2" />
-              <path d="M3 7h4m-4 5h4m-4 5h4m4-9h5m-5 4h3" /></svg
-            >手札
-          </button>
-          <button data-view="c" title="逐个应用查看使用轨迹">
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.8"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <path d="M3 6h9m4 0h5M7 12h13M3 18h4m4 0h5" /></svg
-            >星轨
-          </button>
-          <button data-view="d" title="查看应用占比和早中晚的时间分布">
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.8"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <path d="M12 3a9 9 0 1 0 9 9h-9z" />
-              <path d="M16 3.7A9 9 0 0 1 20.3 8H16z" /></svg
-            >日轮
-          </button>
-        </nav>
+        <h1>总览</h1>
         <div class="tools">
           <span id="sourceLabel">本机记录</span>
-          <button id="settingsButton" aria-haspopup="dialog" aria-controls="settings">
+          <div class="modes choices" role="radiogroup" aria-label="明暗模式">
+            <label title="浅色"
+              ><input type="radio" name="theme" value="light" aria-label="浅色" /><span
+                ><svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="12" cy="12" r="4.4" />
+                  <path
+                    d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"
+                  /></svg
+                ><span>浅色</span></span
+              ></label
+            >
+            <label title="深色"
+              ><input type="radio" name="theme" value="dark" aria-label="深色" /><span
+                ><svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M20.7 14A9 9 0 0 1 10 3.3 9 9 0 1 0 20.7 14Z" /></svg
+                ><span>深色</span></span
+              ></label
+            >
+            <label title="跟随系统"
+              ><input type="radio" name="theme" value="system" aria-label="跟随系统" /><span
+                ><svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <rect x="2.5" y="4" width="19" height="13" rx="2" />
+                  <path d="M12 17v3m-4 0h8" /></svg
+                ><span>跟随系统</span></span
+              ></label
+            >
+          </div>
+          <button
+            id="settingsButton"
+            aria-label="设置"
+            title="设置"
+            aria-haspopup="dialog"
+            aria-controls="settings"
+          >
             <svg
               aria-hidden="true"
               viewBox="0 0 24 24"
@@ -88,7 +95,7 @@
                 transform="translate(0 1.35)"
               />
               <circle cx="12" cy="12" r="3.2" /></svg
-            >设置
+            ><span>设置</span>
           </button>
         </div>
       </div>
@@ -96,14 +103,54 @@
     <main>
       <section class="toolbar">
         <div class="datebar">
-          <button id="prev" aria-label="前一天">‹</button>
+          <button id="prev" aria-label="前一天" title="前一天">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="m14.5 6-6 6 6 6" />
+            </svg>
+          </button>
           <label id="calendar"
+            ><svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <rect x="3" y="5" width="18" height="16" rx="3" />
+              <path d="M7 3v4m10-4v4M3 10h18M8 14h1m3 0h1m-5 3h1" /></svg
             ><strong id="dateLabel"></strong><input type="date" id="date" aria-label="选择日期"
           /></label>
-          <button id="next" aria-label="后一天">›</button>
-          <button id="today">今天</button>
+          <button id="next" aria-label="后一天" title="后一天">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="m9.5 6 6 6-6 6" />
+            </svg>
+          </button>
+          <button id="today" title="回到今天">今天</button>
         </div>
         <div class="timebar">
+          <div class="periodPicker" role="group" aria-label="快捷时段">
+            <button data-part="0">全天</button><button data-part="1">上午</button
+            ><button data-part="2">下午</button><button data-part="3">晚上</button
+            ><button data-part="4">自定义</button>
+          </div>
           <select id="part" aria-label="选择时段">
             <option>全天</option>
             <option>上午</option>
@@ -111,22 +158,92 @@
             <option>晚上</option>
             <option>自定义</option>
           </select>
+          <button
+            id="analyze"
+            type="button"
+            data-analysis
+            aria-haspopup="dialog"
+            aria-controls="analysis"
+            disabled
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M4 4v16h16M8 14l4-4 3 3 6-7M16 6h5v5" /></svg
+            >用时分析
+          </button>
           <span id="range" hidden
             ><input id="start" type="time" value="09:00" aria-label="开始时间" /> –
             <input id="end" type="time" value="18:00" aria-label="结束时间"
           /></span>
         </div>
       </section>
-      <div id="screen"></div>
+      <div id="screen" role="region" aria-label="使用总览"></div>
       <footer><span id="status" role="status"></span><span>仅保存在本机</span></footer>
     </main>
+    <div id="chartTip" aria-hidden="true" hidden></div>
+    <dialog id="analysis" aria-labelledby="analysisTitle">
+      <div class="reportHead">
+        <div>
+          <h2 id="analysisTitle">用时分析</h2>
+          <span id="analysisRange"></span>
+        </div>
+        <button id="closeAnalysis" aria-label="关闭用时分析" autofocus>×</button>
+      </div>
+      <div id="analysisBody"></div>
+    </dialog>
+    <dialog id="applications" aria-labelledby="appsTitle">
+      <div class="row">
+        <h2 id="appsTitle">应用用时</h2>
+        <button id="closeApps" aria-label="关闭应用列表" autofocus>×</button>
+      </div>
+      <div class="searchField">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <circle cx="10" cy="10" r="6.5" />
+          <path d="m15 15 6 6" /></svg
+        ><input type="search" id="appSearch" aria-label="查找应用" placeholder="查找应用" />
+      </div>
+      <div id="appMatches" role="status"></div>
+      <div id="appResults"></div>
+    </dialog>
     <dialog id="details" aria-labelledby="detailTitle">
       <div class="row">
         <h2 id="detailTitle"></h2>
-        <button id="close" aria-label="关闭">×</button>
+        <button id="close" aria-label="关闭明细" autofocus>×</button>
       </div>
-      <label id="privacy"><input type="checkbox" id="titles" /> 显示窗口标题</label>
-      <div id="detailBody"></div>
+      <div class="searchField">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <circle cx="10" cy="10" r="6.5" />
+          <path d="m15 15 6 6" /></svg
+        ><input type="search" id="search" placeholder="查找应用或时刻，如 10:30" aria-label="查找记录" />
+      </div>
+      <div class="row filters">
+        <span id="matches" role="status"></span
+        ><label id="privacy"><input type="checkbox" id="titles" /> 显示窗口标题</label>
+      </div>
+      <div id="entries" tabindex="0" role="region" aria-label="使用记录"></div>
     </dialog>
     <dialog id="settings" aria-labelledby="settingsTitle">
       <div class="sheetHead">
@@ -146,25 +263,81 @@
         </button>
       </div>
       <div class="sheetBody">
-        <fieldset class="modes">
-          <legend>明暗模式</legend>
-          <div class="choices">
-            <label
-              ><input type="radio" name="theme" value="light" /><span><i></i>浅色</span></label
-            >
-            <label
-              ><input type="radio" name="theme" value="dark" /><span><i></i>深色</span></label
-            >
-            <label
-              ><input type="radio" name="theme" value="system" /><span><i></i>跟随系统</span></label
-            >
+        <fieldset class="layouts">
+          <legend>总览主题</legend>
+          <div class="viewChoices">
+            <button data-view="a" type="button">
+              <svg
+                viewBox="0 0 108 48"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="4"
+                stroke-linecap="round"
+                aria-hidden="true"
+              >
+                <path opacity=".20" d="M4 9H104M4 26H104M4 43H104" stroke-width="1.5" />
+                <path stroke-width="7" d="M11 41V32M25 41V22M39 41V13M53 41V31M67 41V25M81 41V10M95 41V29" />
+                <path
+                  opacity=".45"
+                  stroke-width="7"
+                  d="M11 29v-4M25 19v-7M39 10V6M53 28v-7M67 22v-5M81 7V4M95 26v-6"
+                /></svg
+              ><strong>潮汐</strong><small>每小时用时</small>
+            </button>
+            <button data-view="b" type="button">
+              <svg
+                viewBox="0 0 108 48"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="4"
+                stroke-linecap="round"
+                aria-hidden="true"
+              >
+                <path stroke-width="1.5" opacity=".45" d="M31 6v36" />
+                <path opacity=".45" d="M6 9h13M6 24h13M6 39h13M82 9h17M82 24h17M82 39h17" />
+                <path d="M45 9h23M45 24h14M45 39h28" />
+                <path stroke-width="7" d="M31 9h.1M31 24h.1M31 39h.1" /></svg
+              ><strong>手札</strong><small>按时间回顾</small>
+            </button>
+            <button data-view="c" type="button">
+              <svg
+                viewBox="0 0 108 48"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="4"
+                stroke-linecap="round"
+                aria-hidden="true"
+              >
+                <path stroke-width="1.5" opacity=".26" d="M26 4V44M50 4V44M74 4V44M98 4V44" />
+                <path opacity=".38" d="M4 9h10M4 19h10M4 29h10M4 39h10" />
+                <path
+                  stroke-width="5"
+                  d="M26 9h14m9 0h5m17 0h10M42 19h17m8 0h5m12 0h13M30 29h4m23 0h20m15 0h6M39 39h16m17 0h11"
+                /></svg
+              ><strong>星轨</strong><small>逐个应用追踪</small>
+            </button>
+            <button data-view="d" type="button">
+              <svg
+                viewBox="0 0 108 48"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="4"
+                stroke-linecap="round"
+                aria-hidden="true"
+              >
+                <circle cx="26" cy="24" r="16" opacity=".25" stroke-width="8" />
+                <path d="M26 8a16 16 0 1 1-15 21" stroke-width="8" stroke-linecap="butt" />
+                <path d="M58 12h34M58 24h26M58 36h16" />
+                <path opacity=".4" d="M58 12h41M58 24h41M58 36h41" /></svg
+              ><strong>日轮</strong><small>应用用时占比</small>
+            </button>
           </div>
         </fieldset>
         <fieldset class="skins">
-          <legend>配色皮肤</legend>
+          <legend>强调色</legend>
           <div class="choices">
             <label
-              ><input type="radio" name="skin" value="auto" /><span><i></i>随视图</span></label
+              ><input type="radio" name="skin" value="auto" /><span><i></i>随主题</span></label
             >
             <label
               ><input type="radio" name="skin" value="jade" /><span><i></i>松青</span></label
@@ -188,23 +361,17 @@
             <label><input type="radio" name="font" value="large" /><span>大</span></label>
             <label><input type="radio" name="font" value="xl" /><span>特大</span></label>
           </div>
-          <div class="typeSample"><span>字号预览</span><strong>时迹 12:36</strong></div>
         </fieldset>
-        <label class="option"
-          >启动视图<select id="startup" name="startup">
-            <option value="last">上次使用的视图</option>
-            <option value="a">潮汐 · 每小时总览</option>
-            <option value="b">手札 · 活动日记</option>
-            <option value="c">星轨 · 应用轨迹</option>
-            <option value="d">日轮 · 时间分布</option>
-          </select></label
-        >
         <label class="option"
           >数据来源<select id="source">
             <option value="local">本机记录</option>
             <option value="sample">示例数据</option>
           </select></label
         >
+        <label class="option"
+          ><span>计入同应用短间隙估算<small>仅计入同一应用内不超过 1.5 秒的非空闲间隙。</small></span>
+          <input type="checkbox" role="switch" id="includeEstimates" />
+        </label>
         <label class="option"
           ><span>减少动态效果<small id="motionHint">关闭图表和数字的过渡动画</small></span>
           <input type="checkbox" role="switch" id="reduceMotion" name="motion" />

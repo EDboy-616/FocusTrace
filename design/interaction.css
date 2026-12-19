@@ -1,0 +1,62 @@
+/* 锁定页面时把原生滚动条占位留给底层内容，使遮罩与设置侧栏延伸到窗口边缘。 */
+html:has(dialog:modal) {
+  scrollbar-gutter: auto;
+}
+body:has(dialog:modal) {
+  overflow: hidden;
+  scrollbar-gutter: stable;
+}
+
+/* 每个模态层各自处理背后的实时画面，嵌套明细也能柔化下层分析面板。 */
+dialog::backdrop {
+  background: rgb(23 38 57 / 18%);
+  -webkit-backdrop-filter: blur(5px);
+  backdrop-filter: blur(5px);
+}
+:root[data-theme='dark'] dialog::backdrop {
+  background: rgb(2 6 14 / 40%);
+}
+dialog:modal {
+  overscroll-behavior: contain;
+  box-shadow: 0 18px 64px rgb(5 15 28 / 16%);
+}
+
+@keyframes softenBackdrop {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  :root:not([data-motion='reduce']) dialog[open]::backdrop {
+    animation: softenBackdrop 220ms ease-out;
+  }
+}
+
+/* 仅改变原生滚动条颜色，保持轨道占位、拖动命中区及键盘滚动。每个滚动区独立计时。 */
+@media (forced-colors: none) {
+  * {
+    scrollbar-color: transparent transparent;
+  }
+  [data-scroll='active'] {
+    scrollbar-color: var(--muted) transparent;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    :root:not([data-motion='reduce'])[data-scroll='idle'],
+    :root:not([data-motion='reduce']) [data-scroll='idle'] {
+      transition: scrollbar-color 200ms ease-out;
+    }
+  }
+}
+@media (forced-colors: active) {
+  #analysis,
+  .sheetBody {
+    scrollbar-width: auto;
+  }
+  dialog:modal {
+    border: 1px solid CanvasText;
+  }
+  dialog::backdrop {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}

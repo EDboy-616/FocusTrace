@@ -5,14 +5,17 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openDb, runSync, activeSegments } from './sync.mjs';
-import { readActivity, watchers } from './source.mjs';
+import { currentStart, readActivity, syncInterval, watchers } from './source.mjs';
 import { dayBounds, localDate } from './calendar.mjs';
 import { dayData, weekData } from './day.mjs';
+import { foreground } from './timeline.mjs';
+import { createIconLookup } from '../app-icons/index.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(__dirname, '..', '..');
 const PORT = 5175;
 const db = openDb();
+const iconsForDay = createIconLookup();
 const fmt = (s) =>
   s < 60
     ? s + '秒'
@@ -32,17 +35,18 @@ async function awLive(timeZone) {
   const apps = new Map();
   let total = 0,
     blocks = 0;
+  const rows = [];
   for (const { win, segments } of activeSegments(activity)) {
-    const exe = win.data.app || 'unknown';
-    for (const [from, to] of segments) {
-      const ms = Math.min(now, to) - Math.max(startMs, from);
-      if (ms <= 0) continue;
-      apps.set(exe, (apps.get(exe) || 0) + ms);
-      total += ms;
-      blocks++;
-    }
+    for (const [s, e] of segments) rows.push({ s, e, exe: win.data.app || 'unknown' });
   }
-  const start = current ? Date.parse(current.timestamp) : 0;
+  for (const { s, e, exe } of foreground(rows.sort((a, b) => a.s - b.s))) {
+    const ms = Math.min(now, e) - Math.max(startMs, s);
+    if (ms <= 0) continue;
+    apps.set(exe, (apps.get(exe) || 0) + ms);
+    total += ms;
+    blocks++;
+  }
+  const start = currentStart(current, status, startMs, now);
   const time = new Intl.DateTimeFormat('en-GB', {
     timeZone,
     hour: '2-digit',
@@ -53,15 +57,16 @@ async function awLive(timeZone) {
   return {
     awRunning: true,
     afk: status?.data.status || null,
-    current: current
-      ? {
-          exe: current.data.app || '—',
-          title: (current.data.title || '').slice(0, 60),
-          url: current.data.url || null,
-          since: new Date(start).toISOString(),
-          liveSec: Math.max(0, Math.round((now - start) / 1000)),
-        }
-      : null,
+    current:
+      start !== null
+        ? {
+            exe: current.data.app || '—',
+            title: (current.data.title || '').slice(0, 60),
+            url: current.data.url || null,
+            since: new Date(start).toISOString(),
+            liveSec: Math.max(0, Math.round((now - start) / 1000)),
+          }
+        : null,
     today: {
       totalSec: Math.round(total / 1000),
       totalLabel: fmt(Math.round(total / 1000)),
@@ -98,24 +103,29 @@ const MIME = {
   '.ico': 'image/x-icon',
 };
 
-// at 表示这次实际读取的截止时间。避免长时间补录时同时启动两轮同步。
-let lastSync = { at: null, ok: null };
+// 重启时即使 AW 离线，也沿用事务保存的已确认截止时间。
+let lastSync = {
+  at: db.prepare("SELECT value FROM sync_state WHERE key='confirmed_until'").get()?.value ?? null,
+  ok: null,
+};
 let syncing = false;
 async function syncTick() {
   if (syncing) return;
   syncing = true;
   try {
-    const { at, missing } = await runSync({ db });
-    lastSync = { at, ok: !missing, missing };
+    const { at, missing, stale, pending } = await runSync({ db });
+    lastSync = { at, ok: !missing && !stale, missing, stale, pending };
   } catch (error) {
     lastSync = { at: lastSync.at, ok: false };
     console.warn('同步失败', error.message);
   } finally {
     syncing = false;
+    // 即使网页未打开或 AW 暂时离线，也可利用时迹已有记录自动补取图标。
+    void iconsForDay.warm(db);
   }
 }
 await syncTick();
-setInterval(syncTick, 5 * 60 * 1000);
+setInterval(syncTick, syncInterval);
 http
   .createServer(async (req, res) => {
     const origin = 'http://' + req.headers.host;
@@ -138,6 +148,25 @@ http
     }
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Frame-Options', 'DENY');
+    if (u.pathname === '/api/apps') {
+      try {
+        const bounds = dayBounds(u.searchParams.get('date'), u.searchParams.get('tz') ?? undefined);
+        if (u.searchParams.get('since') === String(iconsForDay.revision)) {
+          res.writeHead(204);
+          res.end();
+          return;
+        }
+        const apps = await iconsForDay(db, bounds);
+        if (iconsForDay.warming) res.setHeader('X-Icons-Pending', '1');
+        res.setHeader('X-Icons-Revision', iconsForDay.revision);
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify(apps));
+      } catch (error) {
+        res.writeHead(error instanceof RangeError ? 400 : 500);
+        res.end();
+      }
+      return;
+    }
     if (u.pathname === '/api/day') {
       try {
         const data = dayData(
@@ -147,6 +176,8 @@ http
           u.searchParams.get('titles') === '1',
         );
         data.sync = lastSync;
+        data.appIcons = true;
+        data.iconRevision = iconsForDay.revision;
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify(data));
       } catch (error) {

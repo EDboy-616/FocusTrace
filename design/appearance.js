@@ -7,7 +7,6 @@ const appearance = (() => {
     theme: ['light', 'dark', 'system'],
     skin: ['auto', 'jade', 'blue', 'amber', 'violet'],
     font: ['normal', 'small', 'large', 'xl'],
-    startup: ['last', 'a', 'b', 'c', 'd'],
     motion: ['normal', 'reduce'],
   };
   const prefs = {};
@@ -44,9 +43,9 @@ const appearance = (() => {
     const sheet = document.getElementById('settings');
     const motion = sheet.querySelector('#reduceMotion');
     function sync() {
-      for (const radio of sheet.querySelectorAll('input[type=radio]'))
+      for (const radio of document.querySelectorAll('.choices input[type=radio]'))
         radio.checked = prefs[radio.name] === radio.value;
-      sheet.querySelector('#startup').value = prefs.startup;
+
       motion.checked = html.dataset.motion === 'reduce';
       motion.disabled = reduced.matches;
       sheet.querySelector('#motionHint').textContent = reduced.matches
@@ -68,11 +67,8 @@ const appearance = (() => {
     });
     sheet.querySelector('#closeSettings').onclick = sheet.querySelector('#doneSettings').onclick = () =>
       sheet.close();
-    sheet.addEventListener('click', (e) => {
-      if (e.target === sheet && e.clientX < sheet.getBoundingClientRect().left) sheet.close();
-    });
-    sheet.addEventListener('change', ({ target }) => {
-      if (!target.name) return;
+    document.addEventListener('change', ({ target }) => {
+      if (!Object.hasOwn(choices, target.name)) return;
       set(target.name, target === motion ? (target.checked ? 'reduce' : 'normal') : target.value);
       apply();
       sync();
@@ -83,5 +79,5 @@ const appearance = (() => {
       sync();
     };
   }
-  return { init, startup: prefs.startup };
+  return { init };
 })();

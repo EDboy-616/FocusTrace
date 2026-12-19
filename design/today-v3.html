@@ -463,6 +463,8 @@
     if (!d.current) {
       appEl.textContent = '—';
       titleEl.textContent = '暂时没有窗口记录';
+      timerEl.textContent = '--:--';
+      wave.classList.add('paused');
       return;
     }
     const name = strip(d.current.exe);

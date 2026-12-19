@@ -7,6 +7,8 @@
     "doc": "docs"
   },
   "scripts": {
+    "build:icons": "node scripts/build-icons.mjs",
+    "postinstall": "node scripts/build-icons.mjs --optional",
     "test": "node --test",
     "sync": "node src/aw-importer/sync.mjs"
   },

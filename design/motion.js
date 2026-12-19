@@ -86,5 +86,15 @@ const dayMotion = (() => {
     stagger(dialog, '.icon', { scale: [0.7, 1] }, 350, 22, 10);
     stagger(dialog, '#detailTitle,.line > span:last-child', rise, 360, 22, 10);
   }
-  return { screen, details };
+  function report(dialog) {
+    if (!enabled()) return;
+    play(dialog, { opacity: [0, 1], translate: ['0 15px', '0 0'] }, 280);
+    stagger(dialog, '.compareBar .meter i', reveal, 510, 45);
+    stagger(dialog, '.hourPlot i', { transform: ['scaleY(0)', 'scaleY(1)'] }, 480, 18, 26);
+    stagger(dialog, '.reportRow:not(.tableHeader)', rise, 340, 26, 9);
+  }
+  function sessions(list) {
+    if (enabled()) stagger(list, '.session:nth-child(n+6)', rise, 280, 22);
+  }
+  return { screen, details, report, sessions };
 })();
