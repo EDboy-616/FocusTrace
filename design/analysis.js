@@ -230,7 +230,7 @@ const openAnalysis = (() => {
     $('#reportSort').onchange = renderTable;
     renderTable();
     dialog.showModal();
-    dialog.scrollTop = 0;
+    body.scrollTop = 0;
     dayMotion.report(dialog);
   }
   body.addEventListener('click', (e) => {
@@ -260,29 +260,13 @@ const openAnalysis = (() => {
   return show;
 })();
 
-// 圆环和图例共用一组应用及其排序，鼠标命中只看圆环内的角度。
-function ringSlice(ring, event) {
-  const box = ring.getBoundingClientRect();
-  const x = event.clientX - box.left - box.width / 2,
-    y = event.clientY - box.top - box.height / 2;
-  const radius = Math.hypot(x, y) / (box.width / 2);
-  if (radius < 0.69 || radius > 1) return -1;
-  const position = (Math.atan2(x, -y) / (2 * Math.PI) + 1) % 1;
-  let end = 0;
-  return aggregate().findIndex((a) => (end += a.m / minutes) > position);
-}
-
-// 圆环、柱形图和时间线的即时读数。提示与点击使用完全相同的区间。
+// 日轮时间线的即时读数，提示和明细共用同一时间区间。
 (() => {
   const screen = $('#screen');
   const tip = $('#chartTip');
   let current;
   function hide() {
     if (!current) return;
-    if (current.matches('.ring')) {
-      current.classList.remove('interactive');
-      screen.querySelector('.highlight')?.classList.remove('highlight');
-    }
     current = null;
     tip.hidden = true;
   }
@@ -332,32 +316,9 @@ function ringSlice(ring, event) {
   }
   screen.addEventListener('pointermove', (e) => {
     if (e.pointerType === 'touch') return;
-    const target = e.target.closest('[data-bin],.ring');
-    if (!target || target.disabled) return hide();
-    if (target.matches('[data-bin]')) {
-      if (target !== current) showInterval(target);
-      return;
-    }
-    const index = ringSlice(target, e);
-    if (index === -1) return hide();
-    if (target === current && target.dataset.slice === String(index)) return;
-    hide();
-    target.dataset.slice = String(index);
-    const app = aggregate()[index];
-    target.classList.add('interactive');
-    screen.querySelectorAll('.distribution .appLine')[index]?.classList.add('highlight');
-    const label = app.more ? '其他 ' + (apps.length - 4) + ' 个应用' : name(app.key);
-    const info =
-      '<div>' +
-      icon(app.key) +
-      '<strong>' +
-      esc(label) +
-      '</strong><em>' +
-      app.pct +
-      '</em></div><div>' +
-      exactDuration(app.m) +
-      '</div>';
-    show(target, info, e.clientX, e.clientY, e.clientY);
+    const target = e.target.closest('[data-bin]');
+    if (!target) return hide();
+    if (target !== current) showInterval(target);
   });
   screen.addEventListener('pointerleave', hide);
   screen.addEventListener('focusin', (e) => {

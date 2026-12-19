@@ -24,7 +24,6 @@ const appearance = (() => {
     html.dataset.font = prefs.font;
     html.dataset.motion = reduced.matches ? 'reduce' : prefs.motion;
     if (html.dataset.motion === 'reduce') {
-      document.querySelector('.ring.reveal')?.classList.remove('reveal');
       document.getElementById('settings')?.classList.remove('opening');
       document.getAnimations().forEach((a) => a.finish());
     }

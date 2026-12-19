@@ -67,14 +67,6 @@
   color: var(--accent);
   background: none;
 }
-.ring .ringNote {
-  font-size: var(--small);
-  color: var(--accent);
-  font-weight: 600;
-  text-align: center;
-  max-width: 86%;
-}
-.ring.interactive,
 .timeline .timeHit {
   cursor: pointer;
 }
@@ -138,9 +130,7 @@
   font-size: var(--caption);
   margin-top: 0.45rem;
 }
-.distribution .appLine.highlight {
-  background: var(--wash);
-}
+
 .windowLabel,
 #appMatches,
 #matches {
@@ -451,12 +441,6 @@
   }
 }
 @media (max-width: 760px) {
-  .ring > div {
-    gap: 3px;
-  }
-  .ring .ringNote {
-    font-size: var(--caption);
-  }
   .reportHead {
     padding: 0.9rem 1rem;
   }

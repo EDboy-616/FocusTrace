@@ -13,16 +13,15 @@ const dayMotion = (() => {
   const rise = { opacity: [0, 1], translate: ['0 10px', '0 0'] };
   const reveal = { clipPath: ['inset(0 100% 0 0)', 'inset(0 0% 0 0)'] };
   function rows(parent) {
-    stagger(parent, '.icon,.dot', { opacity: [0, 1], scale: [0.65, 1] }, 380);
+    stagger(parent, '.icon', { opacity: [0, 1], scale: [0.65, 1] }, 380);
     stagger(
       parent,
-      '.duration,.pct,.piece span:nth-last-child(2),.piece em,.parts strong,.parts em,.session > em,.track > span:nth-last-child(-n+2)',
+      '.sunAmount,.sunPhases strong,.sunPhases em,.tideAmount,.tideKeySum,.orbitRatio,.orbitAmount',
       rise,
       360,
       10,
       32,
     );
-    stagger(parent, '.meter i,.stripe', { transformOrigin: ['left', 'left'], scale: ['0 1', '1 1'] }, 580, 30);
   }
   // 最终值始终留在 DOM 中，不让滚动读数改变布局、复制结果或读屏内容。
   function count(parent) {
@@ -50,39 +49,35 @@ const dayMotion = (() => {
         { opacity: [0.1, 1], translate: [reason === 'view' ? dir * 52 + 'px 0' : '0 16px', '0 0'] },
         410,
       );
-      const ring = parent.querySelector('.ring');
-      if (ring) {
-        ring.classList.add('reveal');
-        ring.addEventListener('animationend', () => ring.classList.remove('reveal'), { once: true });
-      }
+      stagger(parent, '.sunTile', { opacity: [0, 1], scale: [0.95, 1], translate: ['0 12px', '0 0'] }, 510, 55);
+      stagger(parent, '.sunPhases button, .sunSpan, .sunAll', rise, 420, 44);
       count(parent);
       rows(parent);
-      stagger(parent, '.sub,.parts,.selection h2', rise, 410, 45);
+      stagger(parent, '.bookCaption, .sunCompare, .tideScope, .orbitStats h2', rise, 410, 45);
     }
     if (full || reason === 'step') {
-      stagger(parent, '.scale span', { opacity: [0, 1], translate: ['-9px 0', '0 0'] }, 360, 45);
-      stagger(parent, '.bin small', rise, 360, 10, 96);
-      stagger(parent, '.stack', { transform: ['scaleY(0)', 'scaleY(1)'] }, 540, 14, 96);
+      stagger(parent, '.tideY span', rise, 350, 30);
+      stagger(parent, '.tideX span', rise, 360, 24);
+      stagger(parent, '.tideWater', reveal, 620);
+      stagger(parent, '.tideKey,.tideApp', rise, 350, 30);
     }
     if (full || reason === 'zoom' || reason === 'move') {
-      stagger(parent, '.ticks span', rise, 360, 24);
-      stagger(parent, '.rail', reveal, 590, 25);
+      stagger(parent, '.ticks span,.orbitLabels span', rise, 360, 24);
+      stagger(parent, '.rail,.orbitStrip', reveal, 590, 25);
     }
-    if (full || reason === 'gap') stagger(parent, '.session', rise, 360, 24);
+    if (full || reason === 'gap') stagger(parent, '.bookEntry', rise, 360, 24);
     if (reason === 'more') {
       stagger(parent, '.appLine', rise, 350);
       stagger(parent, '.appLine .meter i', reveal, 540);
     }
-    if (reason === 'track' || reason === 'trackApp') {
-      const selection = parent.querySelector('.selection');
-      play(selection, rise, 330);
-      rows(selection);
-      stagger(parent, '.track[aria-pressed=true] .rail', reveal, 470);
+    if (full || reason === 'track') {
+      stagger(parent, '.orbitInner path, .orbitShare, .orbitStats', rise, 420, 30);
     }
   }
   function details(dialog) {
     if (!enabled()) return;
     stagger(dialog, '.line', rise, 310, 22, 10);
+    stagger(dialog, '.line .meter i', reveal, 460, 22, 10);
     stagger(dialog, '.icon', { scale: [0.7, 1] }, 350, 22, 10);
     stagger(dialog, '#detailTitle,.line > span:last-child', rise, 360, 22, 10);
   }
@@ -93,8 +88,5 @@ const dayMotion = (() => {
     stagger(dialog, '.hourPlot i', { transform: ['scaleY(0)', 'scaleY(1)'] }, 480, 18, 26);
     stagger(dialog, '.reportRow:not(.tableHeader)', rise, 340, 26, 9);
   }
-  function sessions(list) {
-    if (enabled()) stagger(list, '.session:nth-child(n+6)', rise, 280, 22);
-  }
-  return { screen, details, report, sessions };
+  return { screen, details, report };
 })();

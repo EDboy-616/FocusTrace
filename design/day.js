@@ -163,14 +163,12 @@ let day = validDate(requestedDay) ? requestedDay : today(),
   invalidDate = false,
   selected = '',
   gap = 3,
-  step = 60,
+  step = 15,
   zoom = 0,
-  offset = null,
-  showEmptyTracks = false;
+  offset = null;
 let all = [],
   events = [],
   apps = [],
-  groups = [],
   lo = 0,
   hi = 1440,
   minutes = 0,
@@ -345,7 +343,6 @@ function prepare() {
   });
   const map = new Map(apps.map((a) => [a.key, a]));
   events.forEach((r) => (r.app = map.get(r.key)));
-  groups = sessions(events, view === 'b' ? gap : 3);
   if (!map.has(selected)) selected = apps[0]?.key || '';
 }
 function changeText(now, then) {
@@ -375,26 +372,6 @@ function scopeLabel() {
   }
   return sample ? '示例用时' : included ? '用时（含估算）' : '已记录用时';
 }
-function summary() {
-  const label = compareLabel();
-  const scope = scopeLabel();
-  const detail = label || '共 ' + apps.length + ' 个应用 · ' + groups.length + ' 个时段';
-  return (
-    '<div class="summary"><button class="big" data-total title="查看使用明细 · ' +
-    exactDuration(minutes) +
-    '">' +
-    duration(minutes, true) +
-    '</button><div class="sub"><strong>' +
-    detail +
-    '</strong><span>' +
-    scope +
-    (comparison.cutoff ? ' · 截至 ' + comparison.cutoff : '') +
-    '</span></div></div>'
-  );
-}
-function heading(title, extra = '') {
-  return '<div class="row"><h2>' + title + '</h2>' + extra + '</div>';
-}
 function aggregate() {
   if (apps.length <= 5) return apps;
   const a = apps.slice(0, 4);
@@ -403,10 +380,10 @@ function aggregate() {
   const parts = shares(combined.map((x) => x.m));
   return combined.map((x, i) => ({ ...x, pct: parts[i] }));
 }
-function appLine(a, bars = true, dots = false) {
-  const key = a.more ? '其他 ' + (apps.length - 4) + ' 个应用' : name(a.key);
-  const action = a.more ? 'data-more' : 'data-app="' + a.index + '"';
-  const meter = bars ? '<i class="meter"><i style="width:' + (100 * a.m) / minutes + '%"></i></i>' : '';
+function appLine(a) {
+  const key = name(a.key);
+  const action = 'data-app="' + a.index + '"';
+  const meter = '<i class="meter"><i style="width:' + (100 * a.m) / minutes + '%"></i></i>';
   return (
     '<button class="appLine" style="--tone:' +
     color(a.index) +
@@ -419,7 +396,6 @@ function appLine(a, bars = true, dots = false) {
     ' · ' +
     a.pct +
     '">' +
-    (dots ? '<i class="dot"></i>' : '') +
     icon(a.key) +
     '<span class="name">' +
     esc(key) +
@@ -430,15 +406,6 @@ function appLine(a, bars = true, dots = false) {
     '</span><span class="pct">' +
     a.pct +
     '</span></button>'
-  );
-}
-function appList(limit = 5, bars = true) {
-  const list = limit === 3 ? apps.slice(0, 3) : aggregate();
-  return (
-    list.map((a) => appLine(a, bars, view === 'd')).join('') +
-    (apps.length > limit
-      ? '<button class="link" data-more aria-haspopup="dialog">查看全部 ' + apps.length + ' 个应用　›</button>'
-      : '')
   );
 }
 // 搜索时保留列表打开时的高度，避免匹配数变化带着搜索框上下跳动。
@@ -482,33 +449,6 @@ $('#applications').onclose = () => {
 function periodTotals() {
   return periods.slice(1).map((part) => sum(timeline.period(part).map(([s, e]) => total(clip(all, s, e)))));
 }
-function dayParts(vals = periodTotals()) {
-  const p = shares(vals);
-  return (
-    '<div class="parts" role="group" aria-label="全天用时分布">' +
-    vals
-      .map(
-        (v, i) =>
-          '<button data-part="' +
-          (i + 1) +
-          '" aria-pressed="' +
-          ($('#part').selectedIndex === i + 1) +
-          '" title="占全天 ' +
-          p[i] +
-          '" ' +
-          (!v ? 'disabled' : '') +
-          '><span>' +
-          partNames[i + 1] +
-          '</span><strong>' +
-          duration(v) +
-          '</strong><em>' +
-          p[i] +
-          '</em></button>',
-      )
-      .join('') +
-    '</div>'
-  );
-}
 function options(id, label, choices, value) {
   return (
     '<select id="' +
@@ -522,184 +462,8 @@ function options(id, label, choices, value) {
     '</select>'
   );
 }
-function sessionRows(journal = false) {
-  const p = shares(groups.map((g) => total(g.list))),
-    longest = Math.max(...groups.map((g) => total(g.list)));
-  return groups
-    .map((g, i) => {
-      const ranked = rank(g.list),
-        key = ranked[0].key,
-        rest = ranked
-          .slice(1, 3)
-          .map((r) => esc(name(r.key)))
-          .join('、');
-      const pause = i ? g.s - groups[i - 1].e : 0;
-      const active = total(g.list);
-      const idle = g.e - g.s - active;
-      const extra = ranked.length > 1 ? '等 ' + ranked.length + ' 个应用' : '';
-      const info =
-        clock(g.s) +
-        ' – ' +
-        clock(g.e) +
-        ' · 实际使用 ' +
-        exactDuration(active) +
-        (idle > 1 / 60 ? ' · 间隔 ' + exactDuration(idle) : '');
-      return (
-        (journal && pause >= 60 ? '<div class="pause">间隔 ' + duration(pause) + '</div>' : '') +
-        '<button class="session" title="' +
-        info +
-        '" data-group="' +
-        i +
-        '"><span class="when">' +
-        clock(g.s) +
-        '<em>' +
-        clock(g.e) +
-        '</em></span>' +
-        icon(key) +
-        '<span class="name">' +
-        esc(name(key)) +
-        (extra ? '<small>' + (journal ? rest + (ranked.length > 3 ? ' 等' : '') : extra) + '</small>' : '') +
-        '</span><span class="duration">' +
-        duration(active) +
-        (idle >= 1
-          ? '<small>间隔 ' + duration(idle) + '</small>'
-          : journal && groups.length > 1 && longest === active
-            ? '<small>最长一段</small>'
-            : '') +
-        '</span><em>' +
-        p[i] +
-        '</em><span class="arrow">›</span></button>'
-      );
-    })
-    .join('');
-}
 function extent() {
   return [Math.max(lo, Math.floor(events[0].s / 60) * 60), Math.min(hi, Math.ceil(events.at(-1).e / 60) * 60)];
-}
-function columns() {
-  const [l, r] = extent(),
-    cols = [];
-  const order = new Map(apps.map((app) => [app.key, app.index]));
-  let compact = true;
-  for (let t = l; t < r; t += step) {
-    const rows = clip(events, t, Math.min(r, t + step));
-    const title =
-      clock(t) +
-      ' – ' +
-      clock(Math.min(r, t + step)) +
-      ' · ' +
-      exactDuration(total(rows)) +
-      ' · ' +
-      percent(total(rows), minutes);
-    const label = timeline.label(t, step === 60 ? 'hour' : '');
-    if (label.includes(':')) compact = false;
-    cols.push(
-      '<button class="bin" data-until="' +
-        Math.min(r, t + step) +
-        '" aria-label="' +
-        title +
-        '" data-bin="' +
-        t +
-        '" ' +
-        (!rows.length ? 'disabled' : '') +
-        '><span class="stack">' +
-        rank(rows)
-          .sort((a, b) => order.get(a.key) - order.get(b.key))
-          .map(
-            (a) => '<i style="height:' + (100 * a.m) / step + '%;background:' + color(order.get(a.key)) + '"></i>',
-          )
-          .join('') +
-        '</span><small>' +
-        label +
-        '</small></button>',
-    );
-  }
-  return (
-    '<div class="hist"><div class="scale"><span>' +
-    step +
-    '分</span><span>' +
-    step / 2 +
-    '分</span><span>0</span></div><div class="bins' +
-    (compact ? ' hourly' : '') +
-    '">' +
-    cols.join('') +
-    '</div></div>'
-  );
-}
-function overview() {
-  return (
-    summary() +
-    '<div class="row legend">' +
-    options(
-      'step',
-      '统计粒度',
-      [
-        [60, '按小时'],
-        [30, '每 30 分钟'],
-        [15, '每 15 分钟'],
-      ],
-      step,
-    ) +
-    '<div>' +
-    aggregate()
-      .map((a) => '<span style="--tone:' + color(a.index) + '"><i class="dot"></i>' + esc(name(a.key)) + '</span>')
-      .join('') +
-    '</div></div>' +
-    columns() +
-    '<div class="halves"><section>' +
-    heading('应用用时', fullDay() ? '占全天' : '占所选时段') +
-    appList() +
-    '</section><section>' +
-    heading('使用时段', '共 ' + groups.length + ' 段') +
-    '<div class="sessionList">' +
-    sessionRows() +
-    '</div>' +
-    (groups.length > 5
-      ? '<button class="link" id="expandSessions" aria-expanded="false">展开其余 ' +
-        (groups.length - 5) +
-        ' 段　⌄</button>'
-      : '') +
-    '</section></div>'
-  );
-}
-function journal() {
-  const vals = periodTotals();
-  return (
-    '<div class="journal"><aside>' +
-    summary() +
-    '<div class="stripe">' +
-    vals
-      .map((v, i) => '<i style="width:' + (100 * v) / sum(vals) + '%;background:' + color(i) + '"></i>')
-      .join('') +
-    '</div>' +
-    dayParts(vals) +
-    heading('用时最多') +
-    appList(3, false) +
-    '</aside><section>' +
-    heading(
-      currentDate === today() || sample ? '今天的足迹' : '当天的足迹',
-      '<button class="link" data-details>查找记录</button>',
-    ) +
-    '<div class="row grouping">共 ' +
-    groups.length +
-    ' 段' +
-    options(
-      'gap',
-      '合并间隔',
-      [
-        [0, '只合并相连记录'],
-        [3, '间隔 3 分内合并'],
-        [5, '间隔 5 分内合并'],
-        [10, '间隔 10 分内合并'],
-        [30, '间隔 30 分内合并'],
-        [60, '间隔 60 分内合并'],
-      ],
-      gap,
-    ) +
-    '</div>' +
-    sessionRows(true) +
-    '</section></div>'
-  );
 }
 // 时间线上的短记录可能不足一个像素。按可点击的宽度分段，明细仍精确到每一条记录。
 const narrowTimeline = matchMedia('(max-width: 760px)');
@@ -736,14 +500,13 @@ function timelineSlots(l, r) {
 }
 function rail(list, l, r) {
   return (
-    (view === 'd'
-      ? '<div class="rail" role="group" aria-label="使用时间线，可用左右方向键查看时段">'
-      : '<div class="rail">') +
+    '<div class="rail" role="group" aria-label="使用时间线，可用左右方向键查看时段">' +
     clip(list, l, r)
       .map(
         (e) =>
-          '<i ' +
-          'title="' +
+          '<i data-tone="' +
+          Math.min(4, e.app.index) +
+          '" title="' +
           esc(name(e.key)) +
           ' ' +
           exactClock(e.s) +
@@ -761,7 +524,7 @@ function rail(list, l, r) {
           '"></i>',
       )
       .join('') +
-    (view === 'd' ? timelineSlots(l, r) : '') +
+    timelineSlots(l, r) +
     '</div>'
   );
 }
@@ -783,208 +546,6 @@ function selectTrack(index) {
   selected = apps[index].key;
   const left = extent()[0] + offset;
   if (zoom && !events.some((e) => e.key === selected && e.e > left && e.s < left + zoom)) offset = null;
-}
-function tracks() {
-  const [start, end] = extent(),
-    width = zoom ? Math.min(end - start, zoom) : end - start;
-  const a = apps.find((a) => a.key === selected);
-  const byApp = apps.map(() => []);
-  for (const e of events) byApp[e.app.index].push(e);
-  const selectedRows = byApp[a.index];
-  offset ??= trackOffset(selectedRows[0].s);
-  const l = Math.max(start, Math.min(end - width, start + offset)),
-    r = l + width;
-  offset = l - start;
-  const visible = clip(events, l, r);
-  const visibleMinutes = total(visible);
-  const perApp = new Map(rank(visible).map((item) => [item.key, item.m]));
-  const amounts = apps.map((item) => perApp.get(item.key) || 0);
-  const ratios = width === end - start ? apps.map((item) => item.pct) : shares(amounts);
-  const rows = visible.filter((e) => e.key === a.key);
-  trackRows = rows;
-  const trackTotal = total(rows);
-  const zoomed = width < end - start;
-  const p = rows.map((e) => percent(e.e - e.s, trackTotal));
-  const featured = rows
-    .map((e, i) => ({ e, i }))
-    .sort((a, b) => b.e.e - b.e.s - (a.e.e - a.e.s))
-    .slice(0, 5)
-    .sort((a, b) => a.i - b.i);
-  const hasEmpty = zoomed && perApp.size < apps.length;
-  const shown = hasEmpty && !showEmptyTracks ? apps.filter((x) => perApp.has(x.key)) : apps;
-  const trackHeader = hasEmpty
-    ? '<button id="trackVisibility" class="link" data-track-filter aria-expanded="' +
-      showEmptyTracks +
-      '" aria-label="' +
-      (showEmptyTracks ? '隐藏此区间未使用的应用' : '显示全部 ' + apps.length + ' 个应用') +
-      '">' +
-      (showEmptyTracks ? '隐藏空行' : '全部应用 (' + apps.length + ')') +
-      '</button>'
-    : '应用';
-  function jump(row, label) {
-    return row ? '<button class="link" data-seek="' + row.s + '">' + label + ' ' + clock(row.s) + '</button>' : '';
-  }
-  const menu =
-    options(
-      'trackApp',
-      '选择应用',
-      apps.map((x) => [x.index, esc(name(x.key))]),
-      a.index,
-    ) +
-    options(
-      'zoom',
-      '时间轴范围',
-      [
-        [0, '整个时段'],
-        [360, '6 小时'],
-        [60, '1 小时'],
-      ],
-      zoom,
-    );
-  return (
-    '<div class="row trackHead">' +
-    summary() +
-    '<div class="trackControls">' +
-    (zoomed
-      ? '<span class="trackInterval"><button data-move="-1" aria-label="上一段" ' +
-        (l === start ? 'disabled' : '') +
-        '>‹</button> ' +
-        clock(l) +
-        ' – ' +
-        clock(r) +
-        ' <button data-move="1" aria-label="下一段" ' +
-        (r === end ? 'disabled' : '') +
-        '>›</button></span>'
-      : '') +
-    menu +
-    '</div></div>' +
-    '<div class="trackScroll"><div class="trackGrid" style="--tick:' +
-    (100 * tickStep(l, r)) / (r - l) +
-    '%"><div class="track"><strong>' +
-    trackHeader +
-    '</strong>' +
-    ticks(l, r) +
-    '<span>' +
-    (zoomed ? '区间用时' : '合计') +
-    '</span><span>' +
-    (zoomed ? '占区间' : fullDay() ? '占全天' : '占时段') +
-    '</span></div>' +
-    shown
-      .map(
-        (x) =>
-          '<button class="track" data-track="' +
-          x.index +
-          '" aria-pressed="' +
-          (x === a) +
-          '"><span class="name">' +
-          icon(x.key) +
-          '<strong>' +
-          esc(name(x.key)) +
-          '</strong></span>' +
-          rail(byApp[x.index], l, r) +
-          '<span>' +
-          duration(amounts[x.index]) +
-          '</span><span>' +
-          ratios[x.index] +
-          '</span></button>',
-      )
-      .join('') +
-    '</div></div>' +
-    '<section class="selection">' +
-    heading(
-      icon(a.key) + esc(name(a.key)),
-      rows.length ? '<button class="link" data-details>查看明细</button>' : '',
-    ) +
-    (zoomed
-      ? '<div class="windowLabel">' +
-        clock(l) +
-        ' – ' +
-        clock(r) +
-        ' · 全部应用 ' +
-        (visibleMinutes ? exactDuration(visibleMinutes) : '0分') +
-        '</div>'
-      : '') +
-    (!rows.length
-      ? '<div class="windowLabel trackJump"><span>此区间未使用该应用</span>' +
-        jump(
-          selectedRows.findLast((e) => e.e <= l),
-          '上次使用',
-        ) +
-        jump(
-          selectedRows.find((e) => e.s >= r),
-          '下次使用',
-        ) +
-        '</div>'
-      : '<div class="row meta"><span>共 ' +
-        rows.length +
-        ' 段 · ' +
-        (rows.length > 5 ? '显示最长的 5 段' : '最长 ' + duration(Math.max(...rows.map((e) => e.e - e.s)))) +
-        '</span><span>占该应用用时</span></div>' +
-        featured
-          .map(
-            ({ e, i }) =>
-              '<button class="piece" style="--tone:' +
-              color(a.index) +
-              '" data-piece="' +
-              i +
-              '"><span>' +
-              exactClock(e.s) +
-              ' – ' +
-              exactClock(e.e) +
-              '</span><i class="meter"><i style="width:' +
-              (100 * (e.e - e.s)) / trackTotal +
-              '%"></i></i><span>' +
-              exactDuration(e.e - e.s) +
-              '</span><em>' +
-              p[i] +
-              '</em></button>',
-          )
-          .join('')) +
-    '</section>'
-  );
-}
-function distribution() {
-  let pos = 0;
-  const stops = aggregate().map((a) => {
-    const from = pos;
-    pos += (a.m / minutes) * 100;
-    const gap = Math.min(0.24, (pos - from) * 0.1);
-    return color(a.index) + ' ' + from + '% ' + (pos - gap) + '%,var(--bg) ' + (pos - gap) + '% ' + pos + '%';
-  });
-  const [l, r] = extent();
-  return (
-    '<div class="distribution"><div class="ring" style="--segments:conic-gradient(' +
-    stops.join(',') +
-    ')"><div><button class="big" data-total title="查看使用明细 · ' +
-    exactDuration(minutes) +
-    '">' +
-    duration(minutes, true) +
-    '</button><span>' +
-    scopeLabel() +
-    '</span><span class="ringNote">' +
-    (compareLabel(true) || apps.length + ' 个应用') +
-    '</span></div></div>' +
-    '<section>' +
-    heading('应用用时', fullDay() ? '占全天' : '占所选时段') +
-    appList(5, false) +
-    '</section></div>' +
-    '<section class="timeline">' +
-    heading(
-      (fullDay()
-        ? currentDate === today() || sample
-          ? '今日'
-          : '当天'
-        : partNames[$('#part').selectedIndex] || '所选时段') +
-        '时间线 <small>共 ' +
-        groups.length +
-        ' 段</small>',
-      '<button data-details class="link">全部明细　›</button>',
-    ) +
-    rail(events, l, r) +
-    ticks(l, r) +
-    dayParts() +
-    '</section>'
-  );
 }
 function updateStatus() {
   const stamp = data?.sync?.at && new Date(data.sync.at);
@@ -1050,10 +611,6 @@ function render(reason = 'load') {
   document
     .querySelectorAll('.periodPicker button')
     .forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.part === $('#part').selectedIndex)));
-  const scroll = $('.trackScroll');
-  const scrollTop = scroll?.scrollTop;
-  const binOffset = reason === 'silent' ? $('.bins')?.scrollLeft : 0;
-  const keepExpanded = (reason === 'silent' || reason === 'step') && $('.sessionList.expanded');
   const active = document.activeElement;
   const focusId = $('#screen').contains(active) ? active.id : '';
   updateStatus();
@@ -1100,11 +657,8 @@ function render(reason = 'load') {
         : !events.length
           ? emptyDay()
           : { a: overview, b: journal, c: tracks, d: distribution }[view]();
-  if (scrollTop && $('.trackScroll')) $('.trackScroll').scrollTop = scrollTop;
-  if (keepExpanded && $('#expandSessions')) expandSessions(true);
-  if (binOffset && $('.bins')) $('.bins').scrollLeft = binOffset;
   if (focusId) document.getElementById(focusId)?.focus({ preventScroll: true });
-  else if (active.matches('[data-track]')) $('.track[aria-pressed="true"]')?.focus({ preventScroll: true });
+  else if (active.matches('[data-track]')) $('[data-track][aria-pressed="true"]')?.focus({ preventScroll: true });
   else if (active.matches('[data-move]'))
     screen.querySelector('[data-move="' + active.dataset.move + '"]')?.focus({ preventScroll: true });
   else if (active.matches('.parts button'))
@@ -1236,29 +790,23 @@ function drawPopup(keepPosition = false) {
     : estimatedCount
       ? '实测 ' + (popup.length - estimatedCount) + ' 条 · 估算 ' + estimatedCount + ' 条'
       : '共 ' + popup.length + ' 条记录';
+  // 单应用详情用最长一条作固定标尺，筛选后也可直接比较时长。
+  const longest = container.classList.contains('sameApp')
+    ? popup.reduce((max, row) => Math.max(max, elapsedMs(row)), 0)
+    : 0;
+  if (longest && !needle) $('#matches').textContent += ' · 最长 ' + exactDuration(longest / 60000);
   container.innerHTML =
     filtered
-      .map(
-        (r) =>
-          '<div class="line" data-at="' +
-          r.s +
-          '"><span>' +
-          popupClock.label(r.s, 'seconds') +
-          ' – ' +
-          popupClock.label(r.e, 'seconds') +
-          '</span>' +
-          icon(r.key) +
-          '<span>' +
-          esc(name(r.key)) +
-          (r.estimated
-            ? '<small>同应用短间隙 · 估算</small>'
-            : r.title
-              ? '<small>' + esc(r.title) + '</small>'
-              : '') +
-          '</span><span>' +
-          exactDuration(r.e - r.s) +
-          '</span></div>',
-      )
+      .map((r) => {
+        const time = popupClock.label(r.s, 'seconds') + ' – ' + popupClock.label(r.e, 'seconds');
+        const note = r.estimated ? '同应用短间隙 · 估算' : r.title;
+        const info = longest
+          ? `<i class="meter" aria-hidden="true" title="最长一条为 ${exactDuration(longest / 60000)}"><i style="width:${(100 * elapsedMs(r)) / longest}%"></i></i>`
+          : esc(name(r.key));
+        return `<div class="line" data-at="${r.s}"><span>${time}</span>${longest ? '' : icon(r.key)}
+          <span class="recordInfo">${info}${note ? '<small>' + esc(note) + '</small>' : ''}</span>
+          <span>${exactDuration(r.e - r.s)}</span></div>`;
+      })
       .join('') || '<div class="empty">没有匹配记录</div>';
   const nextAnchor = anchor && container.querySelector('[data-at="' + anchor.dataset.at + '"]');
   container.scrollTop = nextAnchor ? nextAnchor.offsetTop + delta : position;
@@ -1273,6 +821,10 @@ function openDetails(rows, title, source = data) {
   $('#detailTitle').textContent =
     title + ' · ' + exactDuration(total(rows)) + (extra ? '（含估算 ' + exactDuration(extra) + '）' : '');
   $('#search').value = '';
+  const single =
+    rows.length > 1 && rows.every((row) => row.key === rows[0].key) && title.includes(name(rows[0].key));
+  $('#entries').classList.toggle('sameApp', single);
+  $('#search').placeholder = single ? '查找时刻，如 10:30' : '查找应用或时刻，如 10:30';
   $('#details .searchField').hidden = rows.length === 1;
   $('#search').oninput = () => drawPopup();
   drawPopup();
@@ -1371,48 +923,15 @@ document.addEventListener('change', (e) => {
     case 'step':
       step = val;
       break;
-    case 'trackApp':
-      selectTrack(val);
-      break;
-    case 'zoom':
-      zoom = val;
-      offset = trackRows.length ? trackOffset(trackRows[0].s) : null;
-      break;
     default:
       return;
   }
   render(e.target.id);
-  if (e.target.id === 'trackApp' || e.target.id === 'zoom')
-    $('.track[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 });
-function expandSessions(expanded) {
-  const b = $('#expandSessions');
-  $('.sessionList').classList.toggle('expanded', expanded);
-  b.setAttribute('aria-expanded', String(expanded));
-  b.textContent = expanded ? '收起　⌃' : '展开其余 ' + (groups.length - 5) + ' 段　⌄';
-}
 document.addEventListener('click', (e) => {
-  const ring = e.target.closest('.ring');
-  if (ring && e.target === ring) {
-    const index = ringSlice(ring, e);
-    if (index >= 0) {
-      const app = aggregate()[index];
-      if (app.more) return openApps(true);
-      const target = events.filter((r) => r.key === app.key);
-      openDetails(target, name(app.key));
-    }
-    return;
-  }
   const b = e.target.closest('button');
   if (!b || b.disabled) return;
   const d = b.dataset;
-  if (b.id === 'expandSessions') {
-    const expanded = b.getAttribute('aria-expanded') !== 'true';
-    expandSessions(expanded);
-    if (expanded) dayMotion.sessions($('.sessionList'));
-    else b.scrollIntoView({ block: 'nearest' });
-    return;
-  }
   if ('analysis' in d) return openAnalysis();
   if ('total' in d) return openDetails(events, '使用明细');
   if (d.view) {
@@ -1421,7 +940,7 @@ document.addEventListener('click', (e) => {
     view = d.view;
     save('view', view);
     window.scrollTo(0, 0);
-  } else if ('more' in d) return openApps(b.classList.contains('appLine'));
+  } else if ('more' in d || 'others' in d) return openApps('others' in d);
   else if ('previous' in d) {
     $('#part').selectedIndex = 0;
     return $('#prev').click();
@@ -1440,13 +959,6 @@ document.addEventListener('click', (e) => {
     offset = null;
   } else if ('track' in d) {
     selectTrack(+d.track);
-  } else if ('trackFilter' in d) {
-    showEmptyTracks = !showEmptyTracks;
-  } else if ('seek' in d) {
-    offset = trackOffset(+d.seek);
-    render('move');
-    $('.track[aria-pressed="true"]')?.focus();
-    return;
   } else if ('move' in d) {
     offset += Number(d.move) * zoom;
     render('move');
@@ -1460,11 +972,7 @@ document.addEventListener('click', (e) => {
       events.filter((r) => r.key === k),
       name(k),
     );
-  } else if ('group' in d) {
-    const g = groups[d.group];
-    return openDetails(g.list, clock(g.s) + ' – ' + clock(g.e));
-  } else if ('piece' in d) return openDetails([trackRows[d.piece]], name(selected));
-  else if ('details' in d)
+  } else if ('details' in d)
     return openDetails(view === 'c' ? trackRows : events, view === 'c' ? name(selected) : '使用明细');
   else return;
   render(Object.keys(d)[0]);

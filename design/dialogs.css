@@ -1,0 +1,381 @@
+/* 标题、搜索栏和滚动区预留相同的原生滚动条宽度。筛选前后各列边界不变。 */
+dialog {
+  --panel-pad: clamp(0.85rem, 3vw, 1.5rem);
+  --panel-end: calc(var(--panel-pad) - 0.4rem);
+  --icon: 1.75rem;
+  --item-gap: 0.7rem;
+  font-variant-numeric: tabular-nums;
+}
+dialog > :is(.row, .reportHead, .searchField, .sheetHead, .sheetFoot, #appMatches) {
+  overflow: hidden;
+}
+dialog > * {
+  min-width: 0;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+}
+#analysisBody,
+.reportHead,
+#settings > * {
+  padding-inline: var(--panel-pad) var(--panel-end);
+}
+#close,
+#closeAnalysis,
+#closeApps,
+#closeSettings {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.2rem;
+  height: 2.2rem;
+  min-height: 0;
+  color: var(--muted);
+  outline-offset: -2px;
+}
+dialog select {
+  padding-inline: 0.65rem 0.35rem;
+  line-height: 1.4;
+  min-height: var(--control);
+}
+
+/* 标题独占一行，表头只需吸附到滚动区顶部，日期换行也不必推算偏移。 */
+#analysis[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  overflow: hidden;
+}
+#analysis .reportHead {
+  position: static;
+}
+#analysisBody {
+  overflow: auto;
+  overscroll-behavior: contain;
+  container: report / inline-size;
+  scroll-padding-top: 2.65rem;
+}
+.reportSummary {
+  align-items: baseline;
+  gap: 0.35rem 1rem;
+  margin-block: 1rem 0.8rem;
+}
+.reportSummary button {
+  text-align: left;
+  line-height: 1.35;
+}
+.compareBar {
+  grid-template-columns: 4.7em minmax(0, 1fr) 5.75em;
+  gap: 0.8rem;
+  margin-top: 0.4rem;
+  white-space: nowrap;
+}
+.compareBar button {
+  width: 100%;
+  min-height: 1.85rem;
+}
+.sampleCoverage summary {
+  min-height: 2.25rem;
+}
+.sampleCoverage summary::after {
+  flex: none;
+  margin-inline-end: 0.45rem;
+}
+.sampleCoverage dl {
+  grid-template-columns: minmax(0, 1fr) max-content;
+  align-items: baseline;
+  gap: 0.35rem 0.8rem;
+  margin-block: 0.75rem;
+}
+.sampleCoverage dt {
+  text-wrap: balance;
+}
+.peakBlock {
+  align-items: end;
+  gap: 0.8rem 1.25rem;
+}
+.peakBlock > button {
+  min-width: 0;
+  text-align: left;
+}
+.hourSeries {
+  min-width: 0;
+}
+.hourPlot {
+  gap: clamp(2px, 0.6cqi, 4px);
+}
+.hourPlot button {
+  min-width: 0;
+}
+.reportTools {
+  margin-block-start: 1rem;
+  padding-block: 0.95rem 0.4rem;
+}
+.reportTools select {
+  min-height: 2.15rem;
+  padding-inline: 0.65rem 0.35rem;
+}
+#reportTable .reportRow {
+  grid-template-columns: minmax(0, 1fr) 5.7em 5.7em 6.3em;
+  column-gap: 0.65rem;
+  font-size: var(--size);
+  white-space: nowrap;
+  text-align: right;
+}
+#reportTable .tableHeader {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  min-height: 2.55rem;
+  background: var(--bg);
+}
+#reportTable .appName {
+  grid-column: auto;
+  font-weight: 400;
+  gap: var(--item-gap);
+}
+#reportTable .tableHeader span:first-child {
+  display: block;
+}
+#reportTable .appName .icon {
+  width: var(--icon);
+  height: var(--icon);
+}
+#reportTable button,
+#reportTable .reportRow > :nth-child(3) {
+  text-align: right;
+}
+@container report (max-width: 31rem) {
+  .reportSummary button {
+    font-size: 1.35rem;
+  }
+  .compareBar {
+    gap: 0.42rem;
+  }
+  .reportTools {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .reportTools strong {
+    font-size: var(--size);
+  }
+  .peakBlock {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #reportTable .reportRow {
+    --icon: 1.45rem;
+    grid-template-columns: 1fr 1fr 1.12fr;
+    gap: 0.18rem 0.25rem;
+    padding-block: 0.55rem;
+    font-size: min(var(--small), 5.8cqi);
+  }
+  #reportTable .appName {
+    grid-column: 1/-1;
+    font-size: var(--size);
+    font-weight: 600;
+    gap: 0.55rem;
+  }
+  #reportTable .tableHeader {
+    padding-block: 0.42rem;
+    min-height: 2rem;
+  }
+  #reportTable .tableHeader span:first-child {
+    display: none;
+  }
+  #reportTable .reportRow > :nth-child(2) {
+    text-align: left;
+  }
+  #reportTable .reportRow > :nth-child(3) {
+    text-align: center;
+  }
+  #reportTable button {
+    min-height: 1.8rem;
+  }
+}
+
+/* 应用与使用明细共用搜索框、计数和起止边线。 */
+#details[open],
+#applications[open] {
+  grid-template-columns: minmax(0, 1fr);
+  padding-inline: var(--panel-pad) var(--panel-end);
+  padding-top: min(1.15rem, 3dvh);
+}
+#detailTitle {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.searchField {
+  margin-top: 0.75rem;
+}
+.searchField input {
+  outline-offset: -2px;
+}
+.filters,
+#appMatches {
+  min-height: 2.95rem;
+  padding-block: 0.65rem;
+  margin: 0;
+}
+#matches,
+#appMatches {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+#appMatches {
+  align-content: center;
+}
+#privacy {
+  margin-inline-start: auto;
+  padding-right: 1px;
+}
+#entries,
+#appResults {
+  min-height: 0;
+  container: results / inline-size;
+  padding-inline: 0;
+  border-top: 0;
+}
+#entries .line:first-child,
+#appResults .appLine:first-child {
+  border-top: 1px solid var(--line);
+}
+#appResults .appLine {
+  grid-template-columns: var(--icon) minmax(0, 1fr) 23% 5.65em 3em;
+  grid-template-areas: 'icon name meter duration pct';
+  gap: var(--item-gap);
+}
+#appResults .icon {
+  grid-area: icon;
+}
+#appResults .name {
+  grid-area: name;
+  text-align: left;
+}
+#appResults .meter {
+  grid-area: meter;
+}
+#appResults .duration {
+  grid-area: duration;
+}
+#appResults .pct {
+  grid-area: pct;
+}
+#appResults :is(.duration, .pct) {
+  white-space: nowrap;
+  text-align: right;
+}
+/* 多行窗口标题只向下延伸。时刻、图标、应用名和时长以第一行的中心对齐。 */
+#entries .line {
+  grid-template-columns: 10em var(--icon) minmax(0, 1fr) auto;
+  grid-template-areas: 'time icon name duration';
+  align-items: start;
+  gap: var(--item-gap);
+  line-height: var(--icon);
+}
+#entries .line > :first-child {
+  grid-area: time;
+}
+#entries .icon {
+  grid-area: icon;
+  display: inline-flex;
+}
+#entries .recordInfo {
+  grid-area: name;
+}
+#entries .line > :last-child {
+  grid-area: duration;
+}
+#entries .line small {
+  line-height: 1.5;
+  margin-top: 0.12rem;
+}
+#entries.sameApp .line {
+  grid-template-columns: 10em minmax(0, 1fr) 7em;
+  grid-template-areas: 'time name duration';
+  min-height: 2.9rem;
+  padding-block: 0.5rem;
+}
+#entries.sameApp .meter {
+  --tone: var(--accent);
+  height: 0.42rem;
+  margin-block: calc((var(--icon) - 0.42rem) / 2);
+}
+#entries.sameApp .meter i {
+  min-width: 1px;
+}
+@container results (max-width: 29rem) {
+  #appResults .appLine {
+    grid-template-columns: var(--icon) minmax(0, 1fr) 5.65em 3em;
+    grid-template-areas: 'icon name duration pct' 'icon meter meter meter';
+    gap: 0.32rem 0.55rem;
+  }
+  #appResults .meter {
+    height: 0.3rem;
+  }
+  #entries .line {
+    --icon: 1.5rem;
+    grid-template-columns: var(--icon) minmax(0, 1fr) auto;
+    grid-template-areas: 'time time duration' 'icon name name';
+    gap: 0.32rem 0.55rem;
+  }
+  #entries .line > :is(:first-child, :last-child) {
+    font-size: min(var(--small), 5.65cqi);
+    line-height: 1.4;
+  }
+  #entries .line > :first-child {
+    color: var(--muted);
+  }
+  #entries.sameApp .line {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'time duration' 'name name';
+  }
+  #entries.sameApp .meter {
+    margin-block: 0.16rem;
+    height: 0.3rem;
+  }
+}
+@container results (max-width: 22rem) {
+  #appResults .appLine {
+    grid-template-columns: var(--icon) minmax(0, 1fr) 2em 3em;
+    grid-template-areas: 'icon name duration duration' 'icon meter meter pct';
+    gap: 0.12rem 0.55rem;
+  }
+  #appResults :is(.duration, .pct) {
+    font-size: var(--small);
+  }
+}
+
+/* 说明文字允许换行，滑动开关固定对齐标题行。 */
+#settings .option {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.85rem;
+}
+#settings .option select {
+  max-width: none;
+}
+#settings .option [role='switch'] {
+  align-self: start;
+}
+#settings .option > span {
+  text-wrap: balance;
+}
+#settings .option small {
+  text-wrap: pretty;
+}
+@media (max-width: 420px) {
+  #matches,
+  #privacy,
+  #appMatches {
+    font-size: var(--caption);
+  }
+  #settings .option {
+    gap: 0.45rem;
+  }
+}
+@media (forced-colors: active) {
+  dialog > * {
+    scrollbar-width: auto;
+  }
+}

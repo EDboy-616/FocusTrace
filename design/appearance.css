@@ -260,7 +260,7 @@
   color: #d9764f;
 }
 [data-skin='auto'] .viewChoices [data-view='c'] svg {
-  color: #3bb18d;
+  color: #8061de;
 }
 [data-skin='auto'] .viewChoices [data-view='d'] svg {
   color: #138363;
@@ -285,7 +285,7 @@
   margin: 4px;
 }
 .skins label:nth-child(1) {
-  --chip: conic-gradient(#1363ee 25%, #be582b 25% 50%, #40be94 50% 75%, #17644d 75%);
+  --chip: conic-gradient(#1363ee 25%, #be582b 25% 50%, #8061de 50% 75%, #17644d 75%);
 }
 .skins label:nth-child(2) {
   --chip: #118061;
@@ -539,22 +539,6 @@ html:has(dialog[open]) {
   text-align: right;
   color: var(--ink);
 }
-.ring .big b[data-count]::after {
-  color: var(--accent);
-}
-@property --sweep {
-  syntax: '<angle>';
-  inherits: false;
-  initial-value: 360deg;
-}
-@keyframes sweep {
-  from {
-    --sweep: 0deg;
-  }
-  to {
-    --sweep: 360deg;
-  }
-}
 @keyframes enterSettings {
   from {
     transform: translateX(100%);
@@ -580,7 +564,6 @@ html:has(dialog[open]) {
         transform 0.22s var(--ease);
     }
     body,
-    .ring > div,
     #settings,
     .sheetHead,
     .sheetFoot,
@@ -600,10 +583,6 @@ html:has(dialog[open]) {
     #applications[open],
     #details[open] {
       animation: enterDetails 0.27s var(--ease);
-    }
-    .reveal.ring::before {
-      mask-image: conic-gradient(#000 var(--sweep), transparent var(--sweep));
-      animation: sweep 0.76s var(--ease) both;
     }
   }
 }

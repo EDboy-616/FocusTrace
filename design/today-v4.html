@@ -10,8 +10,17 @@
     <link rel="stylesheet" href="appearance.css" />
     <script defer src="motion.js"></script>
     <link rel="stylesheet" href="analysis.css" />
+    <link rel="stylesheet" href="tide.css" />
+    <link rel="stylesheet" href="journal.css" />
+    <link rel="stylesheet" href="orbit.css" />
+    <link rel="stylesheet" href="mosaic.css" />
+    <link rel="stylesheet" href="dialogs.css" />
     <link rel="stylesheet" href="interaction.css" />
     <script defer src="comparison.js"></script>
+    <script defer src="tide.js"></script>
+    <script defer src="journal.js"></script>
+    <script defer src="orbit.js"></script>
+    <script defer src="mosaic.js"></script>
     <script defer src="day.js"></script>
     <script defer src="analysis.js"></script>
     <script defer src="interaction.js"></script>
@@ -275,14 +284,14 @@
                 stroke-linecap="round"
                 aria-hidden="true"
               >
-                <path opacity=".20" d="M4 9H104M4 26H104M4 43H104" stroke-width="1.5" />
-                <path stroke-width="7" d="M11 41V32M25 41V22M39 41V13M53 41V31M67 41V25M81 41V10M95 41V29" />
                 <path
-                  opacity=".45"
-                  stroke-width="7"
-                  d="M11 29v-4M25 19v-7M39 10V6M53 28v-7M67 22v-5M81 7V4M95 26v-6"
-                /></svg
-              ><strong>潮汐</strong><small>每小时用时</small>
+                  fill="currentColor"
+                  fill-opacity=".17"
+                  d="M2 41 C19 38 17 9 36 14S53 45 71 19S90 10 106 28V44H2Z"
+                />
+                <path d="M2 41 C19 38 17 9 36 14S53 45 71 19S90 10 106 28" stroke-width="3" />
+                <path opacity=".55" stroke-width="2" d="M2 43Q29 12 49 35T82 26T106 38" /></svg
+              ><strong>潮汐</strong><small>用时起伏</small>
             </button>
             <button data-view="b" type="button">
               <svg
@@ -297,7 +306,7 @@
                 <path opacity=".45" d="M6 9h13M6 24h13M6 39h13M82 9h17M82 24h17M82 39h17" />
                 <path d="M45 9h23M45 24h14M45 39h28" />
                 <path stroke-width="7" d="M31 9h.1M31 24h.1M31 39h.1" /></svg
-              ><strong>手札</strong><small>按时间回顾</small>
+              ><strong>手札</strong><small>分段回顾</small>
             </button>
             <button data-view="c" type="button">
               <svg
@@ -308,13 +317,13 @@
                 stroke-linecap="round"
                 aria-hidden="true"
               >
-                <path stroke-width="1.5" opacity=".26" d="M26 4V44M50 4V44M74 4V44M98 4V44" />
-                <path opacity=".38" d="M4 9h10M4 19h10M4 29h10M4 39h10" />
-                <path
-                  stroke-width="5"
-                  d="M26 9h14m9 0h5m17 0h10M42 19h17m8 0h5m12 0h13M30 29h4m23 0h20m15 0h6M39 39h16m17 0h11"
-                /></svg
-              ><strong>星轨</strong><small>逐个应用追踪</small>
+                <path opacity=".45" d="M5 8h28M5 19h28M5 30h28M5 41h28" />
+                <path d="M5 19h28" />
+                <circle cx="74" cy="24" r="19" opacity=".24" />
+                <circle cx="74" cy="24" r="19" stroke-dasharray="19 8 6 12 25 54" transform="rotate(-75 74 24)" />
+                <circle cx="74" cy="24" r="11" stroke-width="2" stroke-dasharray="2 4" />
+                <circle cx="74" cy="24" r="2" /></svg
+              ><strong>星轨</strong><small>应用轨迹</small>
             </button>
             <button data-view="d" type="button">
               <svg
@@ -325,11 +334,14 @@
                 stroke-linecap="round"
                 aria-hidden="true"
               >
-                <circle cx="26" cy="24" r="16" opacity=".25" stroke-width="8" />
-                <path d="M26 8a16 16 0 1 1-15 21" stroke-width="8" stroke-linecap="butt" />
-                <path d="M58 12h34M58 24h26M58 36h16" />
-                <path opacity=".4" d="M58 12h41M58 24h41M58 36h41" /></svg
-              ><strong>日轮</strong><small>应用用时占比</small>
+                <g fill="currentColor" stroke="none">
+                  <rect x="4" y="2" width="40" height="44" rx="4" />
+                  <rect x="47" y="2" width="30" height="22" rx="3" opacity=".6" />
+                  <rect x="80" y="2" width="24" height="22" rx="3" opacity=".3" />
+                  <rect x="47" y="27" width="20" height="19" rx="3" opacity=".32" />
+                  <rect x="70" y="27" width="34" height="19" rx="3" opacity=".48" />
+                </g></svg
+              ><strong>日轮</strong><small>用时版图</small>
             </button>
           </div>
         </fieldset>
