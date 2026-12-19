@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>时迹 · 今日</title>
+<style>
+  /* 方向乙 · 纸面账 v2 —— 自适应三断点 / 呼吸灯 / 精简三问 */
+  :root {
+    --paper:#faf7f2; --card:#fffdf9; --ink:#2b2620; --ink2:#8a8378; --line:#e6e0d4; --hair:#c9c2b4;
+    --live:#2e8b57; --afk:#b0a99c;
+    --c1:#4a6f9e; --c2:#bd7d4f; --c3:#4e9c86; --c4:#c29a45; --c5:#b3718f; --c6:#5d8a45; --c7:#a09a90;
+    --red:#a63a2e;
+  }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html { font-size:16px; }
+  body { background:var(--paper); color:var(--ink); font-family:"Segoe UI","Microsoft YaHei",Georgia,serif; line-height:1.5; -webkit-font-smoothing:antialiased; }
+
+  .page { max-width:720px; margin:0 auto; padding:28px 22px 60px; }
+
+  /* ── 头：状态呼吸灯区 ── */
+  .top { display:flex; justify-content:space-between; align-items:center; }
+  .brand { font-size:13px; letter-spacing:.28em; color:var(--ink2); }
+  .breath { display:inline-flex; align-items:center; gap:8px; font-size:12px; color:var(--ink2); }
+  .breath i { width:9px; height:9px; border-radius:50%; background:var(--live); box-shadow:0 0 0 0 rgba(46,139,87,.5); animation:breathe 2.4s ease-in-out infinite; }
+  .breath.afk i { background:var(--afk); animation:none; box-shadow:none; }
+  @keyframes breathe { 0%{box-shadow:0 0 0 0 rgba(46,139,87,.45)} 70%{box-shadow:0 0 0 7px rgba(46,139,87,0)} 100%{box-shadow:0 0 0 0 rgba(46,139,87,0)} }
+  .breath.off i { background:var(--afk); animation:none; box-shadow:none; }
+  @media (prefers-reduced-motion: reduce) { .breath i { animation:none; } }
+
+  /* ── 第一问：我现在处于什么状态 ── */
+  .now { margin-top:26px; border-bottom:2px solid var(--ink); padding-bottom:20px; display:grid; grid-template-columns:1fr auto; gap:18px; align-items:end; }
+  .now .q { font-size:12px; color:var(--ink2); letter-spacing:.18em; margin-bottom:10px; }
+  .now .app { font-size:clamp(22px, 4.5vw, 30px); font-weight:600; letter-spacing:.03em; line-height:1.25; }
+  .now .app .bar-mark { display:inline-block; width:12px; height:12px; border-radius:2px; background:var(--c1); margin-right:10px; vertical-align:0; }
+  .now .obj { font-size:14px; color:var(--ink2); margin-top:6px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:52ch; }
+  .now .clock { text-align:right; flex:none; }
+  .now .clock .v { font-size:clamp(30px, 5vw, 42px); font-weight:700; font-variant-numeric:tabular-nums; letter-spacing:-.02em; color:var(--live); }
+  .now .clock .k { font-size:11px; color:var(--ink2); margin-top:4px; letter-spacing:.1em; }
+  .now.afk .clock .v { color:var(--afk); }
+  .now.afk .app .bar-mark { background:var(--afk); }
+
+  /* ── 第二问：这一天结束了，一共多少 ── */
+  .total { margin-top:30px; display:flex; gap:clamp(14px, 3vw, 30px); align-items:baseline; flex-wrap:wrap; }
+  .total .big { font-size:clamp(44px, 9vw, 64px); font-weight:700; font-variant-numeric:tabular-nums; letter-spacing:-.03em; line-height:1; }
+  .total .big span { font-size:14px; font-weight:400; color:var(--ink2); letter-spacing:0; margin-left:8px; }
+  .total .side { font-size:13px; color:var(--ink2); padding-bottom:6px; }
+  .total .side b { color:var(--ink); font-weight:600; font-variant-numeric:tabular-nums; }
+
+  /* ── 第三问：绝大部分时间花在哪儿（账行）── */
+  .ledger { margin-top:26px; }
+  .row { display:grid; grid-template-columns:22px minmax(72px, 120px) 1fr auto; gap:10px; align-items:center; padding:11px 0; border-bottom:1px dotted var(--hair); }
+  .row .sw { width:10px; height:10px; border-radius:50%; }
+  .row .n { font-size:15px; letter-spacing:.03em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .row .flow { position:relative; height:12px; }
+  .row .flow i { position:absolute; left:0; top:0; bottom:0; border-radius:0 4px 4px 0; transition:width .7s cubic-bezier(.2,.7,.3,1); }
+  .row .flow .ghost { opacity:.22; }
+  .row .t { font-variant-numeric:tabular-nums; font-size:14px; white-space:nowrap; text-align:right; min-width:64px; }
+  .row .t small { display:block; font-size:11px; color:var(--ink2); text-align:right; }
+  .row.top1 .n { font-weight:600; }
+
+  /* ── 呼吸带：当天节奏，一维时间轴 ── */
+  .strip-wrap { margin-top:30px; }
+  .strip-title { font-size:12px; color:var(--ink2); letter-spacing:.18em; margin-bottom:10px; display:flex; justify-content:space-between; }
+  .strip { position:relative; height:34px; border-radius:5px; overflow:hidden; background:repeating-linear-gradient(135deg,#efe9de,#efe9de 2px,#fbf9f4 2px,#fbf9f4 5px); border:1px solid var(--line); }
+  .strip i { position:absolute; top:0; bottom:0; border-radius:0; }
+  .strip .cap { position:absolute; top:0; bottom:0; border:2px solid var(--live); border-radius:3px; }
+  .strip-scale { display:flex; justify-content:space-between; font-size:10px; color:var(--ink2); margin-top:6px; font-variant-numeric:tabular-nums; }
+  .strip-note { font-size:12px; color:var(--ink2); margin-top:10px; }
+  .strip-note b { color:var(--ink); font-weight:600; }
+
+  /* ── 尾注 ── */
+  .sig { margin-top:44px; border-top:1px solid var(--ink); padding-top:14px; display:flex; justify-content:space-between; font-size:11px; color:var(--ink2); letter-spacing:.04em; }
+
+  /* ── 窄窗（<560px）：账行收窄、钟点下移 ── */
+  @media (max-width:560px) {
+    .page { padding:20px 16px 48px; }
+    .now { grid-template-columns:1fr; }
+    .now .clock { text-align:left; margin-top:8px; }
+    .now .clock .v { font-size:30px; }
+    .row { grid-template-columns:14px minmax(64px, 90px) 1fr auto; gap:8px; }
+    .row .n { font-size:13px; }
+    .row .t { font-size:13px; min-width:56px; }
+    .total .big { font-size:46px; }
+    .sig { flex-direction:column; gap:4px; }
+  }
+
+  /* ── 宽屏（>1080px）：两栏，账行+呼吸带并排，空余给留白 ── */
+  @media (min-width:1080px) {
+    .page { max-width:1040px; padding:36px 40px 72px; }
+    .duo { display:grid; grid-template-columns: 7fr 5fr; gap:44px; align-items:start; }
+    .duo .col-b { position:sticky; top:36px; }
+  }
+  .duo { display:block; }
+  .duo .col-b { margin-top:0; }
+  .col-b .strip-wrap { margin-top:0; }
+
+  .hide { display:none; }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="top">
+    <span class="brand">时迹 · 今日</span>
+    <span class="breath" id="breath"><i></i><span id="breathTxt">连接中…</span></span>
+  </div>
+
+  <div class="now" id="now">
+    <div>
+      <div class="q">现在 · 我在哪</div>
+      <div class="app"><span class="bar-mark" id="nowSw"></span><span id="nowApp">—</span></div>
+      <div class="obj" id="nowObj">正在连接…</div>
+    </div>
+    <div class="clock"><div class="v" id="nowClock">—</div><div class="k">当前窗口已持续</div></div>
+  </div>
+
+  <div class="total">
+    <div class="big"><span id="todayTotal">0 分钟</span></div>
+    <div class="side">今日屏显 · <b id="todayBlocks">—</b> 个时间块 · <b id="todayApps">—</b> 个应用</div>
+  </div>
+
+  <div class="ledger" id="ledger">
+    <div class="row top1"><span class="sw" style="background:var(--c1)"></span><span class="n">—</span><div class="flow"></div><div class="t">—</div></div>
+  </div>
+
+  <div class="duo">
+    <div class="col-a" style="margin-top:30px;">
+      <div class="strip-wrap">
+        <div class="strip-title"><span>今天这条线</span><span id="stripRange">—</span></div>
+        <div class="strip" id="strip"><i style="display:none"></i></div>
+        <div class="strip-scale"><span>0点</span><span id="mid1">6点</span><span id="mid2">12点</span><span id="mid3">18点</span><span>现在</span></div>
+        <p class="strip-note" id="stripNote">—</p>
+      </div>
+    </div>
+    <div class="col-b">
+      <div class="strip-wrap">
+        <div class="strip-title"><span>最近切换</span></div>
+        <div class="ledger" id="recent" style="margin-top:0;"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sig">
+    <span>时迹 · 数据未离开这台电脑</span>
+    <span id="sigTime">—</span>
+  </div>
+</div>
+
+<script>
+const COLORS = ['#4a6f9e','#bd7d4f','#4e9c86','#c29a45','#b3718f','#5d8a45','#a09a90','#6a4ce2'];
+const fmt = s => s>=3600 ? `${Math.floor(s/3600)}小时${Math.round(s%3600/60)}分` : s>=60 ? `${Math.round(s/60)}分钟` : `${s}秒`;
+const clock = s => `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
+const strip = n => (n||'—').replace(/\.exe$/i,'');
+let dayStartMs = new Date(new Date().setHours(0,0,0,0)).getTime();
+
+async function tick() {
+  try {
+    const d = await (await fetch('/api/live', { cache:'no-store' })).json();
+    const br = document.getElementById('breath'), bt = document.getElementById('breathTxt');
+    const now = document.getElementById('now');
+
+    // 呼吸灯：绿=在记录，灰=空闲，暗=断连
+    if (!d.awRunning) { br.classList.add('off'); bt.textContent = 'AW 未运行'; }
+    else if (d.afk === 'afk') { br.classList.add('afk'); bt.textContent = '空闲中 · 不计时'; }
+    else { br.classList.remove('afk','off'); bt.textContent = '记录中 · 每 2 秒'; }
+
+    // 第一问
+    const sw = document.getElementById('nowSw');
+    if (d.afk === 'afk') {
+      document.getElementById('nowApp').textContent = '空闲中';
+      document.getElementById('nowObj').textContent = '键鼠已静默——这段时间不计入屏显';
+      document.getElementById('nowClock').textContent = '☕';
+      now.classList.add('afk');
+    } else if (d.current) {
+      now.classList.remove('afk');
+      document.getElementById('nowApp').textContent = strip(d.current.exe);
+      document.getElementById('nowObj').textContent = d.current.title || '—';
+      document.getElementById('nowClock').textContent = clock(d.current.liveSec);
+      sw.style.background = COLORS[0];
+    }
+
+    // 第二问 + 第三问（账行：实底=今日实况，可叠 ghost=均值，未来接）
+    if (d.today) {
+      document.getElementById('todayTotal').textContent = d.today.totalLabel;
+      document.getElementById('todayBlocks').textContent = d.today.blocks;
+      document.getElementById('todayApps').textContent = d.today.apps.length;
+      const max = d.today.apps[0]?.sec || 1;
+      document.getElementById('ledger').innerHTML = d.today.apps.map((a,i) => `
+        <div class="row ${i===0?'top1':''}">
+          <span class="sw" style="background:${COLORS[i%COLORS.length]}"></span>
+          <span class="n">${strip(a.exe)}</span>
+          <div class="flow"><i style="width:${Math.max(1.5, a.sec*100/max)}%; background:${COLORS[i%COLORS.length]}"></i></div>
+          <div class="t">${a.label}<small>${a.pct}%</small></div>
+        </div>`).join('');
+    }
+
+    // 呼吸带：把 recent 时间块映射到「现在」为止的线上（实时近似）
+    dayStartMs = new Date(new Date().setHours(0,0,0,0)).getTime();
+    const nowMs = Date.now();
+    const span = nowMs - dayStartMs;
+    const stripEl = document.getElementById('strip');
+    const blocks = (d.recent||[]).slice().reverse().map(r => ({ r }));
+    // recent 只有最近 8 块；画它们 + 当前块
+    let html = '';
+    (d.recent||[]).slice().reverse().forEach((r,i) => {
+      // 无法从 recent 反推绝对时刻——用当前块与最近块近似：仅画当前块+摘要条
+    });
+    // 当前块（右端，绿描边）
+    if (d.current) {
+      const start = new Date(d.current.since).getTime();
+      const left = Math.max(0, (start - dayStartMs) / span * 100);
+      const width = Math.min(100 - left, d.current.liveSec / span * 100 + 0.5);
+      html += `<i style="left:${left}%; width:${Math.max(0.6,width)}%; background:${COLORS[0]}"></i>`;
+      html += `<div class="cap" style="left:${left}%; width:${Math.max(0.6,width)}%"></div>`;
+    }
+    stripEl.innerHTML = html || '<i style="display:none"></i>';
+    document.getElementById('stripNote').innerHTML = d.today
+      ? `此刻距零点 <b>${fmt(Math.round(span/1000))}</b>；屏显 <b>${d.today.totalLabel}</b>，空闲与碎屑是纸上的斜纹。`
+      : '—';
+
+    // 最近切换
+    document.getElementById('recent').innerHTML = (d.recent||[]).slice(0,6).map(r => `
+      <div class="row" style="grid-template-columns:auto 1fr auto; border-bottom:1px dotted var(--hair); padding:8px 0;">
+        <span class="t" style="text-align:left; min-width:0; font-size:12px; color:var(--ink2)">${r.time}</span>
+        <span class="n" style="font-size:13px">${strip(r.exe)} · ${r.title||''}</span>
+        <span class="t" style="font-size:12px">${fmt(r.sec)}</span>
+      </div>`).join('') || '<div class="row"><div class="t">—</div></div>';
+
+    document.getElementById('sigTime').textContent = '更新于 ' + new Date().toLocaleTimeString('zh-CN', { hour12:false });
+    document.getElementById('stripRange').textContent = new Date().toLocaleDateString('zh-CN', { month:'long', day:'numeric', weekday:'long' });
+  } catch (e) {
+    document.getElementById('breathTxt').textContent = '服务未启动 · node src\\aw-importer\\live.mjs';
+  }
+}
+tick();
+setInterval(tick, 2000);
+</script>
+</body>
+</html>
