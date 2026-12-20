@@ -21,13 +21,14 @@ export function localBuckets(buckets, host = hostName) {
   });
 }
 
-async function get(url) {
-  const res = await fetch(url, { signal: AbortSignal.timeout(15000), redirect: 'error' });
+async function get(url, signal = AbortSignal.timeout(15000)) {
+  const res = await fetch(url, { signal, redirect: 'error' });
   if (!res.ok) throw Error('ActivityWatch 接口返回 HTTP ' + res.status);
   return res.json();
 }
 
-export async function watchers() {
+// Only the windowless desktop job shares one deadline across all GET requests.
+export async function watchers(signal) {
   const local = new URL(base);
   if (
     !['127.0.0.1', 'localhost', '[::1]'].includes(local.hostname) ||
@@ -37,7 +38,7 @@ export async function watchers() {
   let api;
   for (const prefix of ['/api/0', '/api/1']) {
     try {
-      await get(new URL(prefix + '/info', base));
+      await get(new URL(prefix + '/info', base), signal);
       api = new URL(prefix + '/buckets/', base);
       break;
     } catch {
@@ -45,9 +46,9 @@ export async function watchers() {
     }
   }
   if (!api) throw Error('无法连接本机 ActivityWatch。');
-  return localBuckets(await get(api)).map((id) => {
+  return localBuckets(await get(api, signal)).map((id) => {
     const url = new URL(encodeURIComponent(id) + '/events', api);
-    return (params) => get(url + '?' + new URLSearchParams(params));
+    return (params) => get(url + '?' + new URLSearchParams(params), signal);
   });
 }
 

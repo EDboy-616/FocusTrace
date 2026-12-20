@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>时迹 · 速览</title>
+  <link rel="stylesheet" href="day.css">
+  <link rel="stylesheet" href="quick.css">
+  <script defer src="quick.js"></script>
+</head>
+<body>
+  <div class="rail">
+    <button id="open" title="打开全天总览">
+      <img id="logo" alt="" width="20" height="20"><strong id="label">今日用时</strong>
+    </button>
+    <span id="state"></span>
+    <button id="close" aria-label="关闭速览" title="收起 (Esc)"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 1.5L10.5 10.5M10.5 1.5L1.5 10.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button>
+  </div>
+  <div id="content" hidden>
+    <button id="total" title="打开全天总览">
+      <span id="amount"></span><span id="change"></span>
+    </button>
+    <div id="plot" role="img"></div>
+    <div id="apps"></div>
+  </div>
+  <div id="empty" role="status">正在读取用时…</div>
+</body>
+</html>

@@ -1,0 +1,37 @@
+{
+  "name": "timetrace-preview",
+  "version": "0.4.1",
+  "description": "时迹 Windows 桌面测试版（独立数据库）",
+  "private": true,
+  "license": "MIT",
+  "main": "main/index.cjs",
+  "scripts": {
+    "start": "electron .",
+    "check:sqlite": "electron tools/sqlite.cjs",
+    "pack": "node tools/pack-native.mjs",
+    "check:native": "pwsh -NoProfile -File tools/check-native.ps1",
+    "check:fresh": "node tools/check-fresh.mjs",
+    "check:handoff": "node tools/check-handoff.mjs",
+    "check:visual": "node tools/check-native-visual.mjs",
+    "check:window": "node tools/window.mjs",
+    "check:material": "node tools/check-material.mjs",
+    "check:compact": "node tools/check-compact.mjs",
+    "check:pickers": "node tools/check-pickers.mjs",
+    "bench:idle": "node tools/idle.mjs",
+    "check:resident": "node tools/check-resident.mjs",
+    "check:pop": "node tools/check-pop.mjs",
+    "check:tray": "node tools/check-tray.mjs",
+    "check:data": "node tools/check-data.mjs",
+    "seed:copy": "node tools/seed.mjs",
+    "bench": "pwsh -NoProfile -File tools/bench.ps1"
+  },
+  "dependencies": {
+    "@js-temporal/polyfill": "0.5.1",
+    "better-sqlite3": "13.2.0"
+  },
+  "devDependencies": {
+    "electron": "45.5.0",
+    "electron-builder": "26.18.0",
+    "playwright": "1.65.1"
+  }
+}

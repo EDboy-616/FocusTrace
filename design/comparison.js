@@ -173,3 +173,5 @@ const dayCompare = (() => {
   }
   return { clock, match, timeline, confirmedEnd, titlesFor, coverage };
 })();
+
+if (typeof module !== 'undefined') module.exports = dayCompare;

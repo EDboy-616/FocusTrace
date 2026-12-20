@@ -1,0 +1,294 @@
+const { app, BrowserWindow, Tray, Menu, ipcMain, screen, nativeImage, nativeTheme } = require('electron');
+const { join } = require('node:path');
+const { existsSync } = require('node:fs');
+const { read, save } = require('./layout.cjs');
+const { chooseMaterial, applyMaterial } = require('./material.cjs');
+const position = require('./position.cjs');
+const url = 'timetrace://app/quick.html';
+
+module.exports = function createTray({ root, profile, icon, quickSession, data, openMain, current, visible, testing, contract, saver, resident }) {
+  const { example } = require(join(root, 'shared/contracts/summary.cjs'));
+  const file = join(profile, 'tray.json');
+  const saved = read(file);
+  const prefs = { retain: saved?.retain !== false, memory: ['fast','low'].includes(saved?.memory) ? saved.memory : 'balanced',
+    notified: !!saved?.notified, paused: !!saved?.paused, saver };
+  data?.pause(prefs.paused);
+  const tray = resident ? null : new Tray(nativeImage.createFromPath(icon));
+  let sample = !data || !existsSync(join(profile,'data/events.db'));
+  let style = { view: 'd', theme: 'light', skin: 'auto', motion: 'normal', font: 'normal', estimates: false };
+  let followSystem = false, material = 'solid';
+  function surface() {
+    const wanted = chooseMaterial(process.platform, process.getSystemVersion(), nativeTheme,
+      app.isHardwareAccelerationEnabled());
+    material = applyMaterial(quick, wanted, material, style.theme === 'dark');
+  }
+  function systemChanged() {
+    if (followSystem) style.theme = nativeTheme.shouldUseDarkColors ? 'dark' : 'light';
+    if (quick && !quick.isDestroyed()) surface();
+    update();
+  }
+  nativeTheme.on('updated', systemChanged);
+  let quick, closing, dismissing, recycle, single, interval, blurredAt = 0, syncing;
+  let revision = 0, cache, inFlight;
+  const tip = text => tray?.setToolTip('时迹 · ' + (text || (sample ? '示例数据' :
+    prefs.paused ? '同步已暂停' : '单击看速览，双击打开')));
+  tip();
+
+  function release() {
+    if (!closing) data?.release();
+  }
+  function destroyQuick() {
+    clearTimeout(single);
+    clearInterval(interval);
+    if (!quick || quick.isDestroyed() || dismissing) return;
+    dismissing = true;
+    const win = quick;
+    // 先隐藏完整窗口，让当前的按键或点击处理完成，再释放渲染进程。
+    if (win.isVisible()) win.hide();
+    if (closing) win.destroy();
+    else setTimeout(() => { if (!win.isDestroyed()) win.destroy(); }, 50);
+  }
+  function send(action) {
+    const win = openMain();
+    const web = win.webContents;
+    const deliver = () => { if (!web.isDestroyed()) web.send('window.navigate', action); };
+    if (web.isLoadingMainFrame() || !web.getURL()) web.once('did-finish-load', deliver);
+    else deliver();
+  }
+
+  // 主进程只保留最后一份无标题摘要。换日、时区、来源、估算开关和同步都会使其失效。
+  function key() {
+    return [revision, new Date().toDateString(), Intl.DateTimeFormat().resolvedOptions().timeZone].join('/');
+  }
+  function payload() {
+    return { ...style, material, sample, paused: !sample && prefs.paused,
+      summary: cache?.key === key() ? cache.value : null };
+  }
+  function update() {
+    if (quick && !quick.isDestroyed()) quick.webContents.send('quick.change', payload());
+  }
+  async function summary() {
+    const token = key();
+    if (cache?.key === token) return payload();
+    if (inFlight?.key === token) return inFlight.promise;
+    const promise = (async () => {
+      let value;
+      if (sample) value = example();
+      else {
+        const result = await data.request('records.getSummary', {
+          timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, estimates: style.estimates,
+        });
+        if (result.ok) value = result.data;
+      }
+      if (value && token === key()) cache = { key: token, value };
+      return payload();
+    })();
+    inFlight = { key: token, promise };
+    try { return await promise; }
+    finally {
+      if (inFlight?.promise === promise) inFlight = null;
+      release();
+    }
+  }
+  function invalidate() {
+    revision++;
+    cache = null;
+    if (quick) summary().then(update).catch(update);
+  }
+  function settings(input, demo) {
+    const allowed = { view: ['a','b','c','d'], skin: ['auto','jade','blue','amber','violet'],
+      theme: ['light','dark'], motion: ['normal','reduce'], font: ['small','normal','large','xl'] };
+    if (!input || !Object.keys(allowed).every(k => allowed[k].includes(input[k])) ||
+        typeof input.estimates !== 'boolean') return contract.error('INVALID_ARGUMENT');
+    const reset = sample !== (!data || demo) || style.estimates !== input.estimates;
+    sample = !data || demo;
+    data?.sample(sample);
+    followSystem = input.system === true;
+    style = Object.fromEntries(Object.keys(allowed).map(k => [k,input[k]]));
+    style.estimates = input.estimates;
+    if (typeof input.retain === 'boolean' && ['low','balanced','fast'].includes(input.memory)) {
+      prefs.retain = input.retain;
+      prefs.memory = input.memory;
+      if (typeof input.saver === 'boolean') prefs.saver = input.saver;
+    }
+    const appearance = {...style,system:followSystem};
+    if (prefs.sample !== sample || JSON.stringify(prefs.appearance) !== JSON.stringify(appearance) ||
+        typeof input.retain === 'boolean') {
+      prefs.sample = sample;
+      prefs.appearance = appearance;
+      save(file,prefs);
+    }
+    tip();
+    if (reset) invalidate();
+    else update();
+    return contract.ok({ retain:prefs.retain, memory:prefs.memory, saver:prefs.saver, restart:prefs.saver!==saver });
+  }
+
+  // 静默启动只还原经过同样校验的外观，不用先加载主窗口。
+  if (saved?.appearance) settings(saved.appearance, sample || saved.sample === true);
+  data?.sample(sample);
+  if (followSystem) systemChanged();
+
+  const bounds = () => resident ? (resident.bounds() || {}) : tray.getBounds();
+  function placement(icon) {
+    const rect = icon?.width && icon.height ? icon : bounds();
+    const cursor = screen.getCursorScreenPoint();
+    const display = rect.width && rect.height ? screen.getDisplayMatching(rect) : screen.getDisplayNearestPoint(cursor);
+    return position(display.workArea, rect, cursor);
+  }
+  function toggle(guard = 0, trayBounds) {
+    clearTimeout(single);
+    if (closing) return;
+    if (quick) return destroyQuick();
+    data?.refreshOnOpen();
+    const revealAt = performance.now() + guard;
+    const win = quick = new BrowserWindow({
+      ...placement(trayBounds), frame: false, show: false, skipTaskbar: true, alwaysOnTop: true,
+      resizable: false, minimizable: false, maximizable: false, fullscreenable: false,
+      title: '时迹 · 速览', icon, backgroundColor: style.theme === 'dark' ? '#191e24' : '#f7f9f7',
+      webPreferences: { session: quickSession(), sandbox: true, contextIsolation: true,
+        nodeIntegration: false, devTools: testing, preload: join(__dirname,'../preload/quick.cjs') },
+    });
+    material = 'solid';
+    surface();
+    win.webContents.setWindowOpenHandler(() => ({ action:'deny' }));
+    win.webContents.on('will-navigate', e => e.preventDefault());
+    win.webContents.on('before-input-event', (e,i) => {
+      if (i.key === 'Escape') { e.preventDefault(); destroyQuick(); }
+    });
+    win.on('blur', () => {
+      if (closing || dismissing || quick !== win || win.isDestroyed()) return;
+      const p = screen.getCursorScreenPoint(), r = bounds();
+      if (r?.width && p.x >= r.x && p.y >= r.y && p.x < r.x+r.width && p.y < r.y+r.height)
+        blurredAt = Date.now();
+      destroyQuick();
+    });
+    win.once('closed', () => {
+      clearInterval(interval);
+      clearTimeout(single);
+      quick = null;
+      dismissing = false;
+      release();
+    });
+    // 等摘要和主题都绘制完成再一次显示。慢查询时最多额外等 600 ms，随后展示加载提示。
+    let painted = false, prepared = false;
+    function scheduleShow() {
+      if (quick !== win || closing || dismissing || win.isDestroyed() || !painted || win.isVisible()) return;
+      clearTimeout(single);
+      const delay = Math.max(0, revealAt - performance.now(), prepared ? 0 : 600);
+      single = setTimeout(() => {
+        if (quick !== win || closing || dismissing || win.isDestroyed()) return;
+        win.show();
+        win.focus();
+        interval = setInterval(() => {
+          if (cache?.key !== key()) summary().then(update).catch(update);
+        }, 15000);
+      }, delay);
+    }
+    win.once('ready-to-show', () => { painted = true; scheduleShow(); });
+    win.webContents.ipc.once('quick.ready', event => {
+      if (event.senderFrame !== win.webContents.mainFrame || event.senderFrame.url !== url) return;
+      prepared = true;
+      scheduleShow();
+    });
+    win.loadURL(url).catch(() => { if (!win.isDestroyed()) win.destroy(); });
+  }
+  ipcMain.handle('quick.action', async (event, action) => {
+    if (!quick || event.sender !== quick.webContents || event.senderFrame !== quick.webContents.mainFrame ||
+        event.senderFrame.url !== url) return contract.error('FORBIDDEN');
+    if (action === 'summary') {
+      try { return contract.ok(await summary()); }
+      catch { return contract.error('DATA_UNAVAILABLE'); }
+    }
+    if (action === 'close') destroyQuick();
+    else if (action === 'total') send({ page:'overview' });
+    else if (Number.isInteger(action) && action >= 0 && cache?.key === key() && cache.value.top[action])
+      send({ page:'apps', key:cache.value.top[action].key });
+    else return contract.error('INVALID_ARGUMENT');
+    return contract.ok({});
+  });
+  function pause() {
+    if (sample) return;
+    data.pause(prefs.paused = !prefs.paused);
+    save(file,prefs);
+    tip();
+    update();
+    current()?.webContents.send('window.navigate',{ page:'sync' });
+    if (!testing) tray?.displayBalloon({ title:'时迹', content: prefs.paused ?
+      '同步已暂停。ActivityWatch 仍可记录，恢复后会尝试补上这段时间。' : '已按之前的设置恢复同步。' });
+  }
+  async function sync() {
+    if (sample || prefs.paused || syncing) return;
+    const job = syncing = data.request('sync.run',{});
+    tip('正在同步');
+    try {
+      const result = await job;
+      if (closing || sample) return;
+      tip(result.data?.sync?.ok ? '同步完成' : '同步未完成，保留上次记录');
+    } finally { syncing = null; release(); }
+  }
+  function menu() {
+    return Menu.buildFromTemplate([
+      { label:'打开时迹', click: () => openMain() },
+      { type:'separator' },
+      { label:'立即同步', enabled:!sample && !prefs.paused && !syncing, click:sync },
+      { label:prefs.paused ? '恢复同步' : '暂停同步', enabled:!sample, click:pause },
+      { type:'separator' },
+      { label:'设置', click:() => send({ page:'settings' }) },
+      { label:'退出', click:() => app.quit() },
+    ]);
+  }
+  function click(guard,icon) {
+    if (Date.now() - blurredAt < 240 || quick) return destroyQuick();
+    toggle(guard,icon);
+  }
+  tray?.on('click', (_event, icon) => click(300,icon));
+  tray?.on('double-click', () => openMain());
+  tray?.on('right-click', () => { clearTimeout(single); destroyQuick(); tray.popUpContextMenu(menu()); });
+  tray?.on('balloon-click', () => openMain());
+  // 只在随机 QA 实例中提供主进程测试入口，页面不具备模拟托盘输入的权限。
+  if (testing) app.timeTraceQA = { tray, toggle, menu, bounds: () => placement(), summary, sync, pause };
+
+  return {
+    actions: { click, dismiss:destroyQuick, settings:()=>send({page:'settings'}), busy:()=>data?.busy() },
+    appearance: () => ({ ...style, material }),
+    demo: () => sample, settings, release,
+    refreshDay() { if (!closing && cache?.key !== key()) invalidate(); },
+    completed(result) {
+      if (closing || sample) return;
+      invalidate();
+      if (visible()) current().webContents.send('window.navigate',{page:'sync'});
+      else if (!quick && result.ok) summary().catch(() => {});
+    },
+    waking() { data?.refreshOnOpen(); clearTimeout(single); clearTimeout(recycle); destroyQuick(); },
+    released() {
+      if (!closing && !prefs.retain) { if (resident) resident.exit(); else app.quit(); }
+      else release();
+    },
+    park(win) {
+      if (!prefs.retain || closing || tray?.isDestroyed()) return false;
+      if (resident) return false;
+      win.webContents.send('window.navigate',{ page:'park' });
+      win.hide();
+      if (!prefs.notified) {
+        prefs.notified = true;
+        save(file,prefs);
+        if (!testing) tray?.displayBalloon({ title:'时迹仍在右下角运行',
+          content:'单击图标看速览，双击打开时迹，右键可以退出。' });
+      }
+      clearTimeout(recycle);
+      recycle = setTimeout(() => {
+        if (current() === win && !win.isVisible()) win.destroy();
+      }, { low:0, balanced:60000, fast:300000 }[prefs.memory]);
+      return true;
+    },
+    close() {
+      nativeTheme.removeListener('updated',systemChanged);
+      closing = true;
+      clearTimeout(single);
+      clearTimeout(recycle);
+      destroyQuick();
+      tray?.destroy();
+    },
+  };
+};

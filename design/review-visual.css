@@ -1,0 +1,175 @@
+/* 回看主图。时间刻度用实际分钟定位。 */
+.rvFigure [data-seek] { cursor: crosshair; touch-action: pan-y pinch-zoom; user-select: none; }
+.rvFigure [data-seek='orbit'] { border-radius: 50%; touch-action: pinch-zoom; }
+.rvNeedle { transform-origin: center; }
+.rvClock[data-preview] .rvReading { font-size: 12px; }
+.rvClock[data-preview] .rvCaption { display: none; }
+.rvFigure :is(.rvStrip, .rvDay)::before { content: ''; position: absolute; inset: -0.4rem 0; }
+.rvHeading:has(+ [data-preview], + .rvLocal [data-preview]) [data-reading],
+.rvOrbitInfo:has([data-preview]) strong {
+  color: var(--accent);
+  font-weight: 650;
+}
+.rvFigure {
+  --rv-other: color-mix(in srgb, var(--accent) 38%, var(--soft));
+  margin-block: 1.15rem;
+  container: review-visual / inline-size;
+  font-size: var(--small);
+}
+.rvHeading, .rvLegend {
+  display: flex; gap: 0.75rem;
+  align-items: center;
+  color: var(--muted);
+}
+.rvHeading { justify-content: space-between; }
+.rvHeading strong, .rvOrbitInfo strong { font-weight: 600; color: var(--ink); text-align: right; }
+.rvHeading, .rvScale { font-variant-numeric: tabular-nums; }
+.rvStrip, .rvDay, .rvWave { position: relative; }
+.rvDay, .rvStrip { background: var(--soft); border-radius: 0.34rem; }
+.rvDay svg, .rvStrip svg, .rvWave svg {
+  display: block;
+  height: 100%; width: 100%;
+  border-radius: inherit;
+}
+.rvFigure [data-seek] i { position: absolute; left: var(--preview-at, var(--at)); }
+.rvTide i, .rvOrbit i {
+  inset-block: -0.24rem;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--ink);
+  box-shadow: 0 0 0 1px var(--bg);
+}
+.rvTide i::after, .rvOrbit i::after {
+  content: '';
+  position: absolute; top: -0.22rem;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 0.46rem; height: 0.46rem;
+  border-radius: 50%;
+  background: inherit;
+  box-shadow: 0 0 0 2px var(--bg);
+}
+.rvLocal { container: review-hour / inline-size; }
+.rvScale, .rvHours { position: relative; font-size: var(--caption); color: var(--muted); }
+.rvScale {
+  margin-top: 0.45rem;
+  height: 1.6rem;
+  line-height: 1.6rem;
+  white-space: nowrap;
+}
+.rvHours { height: 2.6rem; }
+:is(.rvScale, .rvHours) > * { position: absolute; }
+:is(.rvScale, .rvHours) button:not(:first-child) { transform: translateX(-50%); }
+:is(.rvScale, .rvHours) span { right: 0; }
+.rvScale button:hover, .rvScale button:focus-visible { color: var(--accent); }
+.rvScale button:nth-child(2) { left: 25%; }
+.rvScale button:nth-child(3) { left: 50%; }
+.rvScale button:nth-child(4) { left: 75%; }
+@container review-hour (max-width: 19rem) {
+  .rvScale button:nth-child(even) { display: none; }
+}
+@container review-hour (max-width: 11rem) {
+  .rvScale button:nth-child(3) { display: none; }
+}
+
+.rvWave {
+  margin: 0.72rem 0 0.3rem;
+  height: clamp(7rem, 18vh, 13rem);
+  background: repeating-linear-gradient(to top, var(--line) 0 1px, transparent 1px 50%);
+}
+.rvWave i { background: var(--accent); }
+.rvTide .rvHeading { white-space: nowrap; }
+.rvTide .rvLocal { margin-top: 0.94rem; }
+.rvTide .rvStrip { height: 0.8rem; }
+@container review-visual (max-width: 15rem) {
+  .rvHours button:nth-child(even) { display: none; }
+}
+
+/* 手札翻页的透视会把右侧页角推过视口，限制在书页边缘，避免出现临时滚动条。 */
+.folioReview .rvFigure { overflow: clip; overflow-clip-margin: 0.25rem; }
+.rvJournal {
+  display: grid; grid-template-columns: clamp(4.3rem, 18cqi, 7.5rem) minmax(0, 1fr);
+  border-block: 3px double var(--line);
+  background: color-mix(in srgb, var(--accent) 3%, var(--bg));
+  font-family: Cambria, 'Times New Roman', var(--serif);
+}
+.rvLeaf {
+  display: grid; justify-items: center;
+  align-content: start;
+  border-right: 1px solid color-mix(in srgb, var(--accent) 29%, var(--line));
+  gap: 0.35rem;
+  color: var(--accent);
+}
+.rvLeaf i {
+  width: 1.4rem; height: 2.45rem;
+  background: var(--accent);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 73%, 0 100%);
+  margin-bottom: 0.6rem;
+}
+.rvLeaf strong { font-size: 1.4rem; letter-spacing: 0.1em; }
+.rvMemo {
+  display: grid; align-content: center;
+  grid-template-columns: minmax(0, 1fr); gap: 0.65rem;
+  min-height: 9.7rem;
+  margin-inline: clamp(0.75rem, 4cqi, 2rem); padding-block: 0.75rem;
+  color: var(--muted);
+}
+.rvMemo time {
+  display: block;
+  color: var(--ink);
+  border-bottom: 1px solid var(--line);
+  font-size: clamp(0.9rem, 5cqi, 2rem); line-height: 1.35;
+  padding-bottom: 0.55rem;
+}
+.rvLegend { font-size: var(--caption); }
+.rvLegend b {
+  color: var(--accent);
+  font-weight: 550;
+  white-space: nowrap; overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rvLegend span { white-space: nowrap; }
+
+.rvOrbit { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+.rvClock {
+  display: block;
+  width: min(100%, 21rem);
+  margin: auto;
+  fill: var(--muted);
+  font-size: 9px; text-anchor: middle;
+}
+.rvReading { fill: var(--accent); font-size: 19px; font-weight: 600; }
+.rvLegend > *::before {
+  content: '';
+  display: inline-block;
+  width: 0.55rem; height: 0.55rem;
+  margin-right: 0.38rem;
+  border-radius: 50%;
+  background: var(--rv-other);
+}
+.rvLegend b::before { background: var(--accent); }
+.rvOrbit .rvStrip { height: 1rem; border-radius: 1rem; }
+.rvOrbit .rvLegend { flex-wrap: wrap; gap: 0.2rem 0.85rem; }
+.rvOrbitInfo {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center; gap: 0.3rem;
+}
+.rvOrbit .rvLocal { grid-column: 1 / -1; margin-top: 0.3rem; }
+@container review-visual (max-width: 23rem) {
+  .rvTide .rvLegend { display: grid; gap: 0.2rem; min-height: calc(3em + 0.2rem); }
+  .rvOrbitInfo { font-size: var(--caption); }
+}
+@container review-visual (max-width: 22rem) {
+  .rvOrbitInfo { grid-template-columns: minmax(0, 1fr); }
+  .rvOrbitInfo strong { text-align: left; }
+}
+
+.rvDay { margin: 0.85rem 0 1.25rem; height: 1.15rem; }
+.rvMosaic .rvLocal { margin-top: 0.85rem; }
+.rvMosaic .rvStrip { height: 1.75rem; }
+.rvMosaic i {
+  top: -0.6rem;
+  transform: translateX(-50%);
+  width: 0; height: 0;
+  border: 0.3rem solid transparent; border-top: 0.38rem solid var(--ink);
+}

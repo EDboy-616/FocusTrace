@@ -8,6 +8,15 @@ data/
 # Node
 node_modules/
 package-lock.json
+!desktop/package-lock.json
+/desktop/dist/
+/native/**/target/
+# 桌面图标备选稿。仅保留当前程序图标与可复现的预览
+/desktop/icons/*.ico
+!/desktop/icons/ink.ico
+/desktop/icons/*.png
+!/desktop/icons/brand.png
+!/desktop/icons/options.png
 
 # 系统
 Thumbs.db

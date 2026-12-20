@@ -1,0 +1,210 @@
+// 在两个全新 QA 目录中直接检查打包的 Electron 界面。Rust 托盘唤醒另行测量。
+// 只截取渲染页并在内存比较，不截系统桌面。材质的 DWM 属性另见 check-material.mjs。
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { createServer } from 'node:net';
+import { once } from 'node:events';
+import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
+import { _electron } from 'playwright';
+import utils from 'playwright-core/lib/utilsBundle';
+
+const reference = new Map();
+const results = [];
+function compare(name, previous, next) {
+  const a = utils.PNG.sync.read(previous), b = utils.PNG.sync.read(next);
+  assert.deepEqual([a.width,a.height], [b.width,b.height], name);
+  let changed = 0, strong = 0;
+  for (let i = 0; i < a.data.length; i += 4) {
+    let delta = 0;
+    for (let c = i; c < i + 4; c++) delta = Math.max(delta, Math.abs(a.data[c] - b.data[c]));
+    if (delta) changed++;
+    if (delta > 8) strong++;
+  }
+  // 允许字体和 SVG 边缘少量抗锯齿误差，同时报告所有逐像素差异。
+  assert.ok(strong / (a.width * a.height) <= 0.0005, name + ' 差异较大像素数 ' + strong);
+  return changed;
+}
+
+async function changeTheme(page, view, theme) {
+  return page.evaluate(async ([v,t]) => {
+    await dayMotion.settle(document.documentElement);
+    document.querySelector('input[name=theme][value=' + t + ']').click();
+    await workspace.changeTheme(v);
+    const active = document.querySelector('#screen').getAnimations({subtree:true})
+      .filter(a => a.id === 'timetrace' && a.playState === 'running');
+    const effects = active.map(({effect}) => [effect.getTiming(),effect.getKeyframes()]);
+    await Promise.all(active.map(a => a.finished));
+    await document.fonts.ready;
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const root = document.documentElement;
+    return {view:root.dataset.view, theme:root.dataset.theme, motion:root.dataset.motion, effects};
+  }, [view,theme]);
+}
+
+// 在不同 DPI 的屏幕间移动后，等待合成面与页面像素尺寸一致。避免整页截图改变窗口大小。
+async function capture(page,scale) {
+  const session=await page.context().newCDPSession(page);
+  try {
+    let [w,h]=[0,0];
+    for (let i=0;i<6;i++) {
+      await page.waitForTimeout(85);
+      const [width,height,dpi]=await page.evaluate(()=>[innerWidth,innerHeight,devicePixelRatio]);
+      if (dpi!==scale || width!==w || height!==h) {
+        [w,h]=[width,height];
+        continue;
+      }
+      const {data}=await session.send('Page.captureScreenshot', {format:'png', captureBeyondViewport:false});
+      const image=Buffer.from(data,'base64');
+      const [x,y]=[image.readUInt32BE(16),image.readUInt32BE(20)];
+      if (Math.abs(x-width*dpi)<=2 && Math.abs(y-height*dpi)<=2) return image;
+      console.log('等待合成尺寸稳定',x,y,width,height,dpi);
+    }
+    throw Error('截图尺寸不匹配 '+[w,h,scale]);
+  } finally { await session.detach().catch(e=>{if (!page.isClosed()) throw e;}); }
+}
+
+async function openCard(app, display, view, theme, attempt=1) {
+  const fresh = app.waitForEvent('window',{timeout:5000});
+  const {x,y,width,height} = display.area;
+  await app.evaluate(({app},icon) => app.timeTraceQA.toggle(0,icon),
+    {x:x + Math.round(width * .75), y:y + height, width:18, height:18});
+  const q = await fresh;
+  try {
+    return await readCard(q,display,view,theme);
+  } catch (error) {
+    if (!q.isClosed() || attempt>=3) throw error;
+    console.log('速览失焦，重试',display.scale,view,theme,attempt);
+    return openCard(app,display,view,theme,attempt+1);
+  }
+}
+
+async function readCard(q,display,view,theme) {
+  q.setDefaultTimeout(5000);
+  await q.waitForFunction(([v,t,scale]) => {
+    const root = document.documentElement;
+    return !document.hidden && devicePixelRatio === scale && root.dataset.view === v &&
+      root.dataset.theme === t && document.querySelectorAll('#apps button').length === 3;
+  }, [view,theme,display.scale]);
+  await q.mouse.move(4,4);
+  await q.keyboard.press('PageDown');
+  const info = await q.evaluate(async () => {
+    await document.querySelector('#logo').decode();
+    await document.fonts.ready;
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const root = document.documentElement;
+    const nested = Array.from(document.querySelectorAll('*')).some(n =>
+      /scroll|auto/.test(getComputedStyle(n).overflowY) && n.scrollHeight > n.clientHeight);
+    return {
+      scroll: !!(nested || scrollX || scrollY || root.scrollWidth > innerWidth || root.scrollHeight > innerHeight),
+      animations: document.getAnimations().length, material: root.dataset.material,
+      total: (await quickView.getSummary()).data.summary.total,
+    };
+  });
+  assert.equal(info.scroll, false);
+  assert.equal(info.animations, 0);
+  assert.equal(info.total, 16560000);
+  const image = await capture(q,display.scale);
+  const closed = q.waitForEvent('close');
+  await q.keyboard.press('Escape');
+  await closed;
+  return {material:info.material, image};
+}
+
+async function check(version, baseline) {
+  const folder=!baseline && process.env.TIMETRACE_STAGE==='1'?'../dist/candidate/v':'../dist/v';
+  const executablePath = fileURLToPath(new URL(folder + version + '/win-unpacked/TimeTrace.exe',import.meta.url));
+  const env = {...process.env, TIMETRACE_QA:randomUUID().replaceAll('-',''), TIMETRACE_QA_DATA:'0',
+    TIMETRACE_BENCH:'0', TIMETRACE_IDLE_BENCH:'0'};
+  // Run the actual v0.4.1 UI path with a test parent. Native end-to-end tests
+  // separately drive the real Windows callbacks without a debugger attached.
+  let server;
+  if(!baseline) {
+    env.TIMETRACE_RESIDENT_PIPE='\\\\.\\pipe\\TimeTrace-041-'+process.pid+'-'+Date.now();
+    env.TIMETRACE_INITIAL='1 '+Date.now()+' main';
+    server=createServer(socket=>{socket.resume();socket.on('error',()=>{});});
+    server.listen(env.TIMETRACE_RESIDENT_PIPE);
+    await once(server,'listening');
+    server.unref();
+  }
+  const app = await _electron.launch({executablePath,env,cwd:tmpdir(),timeout:15000});
+  const errors = [];
+  app.context().on('weberror', e => errors.push(e.error().message));
+  try {
+    const page = await app.firstWindow({timeout:8000});
+    page.setDefaultTimeout(5000);
+    await page.waitForSelector('#screen .big');
+    assert.equal(await page.evaluate(() => sampleOnly && sample && timeTrace.mode), 'sample');
+    assert.equal(await page.evaluate(()=>!!timeTrace.desktop.prototype),!baseline);
+    // 日轮每次启动会重新抽纹样。只在本次示例页面固定随机序列，不关闭动效。
+    await page.addInitScript(() => {
+      let state = 1234;
+      Math.random = () => ((state = (Math.imul(state,1664525) + 1013904223) >>> 0) / 4294967296);
+    });
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    await page.reload();
+    await page.waitForSelector('#screen .big');
+    const {gpu,material,displays} = await app.evaluate(({app,screen,nativeTheme:t}) => {
+      const gpu = app.isHardwareAccelerationEnabled();
+      const acrylic = gpu && Number(process.getSystemVersion().split('.')[2]) >= 22621 &&
+        t.prefersReducedTransparency === false;
+      return {
+        gpu, material:t.inForcedColorsMode || t.shouldUseHighContrastColors ? 'contrast' : acrylic ? 'acrylic' : 'solid',
+        displays:screen.getAllDisplays().map(d=>({id:d.id,area:d.workArea,scale:d.scaleFactor})),
+      };
+    });
+    assert.ok(gpu, '硬件加速未启用');
+    for (const display of displays) {
+      await app.evaluate(({BrowserWindow},r) => BrowserWindow.getAllWindows()[0].setBounds({
+        x:r.x+30, y:r.y+30, width:Math.min(1120,r.width-60), height:Math.min(720,r.height-60),
+      }), display.area);
+      await page.waitForFunction(scale => devicePixelRatio === scale, display.scale);
+      // Windows updates the device scale after the move and may readjust the bounds.
+      await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setContentSize(1040,660));
+      await page.waitForFunction(scale=>devicePixelRatio===scale && Math.abs(innerWidth-1040)<=2 && Math.abs(innerHeight-660)<=2,display.scale);
+      for (const theme of ['light','dark']) for (const view of 'abcd') {
+        const key = [display.id,display.scale,theme,view].join('/');
+        console.log(version,key);
+        await page.mouse.move(4,4);
+        const main = await changeTheme(page,view,theme);
+        assert.deepEqual([main.view,main.theme,main.motion],[view,theme,'normal'],key);
+        assert.ok(main.effects.length, key + ' 缺少主窗口切换动效');
+        const image = await capture(page,display.scale);
+        const card = await openCard(app,display,view,theme);
+        assert.equal(card.material,material,key);
+        if (baseline) reference.set(key,{main,image,card});
+        else {
+          const prior = reference.get(key);
+          assert.ok(prior,key);
+          assert.deepEqual(main.effects,prior.main.effects,key + ' 动效关键帧或时序变化');
+          assert.equal(card.material,prior.card.material,key);
+          results.push({
+            key, effects:main.effects.length, material, mainPixels:compare(key,prior.image,image),
+            quickPixels:compare(key,prior.card.image,card.image),
+          });
+        }
+      }
+      console.log(version,display.scale,'倍屏，四主题、明暗与速览通过');
+    }
+    if (!baseline) {
+      await page.click('#settingsButton');
+      await page.click('#runtimeTab');
+      await page.waitForSelector('#retainTray:enabled');
+      for (const selector of ['#memorySaver','#trayMemoryTrigger','#desktopStartup']) {
+        assert.equal(await page.locator(selector).count(),1,selector);
+        assert.equal(await page.locator(selector).isVisible(),false,selector+' 不应在原型中显示');
+      }
+      assert.ok(await page.locator('#retainTray').isVisible());
+      console.log('保留关窗选项，未展示画质、快速重开或登录开关');
+    }
+    assert.deepEqual(errors,[]);
+  } finally {
+    await app.close();
+    server?.close();
+  }
+}
+await check('0.4.0',true);
+await check('0.4.1',false);
+assert.ok(results.length && results.length === reference.size);
+console.table(results);
+console.log(results.length * 2, '个画面对照通过。Pixels 列为各画面逐像素差异数。');

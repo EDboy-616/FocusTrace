@@ -1,0 +1,57 @@
+/* 复用全局下拉控件。说明占整行，大字号下也不挤压选项。 */
+.traySettings { margin-bottom: 1rem; }
+.traySettings .serviceGroup { margin-top: 0; }
+.memoryChoice { row-gap: 0.15rem; cursor: default; }
+.memoryChoice small { grid-column: 1 / -1; }
+#trayMemoryTrigger { min-width: 8.75em; }
+.memoryChoice:has(:disabled) label { color: var(--muted); cursor: default; }
+@container settings (max-width: 16rem) {
+  .memoryChoice { grid-template-columns: minmax(0,1fr); row-gap: 0.4rem; }
+}
+/* 仅由桌面协议加载。Windows 在这一行绘制原生标题按钮。 */
+body > header {
+  position: sticky; top: 0; z-index: 25;
+  app-region: drag;
+  user-select: none;
+}
+html { scroll-padding-top: 64px; }
+.bar {
+  min-height: 56px; padding-block: 0;
+  padding-right: max(var(--space), calc(100vw - env(titlebar-area-width, 100vw) + 18px), 158px);
+}
+.bar :is(button, input, label, #pages, .tools, .toolPanel) { app-region: no-drag; }
+.brand { font-size: 1.3rem; }
+.brand i { display: none; }
+.brand::before {
+  content: ''; width: 30px; height: 30px;
+  background: url("assets/sun.ico") center / contain no-repeat;
+}
+[data-view=a] .brand::before { background-image: url("assets/wave.ico"); }
+[data-view=b] .brand::before { background-image: url("assets/jade.ico"); }
+[data-view=c] .brand::before { background-image: url("assets/orbit.ico"); }
+@media (max-width: 1350px) {
+  #lightToggle span, #settingsButton span { display: none; }
+  #settingsButton { width: var(--control); padding: 0; }
+  #pages { gap: 0.1rem; }
+  #pages button { width: 3.4rem; }
+}
+@media (max-width: 1240px) {
+  :root:is([data-font=large],[data-font=xl]) #sourceLabel { display: none; }
+}
+@media (max-width: 1040px) {
+  .bar { flex-wrap: wrap; gap: 0; padding-right: var(--space); }
+  .bar .tools { margin-right: max(0px, calc(158px - var(--space))); min-height: 56px; }
+  #pages { order: 3; width: 100%; padding: 0; margin: 0; }
+  #pages::before { display: none; }
+  #pages button { width: auto; flex: 1; min-height: 2.25rem; }
+  #pages .pageMark { bottom: 0; }
+  html { scroll-padding-top: 108px; }
+}
+@media (max-width: 810px) {
+  #sourceLabel { display: none; }
+  .tools { gap: 6px; }
+  .toolMenu > button { padding-inline: 0.45rem; }
+}
+@media (max-width: 590px) {
+  .brand strong { display: none; }
+}

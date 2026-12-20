@@ -1,0 +1,163 @@
+const { utilityProcess } = require('electron');
+const { join } = require('node:path');
+const { writeFileSync, renameSync } = require('node:fs');
+const { read } = require('./layout.cjs');
+
+module.exports = function createDesktopData({ profile, root, helper, contract, testing, visible, completed, powerMonitor, resident }) {
+  const { createPlan } = require(join(root, 'src/schedule.cjs'));
+  const { ok, error } = contract;
+  let draining, paused = false;
+  let child, serial = 0, closing = false;
+  const requests = new Map();
+
+  function launch() {
+    const env = { ...process.env };
+    // 自动化环境必须显式提供模拟服务地址，缺省不访问本机 AW。
+    if (testing) env.AW_BASE = process.env.TIMETRACE_QA_AW || 'http://127.0.0.1:0';
+    const worker = utilityProcess.fork(join(__dirname, '../workers/data.cjs'), [root, profile, helper],
+      { env, serviceName: 'TimeTrace Data', stdio: 'ignore' });
+    worker.on('message', ({ id, result }) => {
+      requests.get(id)?.(result);
+    });
+    worker.once('exit', () => {
+      child = null;
+      for (const resolve of requests.values()) resolve(error('DATA_UNAVAILABLE'));
+      requests.clear();
+    });
+    return worker;
+  }
+  async function call(method, input = {}) {
+    if (draining) await draining;
+    if (closing || requests.size >= 64) return Promise.resolve(error('UNAVAILABLE'));
+    try { child ??= launch(); } catch { return error('DATA_UNAVAILABLE'); }
+    const id = ++serial;
+    return new Promise(resolve => {
+      const finish = result => {
+        clearTimeout(timer);
+        requests.delete(id);
+        resolve(result);
+      };
+      const timer = setTimeout(() => finish(error('TIMEOUT')), method === 'sync.run' ? 90000 : 20000);
+      requests.set(id, finish);
+      try { child.postMessage({ id, method, input }); }
+      catch { finish(error('DATA_UNAVAILABLE')); }
+    });
+  }
+
+  const path = join(profile, 'sync.json');
+  const prefs = read(path);
+  let lastStart = resident ? prefs?.lastStart : undefined;
+  let battery = prefs?.battery === true, onBattery = powerMonitor.isOnBatteryPower();
+  let demo = true, sleeping = false, notifying = false;
+  let last = resident ? prefs?.lastSync : undefined;
+  function persist(next, allow = battery) {
+    writeFileSync(path + '.tmp', JSON.stringify({...next,battery:allow,lastStart,lastSync:resident ? last : undefined}));
+    renameSync(path + '.tmp', path);
+  }
+  const plan = createPlan({
+    automatic: prefs?.automatic === true, minutes: prefs?.minutes, background: prefs?.background === true,
+  }, persist, async () => {
+    if (resident) lastStart = plan.lastStart();
+    const result = await call('sync.run', { silent: !visible() });
+    if (result.ok) last = result.data;
+    else if (last) last = { at:last.at, ok:false };
+    if (resident) {
+      lastStart = plan.lastStart();
+      // 交还托盘前只保存调度时间和同步状态，不保存标题或查询结果。
+      const {automatic,background,minutes}=plan.status();
+      try { persist({automatic,background,minutes}); } catch { /* 本轮写库已完成 */ }
+    }
+    // 等调度器结束当前任务，再用同一数据进程刷新摘要，避免退出后又立即新建。
+    notifying = true;
+    setImmediate(() => {
+      notifying = false;
+      if (closing) return;
+      if (!demo) completed(result.ok ? ok(status(result.data)) : result);
+      release();
+    });
+    return result;
+  }, Date.now, lastStart);
+  function applyPolicy() {
+    plan.gate(paused || demo || sleeping, onBattery && !battery);
+  }
+  applyPolicy();
+  function power(event) {
+    if (event === 'suspend') sleeping = true;
+    if (event === 'resume') {
+      sleeping = false;
+      onBattery = powerMonitor.isOnBatteryPower();
+    }
+    if (event === 'on-ac' || event === 'on-battery') onBattery = event === 'on-battery';
+    applyPolicy();
+    if (!sleeping) plan.start();
+  }
+  function status(sync) {
+    const { syncing, next, ...preferences } = plan.status();
+    return { mode:'local', ...preferences, battery, onBattery, syncing, paused, next,
+      confirmedThroughMs: sync.at ? Date.parse(sync.at) : null, sync: { ...sync, ...preferences } };
+  }
+  function release() {
+    if (!notifying && !visible() && !requests.size && !plan.status().syncing) return retire();
+  }
+  // 等待 worker 将已接收的请求、数据库事务和助手收尾。此时新请求等待旧进程退出。
+  function retire() {
+    if (draining || !child) return draining;
+    const current = child;
+    draining = new Promise(resolve => {
+      const timer = setTimeout(() => current.kill(), 15000);
+      current.once('exit', () => { clearTimeout(timer); resolve(); });
+      try { current.postMessage({ method: 'close' }); }
+      catch { current.kill(); }
+    }).finally(() => { draining = null; });
+    return draining;
+  }
+  return {
+    power, release,
+    refreshOnOpen() {
+      const { automatic, background, minutes, syncing }=plan.status();
+      // 一分钟档在主动查看时顺便追上新心跳，连续点击合并，不延迟首屏。
+      if (resident && automatic && background && minutes===1 && !syncing && !demo && !paused &&
+          !sleeping && (!lastStart || Date.now()-lastStart>=15000 || Date.now()<lastStart)) plan.run();
+    },
+    busy: () => !!(notifying || requests.size || draining || plan.status().syncing),
+    pause(value) { paused = value; applyPolicy(); },
+    sample(value) {
+      if (demo === value) return;
+      demo = value;
+      applyPolicy();
+      if (demo) return retire();
+    },
+    async request(method, input) {
+      if (closing) return error('UNAVAILABLE');
+      if (method === 'sync.run' && (paused || sleeping || demo)) return error('PAUSED');
+      if (method.startsWith('sync.')) {
+        if (method === 'sync.setPreferences') {
+          if (input.key === 'battery') {
+            const {automatic,background,minutes} = plan.status();
+            persist({automatic,background,minutes},input.value);
+            battery = input.value;
+            applyPolicy();
+          } else plan.set(input.key, input.value);
+        }
+        const job = method === 'sync.run' ? plan.run() :
+          method === 'sync.visible' ? plan.foreground() : null;
+        const response = await (job ?? (last && !resident ? ok(last) : call('sync.getStatus')));
+        if (!response.ok) return response;
+        return ok(status(last?.at === response.data.at ? last : response.data));
+      }
+      const response = await call(method, input);
+      if (response.ok && response.data.sync)
+        response.data.sync = status(last?.at === response.data.sync.at ? last : response.data.sync).sync;
+      if (response.ok && method === 'records.getSummary' && last && last.at === response.data.through) {
+        response.data.offline = last.ok === false;
+        response.data.pending = !!last.pending;
+      }
+      return response;
+    },
+    async close() {
+      closing = true;
+      await plan.close();
+      await retire();
+    },
+  };
+};

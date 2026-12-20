@@ -1,399 +1,147 @@
-/* 单日工具栏与用时分析沿用视图的外观偏好。 */
-.periodPicker,
-#analyze,
-.reportHead,
-.reportSummary,
-.reportTools,
-.appName {
-  display: flex;
-  align-items: center;
-}
-.periodPicker {
-  background: var(--soft);
-  padding: 3px;
-  border-radius: 9px;
-}
-.periodPicker button {
-  font-size: var(--small);
-  color: var(--muted);
-  padding: 0 1em;
-  min-height: calc(var(--control) - 6px);
-  white-space: nowrap;
-}
-.periodPicker button[aria-pressed='true'] {
-  background: var(--bg);
-  color: var(--accent);
-  font-weight: 600;
-  box-shadow: 0 1px 4px #10172716;
-}
-#analyze {
-  gap: 0.46rem;
-  color: var(--accent);
-  font-weight: 600;
-  font-size: var(--small);
-  padding-inline: 1em;
-  background: var(--wash);
-  min-height: var(--control);
-  white-space: nowrap;
-}
-#analyze:hover {
-  background: color-mix(in srgb, var(--accent) 14%, var(--bg));
-}
-#analyze svg {
-  width: 1.12rem;
-  height: 1.12rem;
-}
-.timebar {
-  max-width: 100%;
-  flex-wrap: wrap;
-  justify-content: end;
-}
-#part {
-  display: none;
-}
-.timebar:has(#range:not([hidden])) .periodPicker {
-  display: none;
-}
-.timebar:has(#range:not([hidden])) #part {
-  display: block;
-}
-#range {
-  order: 1;
-}
-#analyze {
-  order: 2;
-}
-.big:hover:not(:disabled) {
-  color: var(--accent);
-  background: none;
-}
-.timeline .timeHit {
-  cursor: pointer;
-}
-
-.timeline .timeHit {
-  position: absolute;
-  top: 0;
-  height: 100%;
-  border-radius: 2px;
-}
-.timeline button.timeHit:hover:not(:disabled),
-.timeHit:focus-visible {
-  background: rgb(255 255 255 / 23%);
-  outline: 2px solid var(--ink);
-  outline-offset: -2px;
+/* 用时分析与图表提示 */
+.reportHead, .reportTools, .appName, .sampleCoverage summary, #chartTip div {
+  display: flex; align-items: center;
 }
 #chartTip {
   position: fixed;
   pointer-events: none;
   z-index: 3;
   padding: 0.8rem 1rem;
-  width: max-content;
-  max-width: min(92vw, 20rem);
+  width: max-content; max-width: min(92vw, 20rem);
   background: var(--bg);
   border: 1px solid var(--line);
   color: var(--ink);
-  border-radius: 0.8rem;
-  box-shadow: 0 5px 24px #07182a21;
+  border-radius: 0.8rem; box-shadow: 0 5px 24px #07182a21;
   font-size: var(--small);
 }
-#chartTip div {
-  display: flex;
-  gap: 0.6rem;
-  align-items: center;
-}
-#chartTip .icon {
-  --icon: 1.18rem;
-  font-size: var(--caption);
-}
-#chartTip div + div {
-  margin-top: 0.36rem;
-}
-#chartTip em {
-  color: var(--accent);
-  font-weight: 600;
-  margin-left: auto;
-}
-#chartTip span,
-#chartTip strong {
-  overflow: hidden;
-  text-overflow: ellipsis;
+#chartTip div { gap: 0.6rem; }
+#chartTip .icon { --icon: 1.18rem; font-size: var(--caption); }
+#chartTip div + div { margin-top: 0.36rem; }
+#chartTip em { color: var(--accent); font-weight: 600; margin-left: auto; }
+#chartTip span, #chartTip strong, .appName span:last-child {
+  overflow: hidden; text-overflow: ellipsis;
   white-space: nowrap;
 }
-#chartTip b {
-  font-weight: 400;
-  margin-left: auto;
-  white-space: nowrap;
-}
-#chartTip small {
-  display: block;
-  font-size: var(--caption);
-  margin-top: 0.45rem;
-}
+#chartTip b { font-weight: 400; margin-left: auto; white-space: nowrap; }
+#chartTip small { display: block; font-size: var(--caption); margin-top: 0.45rem; }
 
-.windowLabel,
-#appMatches,
-#matches {
-  font-size: var(--small);
-  color: var(--muted);
-  margin: 0.65rem 0;
-}
-#matches {
-  margin: 0;
-  font-variant-numeric: tabular-nums;
-}
-#analysis {
-  width: min(42rem, 94vw);
-  max-height: 89dvh;
+/* 标题独占一行，表头吸附到滚动区顶部，不必推算日期换行后的偏移。 */
+#analysis[open] {
+  display: grid; grid-template-rows: auto minmax(0, 1fr);
+  overflow: hidden;
+  width: min(42rem, 94vw); max-height: 89dvh;
   padding: 0;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-}
-.reportHead,
-.reportTools {
-  justify-content: space-between;
-  gap: 10px;
-}
-.reportHead {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  background: var(--bg);
-  padding: 1.1rem 1.6rem;
-  border-bottom: 1px solid var(--line);
-}
-#closeAnalysis {
-  width: 2rem;
-  height: 2rem;
-  font:
-    1.55rem / 1 'Segoe UI',
-    sans-serif;
-  text-align: center;
-  align-self: start;
-}
-#analysisRange,
-.reportTools span {
-  font-size: var(--small);
-  color: var(--muted);
-}
-#analysisRange {
-  display: block;
-  margin-top: 0.25rem;
 }
 #analysisBody {
-  padding: 0 1.6rem 1.25rem;
+  overflow: auto; overscroll-behavior: contain;
+  container: report / inline-size;
+  padding-bottom: 1.25rem;
+  scroll-padding-top: 2.65rem;
 }
-.reportSummary {
-  gap: 0.35rem 1.15rem;
-  flex-wrap: wrap;
-  margin: 1.15rem 0;
-}
-.reportSummary button {
-  font-size: 1.65rem;
-  font-weight: 650;
-  letter-spacing: -0.02em;
-}
-.reportSummary span {
-  color: var(--muted);
-  font-size: var(--small);
-}
-.compareBar {
-  display: grid;
-  grid-template-columns: 5em 1fr auto;
-  gap: 1em;
-  align-items: center;
-  margin-top: 0.65rem;
-  font-size: var(--small);
-}
-.compareBar > span {
-  color: var(--muted);
-}
-.compareBar button {
-  width: 6em;
-  text-align: right;
-}
-.compareBar .meter {
-  --tone: var(--accent);
-  height: 0.72rem;
-}
-.compareBar + .compareBar .meter {
-  --tone: color-mix(in srgb, var(--accent) 37%, var(--soft));
-}
-.sampleCoverage {
-  container-type: inline-size;
-  margin-top: 0.65rem;
-  font-size: var(--small);
-  color: var(--muted);
-}
-.sampleCoverage summary {
-  display: flex;
-  align-items: center;
-  min-height: 2rem;
-  gap: 0.65rem;
-  cursor: pointer;
-  list-style: none;
-  white-space: nowrap;
-}
-.sampleCoverage summary::-webkit-details-marker {
-  display: none;
-}
-.sampleCoverage summary::after {
-  content: '';
-  width: 0.42em;
-  height: 0.42em;
-  margin: 0 0.25rem 0 auto;
-  border: solid currentColor;
-  border-width: 0 1.5px 1.5px 0;
-  transform: rotate(-45deg);
-}
-.sampleCoverage[open] summary::after {
-  transform: rotate(45deg);
-}
-.sampleCoverage summary:hover,
-.sampleCoverage summary:focus-visible {
-  color: var(--accent);
-}
-.sampleCoverage strong,
-.sampleCoverage dd {
-  font-weight: 600;
-  color: var(--ink);
-}
-.sampleCoverage > div {
-  margin-top: 0.3rem;
-  padding: 0.7rem 0.9rem;
-  background: var(--soft);
-  border-radius: 0.45rem;
-}
-.sampleCoverage p,
-.sampleCoverage dd {
-  margin: 0;
-}
-.sampleCoverage dl {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 0.2rem 0.5rem;
-  margin: 0.5rem 0;
-  text-align: right;
-}
-.sampleCoverage dt {
-  text-align: left;
-}
-.sampleCoverage + .reportTools {
-  margin-top: 0.55rem;
-}
-@container (max-width: 22rem) {
-  .sampleCoverage summary span {
-    display: none;
-  }
-  .sampleCoverage summary {
-    gap: 0.4rem;
-  }
-  .sampleCoverage > div {
-    padding: 0.55rem;
-  }
-}
-.reportTools {
-  display: flex;
-  padding: 1.2rem 0 0.75rem;
-  border-top: 1px solid var(--line);
-  margin-top: 1.45rem;
-}
-.reportTools strong {
-  font-size: 1.125rem;
-  color: var(--ink);
-  font-weight: 600;
-}
-.reportTools select {
-  min-height: 2rem;
-  padding: 0.25rem 0.5rem;
-}
-.reportRow {
-  display: grid;
-  align-items: center;
-  grid-template-columns: minmax(0, 1fr) 6em 6em 6.5em;
-  column-gap: 0.6rem;
-  min-height: var(--row);
+.reportHead, .reportTools { justify-content: space-between; gap: 10px; }
+.reportHead {
+  z-index: 1;
+  background: var(--bg);
+  padding-block: 1.1rem;
   border-bottom: 1px solid var(--line);
-  text-align: right;
-  font-size: var(--size);
 }
-.reportRow:last-child {
-  border: none;
-}
-.reportRow strong {
-  font-weight: 600;
-  color: var(--accent);
-}
-.reportRow .appName,
-.tableHeader span:first-child {
-  text-align: left;
-}
-.tableHeader {
-  min-height: 2.3rem;
-}
+#closeAnalysis { align-self: start; }
+#analysisRange,
+.reportTools span,
+.reportSummary span,
+.sampleCoverage,
 .tableHeader span,
-.noUse {
-  font-size: var(--small);
-  color: var(--muted);
-}
-.reportRow button {
-  text-align: right;
-  min-height: var(--control);
-}
-#analysisBody button:hover {
-  color: var(--accent);
-  text-decoration: underline;
-  text-underline-offset: 4px;
-  background: transparent;
-}
-.appName {
-  gap: 0.65rem;
-  min-width: 0;
-}
-.appName span:last-child {
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  overflow: hidden;
-}
-.peakBlock {
-  display: flex;
-  align-items: center;
-  gap: 1.25rem;
-  flex-wrap: wrap;
-  padding-top: 0.35rem;
-}
-.peakBlock > button {
-  display: grid;
-  gap: 0.15rem;
-}
+.noUse,
 .peakBlock > button span,
 .peakBlock small {
   font-size: var(--small);
   color: var(--muted);
 }
-.peakBlock > button strong {
-  font-size: 1.13rem;
+#analysisRange { display: block; margin-top: 0.25rem; }
+.reportSummary {
+  display: flex; flex-wrap: wrap;
+  align-items: baseline; gap: 0.35rem 1rem;
+  margin-block: 1rem 0.8rem;
 }
-.hourSeries {
-  flex: 1 0 11rem;
-  max-width: 100%;
+.reportSummary strong { font-size: clamp(1rem, 4.4cqi, 1.5rem); font-weight: 650; text-wrap: balance; }
+.reportSummary button {
+  font-size: 1.65rem; font-weight: 650;
+  letter-spacing: -0.02em; text-align: left;
+  line-height: 1.35;
 }
+.reportSummary button.forward {
+  color: var(--accent);
+  font-size: var(--small);
+  margin-left: auto;
+  min-height: 2rem;
+  white-space: nowrap;
+}
+.compareBar {
+  display: grid; grid-template-columns: 4.7em minmax(0, 1fr) 5.75em;
+  gap: 0.8rem; align-items: center;
+  margin-top: 0.4rem;
+  font-size: var(--small);
+  white-space: nowrap;
+}
+.compareBar > span { color: var(--muted); }
+.compareBar button { width: 100%; min-height: 1.85rem; text-align: right; }
+.compareBar .meter { --tone: var(--accent); height: 0.72rem; }
+.compareBar + .compareBar .meter { --tone: color-mix(in srgb, var(--accent) 37%, var(--soft)); }
+.sampleCoverage { container-type: inline-size; margin-top: 0.65rem; }
+.sampleCoverage summary {
+  min-height: 2.25rem;
+  gap: 0.65rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.sampleCoverage summary::after { margin-inline-end: 0.45rem; }
+.sampleCoverage summary:hover, .sampleCoverage summary:focus-visible { color: var(--accent); }
+.sampleCoverage strong, .sampleCoverage dd { font-weight: 600; color: var(--ink); }
+.sampleCoverage > div {
+  margin-top: 0.3rem; padding: 0.7rem 0.9rem;
+  background: var(--soft);
+  border-radius: 0.45rem;
+}
+.sampleCoverage p, .sampleCoverage dd { margin: 0; }
+.sampleCoverage dl {
+  display: grid; grid-template-columns: minmax(0, 1fr) max-content;
+  align-items: baseline; gap: 0.35rem 0.8rem;
+  margin: 0.75rem 0;
+  text-align: right;
+}
+.sampleCoverage dt { text-wrap: balance; text-align: left; }
+.sampleCoverage + .reportTools { margin-top: 0.55rem; }
+@container (max-width: 22rem) {
+  .sampleCoverage summary span { display: none; }
+  .sampleCoverage summary { gap: 0.4rem; }
+  .sampleCoverage > div { padding: 0.55rem; }
+}
+.peakBlock {
+  display: flex; align-items: end;
+  gap: 0.8rem 1.25rem; flex-wrap: wrap;
+  padding-top: 0.35rem;
+}
+.peakBlock > button {
+  min-width: 0;
+  text-align: left;
+  display: grid; gap: 0.15rem;
+}
+.peakBlock > button strong { font-size: 1.13rem; }
+.hourSeries { min-width: 0; flex: 1 0 11rem; max-width: 100%; }
 .hourRange {
-  display: flex;
-  justify-content: space-between;
+  display: flex; justify-content: space-between;
   color: var(--muted);
   font-size: var(--caption);
   margin-top: 0.24rem;
 }
 .hourPlot {
   height: 3.4rem;
-  display: flex;
-  align-items: end;
-  gap: 0.2rem;
+  display: flex; align-items: end;
+  gap: clamp(2px, 0.6cqi, 4px);
 }
 .hourPlot button {
-  flex: 1 1 0;
-  display: flex;
+  min-width: 0;
+  flex: 1 1 0; display: flex;
   align-items: end;
   height: 100%;
   justify-content: center;
@@ -407,153 +155,66 @@
   background: color-mix(in srgb, var(--accent) 35%, var(--soft));
   transform-origin: bottom;
 }
-.hourPlot .peak,
-.hourPlot button:hover i {
-  background: var(--accent);
-}
-.hourPlot button:disabled i {
-  background: var(--muted);
-}
+.hourPlot .peak, .hourPlot button:hover i { background: var(--accent); }
+.hourPlot button:disabled i { background: var(--muted); }
 
-@media (max-width: 970px) {
-  .periodPicker button {
-    padding-inline: 0.7em;
-  }
-  .toolbar {
-    row-gap: 0.9rem;
-  }
+.reportTools { border-top: 1px solid var(--line); margin-block-start: 1rem; padding-block: 0.95rem 0.4rem; }
+.reportTools strong { font-size: 1.125rem; color: var(--ink); font-weight: 600; }
+.reportRow {
+  display: grid; grid-template-columns: minmax(0, 1fr) 5.7em 5.7em 6.3em;
+  align-items: center; column-gap: 0.65rem;
+  min-height: var(--row);
+  border-bottom: 1px solid var(--line);
+  text-align: right; font-size: var(--size);
+  white-space: nowrap;
 }
-@media (max-width: 860px) {
-  .periodPicker {
-    display: none;
-  }
-  #part {
-    display: block;
-  }
-  #analyze {
-    padding-inline: 0.65em;
-  }
-  .timebar {
-    justify-content: flex-start;
-  }
-  #range {
-    order: 3;
-  }
+.reportRow:last-child { border: none; }
+.reportRow strong { font-weight: 600; color: var(--accent); }
+.reportRow button { text-align: right; min-height: var(--control); }
+#analysisBody button:not(.pickTrigger):hover {
+  color: var(--accent);
+  text-decoration: underline; text-underline-offset: 4px;
+  background: transparent;
 }
+.tableHeader {
+  position: sticky; top: 0;
+  z-index: 1;
+  min-height: 2.55rem;
+  background: var(--bg);
+}
+.appName, .tableHeader span:first-child { text-align: left; }
+.appName { gap: var(--item-gap); min-width: 0; }
 @media (max-width: 760px) {
-  .reportHead {
-    padding: 0.9rem 1rem;
-  }
-  #analysisBody {
-    padding-inline: 1rem;
-  }
-  #analysis {
-    max-height: 94dvh;
-  }
-  .reportRow {
-    column-gap: 0.35rem;
-    font-size: var(--small);
-  }
+  .reportHead { padding-block: 0.9rem; }
+  #analysis[open] { max-height: 94dvh; }
 }
 @media (max-width: 610px) {
+  .reportRow { padding-block: 0.55rem; }
+  .reportRow button { min-height: 1.65rem; }
+  .tableHeader { padding-block: 0.4rem; }
+  .reportSummary button { font-size: 1.34rem; }
+  .reportTools { flex-wrap: wrap; }
+}
+@container report (max-width: 31rem) {
+  .reportSummary button { font-size: 1.35rem; }
+  .compareBar { gap: 0.42rem; }
+  .reportTools { flex-wrap: wrap; gap: 0.5rem; }
+  .reportTools strong { font-size: var(--size); }
+  .peakBlock { display: grid; grid-template-columns: minmax(0, 1fr); }
   .reportRow {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    padding: 0.55rem 0;
-    text-align: left;
-    gap: 0.16rem;
+    --icon: 1.45rem;
+    grid-template-columns: 1fr 1fr 1.12fr; gap: 0.18rem 0.25rem;
+    padding-block: 0.55rem;
+    font-size: min(var(--small), 5.8cqi);
   }
-  .reportRow .appName {
+  .appName {
     grid-column: 1/-1;
-    font-weight: 600;
+    font-size: var(--size); font-weight: 600;
+    gap: 0.55rem;
   }
-  .reportRow .icon {
-    width: 1.4rem;
-    height: 1.4rem;
-  }
-  .reportRow button {
-    text-align: inherit;
-    min-height: 1.65rem;
-  }
-  .reportRow > :nth-child(3) {
-    text-align: center;
-  }
-  .reportRow > :last-child {
-    text-align: right;
-  }
-  .tableHeader {
-    padding: 0.4rem 0;
-    min-height: 1.7rem;
-  }
-  .tableHeader span:first-child {
-    display: none;
-  }
-  .reportSummary {
-    margin: 0.75rem 0;
-  }
-  .reportSummary button {
-    font-size: 1.34rem;
-  }
-  .compareBar {
-    grid-template-columns: auto 1fr auto;
-    gap: 0.35rem;
-  }
-  .compareBar button {
-    width: 5.4em;
-  }
-  .reportTools {
-    padding: 0.7rem 0 0.2rem;
-    margin-top: 1rem;
-    flex-wrap: wrap;
-  }
-}
-@media (max-width: 520px) {
-  .timebar {
-    flex: 1 0 100%;
-    justify-content: space-between;
-  }
-  #range {
-    width: 100%;
-  }
-  #part {
-    min-width: 6.8rem;
-    padding-inline: 0.7rem;
-  }
-  .toolbar {
-    gap: 0.45rem;
-  }
-  .datebar {
-    width: 100%;
-    justify-content: space-between;
-  }
-  #calendar {
-    flex: auto;
-    text-align: center;
-  }
-  .timebar .periodPicker {
-    display: flex;
-  }
-  .periodPicker button {
-    font-size: var(--caption);
-    padding-inline: 0.55em;
-  }
-  #part {
-    display: none;
-  }
-  .timebar:has(#range:not([hidden])) #part {
-    display: block;
-  }
-  #analyze svg {
-    display: none;
-  }
-}
-@media (max-width: 430px) {
-  .timebar .periodPicker {
-    display: none;
-  }
-  #part {
-    display: block;
-  }
-  #analyze svg {
-    display: block;
-  }
+  .tableHeader { padding-block: 0.42rem; min-height: 2rem; }
+  .tableHeader span:first-child { display: none; }
+  .reportRow > :nth-child(2) { text-align: left; }
+  .reportRow > :nth-child(3) { text-align: center; }
+  .reportRow button { min-height: 1.8rem; }
 }

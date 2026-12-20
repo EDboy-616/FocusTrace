@@ -7,7 +7,7 @@ function journal() {
     .flatMap((part, i) =>
       timeline.period(part).map(([from, to]) => {
         const rows = clip(events, from, to);
-        return { part: i + 1, minutes: total(rows), entries: sessions(rows, gap), from };
+        return { part: i + 1, minutes: total(rows), entries: sessions(rows, gap), from, to };
       }),
     )
     .filter((chapter) => chapter.minutes > 0)
@@ -74,39 +74,62 @@ function journal() {
     </li>`;
   }
 
-  function chapter({ part, minutes, entries }, i) {
+  function chapter({ part, minutes, entries, from, to }, i) {
     const list = entries.map((group, j) => entry(group, entries[j - 1]));
     const remaining = list.length - 4;
     const more = remaining > 1;
+    // 当天最后一章保留首三段和末段。只把中间记录放进折叠区，展开时仍按原顺序阅读。
+    const keepLast = more && !sample && currentDate === today() && i === chapters.length - 1;
+    const head = keepLast ? 3 : 4;
     const id = 'bookMore-' + currentDate + '-' + lo + '-' + hi + '-' + gap + '-' + i;
     const summary =
-      chapters.length === 1 ? apps.length + ' 个应用' : duration(minutes) + ' <span>·</span> ' + portions[i];
+      chapters.length === 1 ? apps.length + ' 个应用'
+        : entries.length === 1 ? '占用时 ' + portions[i]
+        : duration(minutes) + ' <span>·</span> ' + portions[i];
     return `<section class="bookChapter">
       <div class="bookHeading">
         ${mark(part)}
         <h2>${partNames[part]}</h2>
         <div class="bookShare">${summary}</div>
+        ${overviewDeltas.period(minutes, Math.max(from, lo), Math.min(to, hi))}
       </div>
-      <div class="bookBody">
-      <ol class="bookEntries">${(more ? list.slice(0, 4) : list).join('')}</ol>
+      <div class="bookBody${keepLast ? ' bookCurrent' : ''}">
+      <ol class="bookEntries">${(more ? list.slice(0, head) : list).join('')}</ol>
       ${
         more
           ? `<details class="bookMore" id="${id}" ${document.getElementById(id)?.open ? 'open' : ''}>
-        <summary id="${id}-toggle"><span>再看 ${remaining} 段</span><span>收起</span></summary>
-        <ol class="bookEntries" start="5">${list.slice(4).join('')}</ol>
+        <summary id="${id}-toggle"><span>${keepLast ? '展开中间' : '再看'} ${remaining} 段</span><span>收起</span></summary>
+        <ol class="bookEntries" start="${head + 1}">${list.slice(head, head + remaining).join('')}</ol>
       </details>`
           : ''
       }
+      ${keepLast ? `<ol class="bookEntries" start="${list.length}">${list.at(-1)}</ol>` : ''}
       </div>
     </section>`;
   }
 
   return `<article class="bookPage" aria-label="时间手札">
     <div class="bookMast">
-      <div class="bookDate" aria-hidden="true"><span>${month} 月</span><b>${day}</b><span>周${weekday}</span></div>
+      <div class="bookDate" aria-hidden="true">
+        <svg class="bookSeal" viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-linecap="round">
+          <circle cx="50" cy="50" r="48.5" stroke-width="1.65" stroke-dasharray="52 2.6 29 2 99 2.8 8 2.4 110"/>
+          <circle cx="50" cy="50" r="45.5" stroke-width="1.15" stroke-dasharray=".3 3.23" opacity=".76"/>
+          <circle cx="50" cy="50" r="42.5" stroke-width="1.2"/>
+          <path d="M14 32h17m38 0h17M14 68h17m38 0h17"/>
+          <path fill="currentColor" stroke="none" d="M18 43q0 7 6 7-6 0-6 7 0-7-6-7 6 0 6-7Zm64 0q0 7 6 7-6 0-6 7 0-7-6-7 6 0 6-7Z"/>
+        </svg>
+        <span>${month} 月</span><b>${day}</b><span>周${weekday}</span>
+      </div>
+      <svg class="bookFleuron" aria-hidden="true" viewBox="0 0 116 20" fill="currentColor">
+        <path d="M0 10 21 9l8 1-8 1Zm116 0L95 9l-8 1 8 1Z"/>
+        <circle cx="33" cy="10" r="1.4"/><circle cx="83" cy="10" r="1.4"/>
+        <path d="M37 10q6 0 12-5l-3 5 3 5q-6-5-12-5Zm42 0q-6 0-12-5l3 5-3 5q6-5 12-5Z"/>
+        <path fill="none" stroke="currentColor" stroke-width="1.3" d="M54 6q0-3 4-5 4 2 4 5 3 0 5 4-2 4-5 4 0 3-4 5-4-2-4-5-3 0-5-4 2-4 5-4Z"/>
+        <path d="M58 5.5 61.5 10 58 14.5 54.5 10Z"/>
+      </svg>
       <div class="bookIntro">
         <button class="bookTotal big" data-total aria-haspopup="dialog" title="查看使用明细 · ${exactDuration(minutes)}">${duration(minutes, true)}</button>
-        <div class="bookCaption">${scopeLabel()}${comparison.cutoff ? ' · 截至 ' + comparison.cutoff : ''}</div>
+        <div class="bookCaption">${scopeLabel()}${comparison.cutoff ? ' · 同步至 ' + comparison.cutoff : ''}</div>
       </div>
       <div class="bookStory">
         <strong>${last - first < 1 ? exactClock(first) + ' – ' + exactClock(last) : clock(first) + ' – ' + clock(last)}<span>共 ${count} 段</span></strong>

@@ -23,11 +23,11 @@ function executable(value) {
   return base.toLowerCase();
 }
 
-function extract(exes) {
+export function extract(exes, executablePath = helper) {
   if (process.platform !== 'win32') return [];
   return new Promise((resolve, reject) => {
     const child = execFile(
-      helper,
+      executablePath,
       [],
       { windowsHide: true, timeout: 10000, maxBuffer: 4 * 1024 * 1024 },
       (err, stdout) => {

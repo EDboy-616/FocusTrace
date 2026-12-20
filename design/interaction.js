@@ -43,24 +43,73 @@
     reset();
     if (close) event.target.close();
   });
+})();
 
-  // scroll 不冒泡，在捕获阶段同时覆盖文档、动态生成的列表和弹窗内的滚动区域。
-  const timers = new WeakMap();
+const restoreScroll = (() => {
+  // 只压缩滑块的可见部分。内容和拖动位置始终由原生滚动区控制。
+  const panes = new WeakMap();
+  const customThumb = CSS.supports('selector(::-webkit-scrollbar)');
+  const forcedColors = matchMedia('(forced-colors: active)');
+  function position(pane) {
+    let state = panes.get(pane);
+    if (!state) {
+      state = { top: 0, left: 0 };
+      panes.set(pane, state);
+    }
+    return state;
+  }
+  function rebound(pane, previous, top) {
+    if (!customThumb || !pane.animate || forcedColors.matches || document.documentElement.dataset.motion === 'reduce')
+      return;
+    const height = pane.clientHeight;
+    const total = pane.scrollHeight;
+    const end = total - height;
+    // 允许缩放造成的亚像素误差。到达末端只触发一次，横向滚动不参与。
+    if (end <= 0 || top < end - 1 || (previous > 0 && previous >= end - 1)) return;
+    const size = Math.min(14, Math.max(4, height * height / total * 0.16));
+    return pane.animate(
+      [
+        { '--scroll-pulse': '0px', easing: 'ease-out' },
+        { '--scroll-pulse': size + 'px', offset: 0.23, easing: 'ease-in-out' },
+        { '--scroll-pulse': -size * 0.4 + 'px', offset: 0.54, easing: 'ease-in-out' },
+        { '--scroll-pulse': size * 0.12 + 'px', offset: 0.78, easing: 'ease-out' },
+        { '--scroll-pulse': '0px' },
+      ],
+      { id: 'timetrace-scroll', duration: 390 },
+    );
+  }
+
+  // 在捕获阶段覆盖文档、动态列表和弹窗。各滚动区独立回弹、淡出。
   document.addEventListener(
     'scroll',
     ({ target }) => {
       const pane = target === document ? document.documentElement : target;
       if (!(pane instanceof HTMLElement)) return;
-      if (!timers.has(pane)) pane.dataset.scroll = 'active';
-      clearTimeout(timers.get(pane));
-      timers.set(
-        pane,
-        setTimeout(() => {
-          timers.delete(pane);
-          pane.dataset.scroll = 'idle';
-        }, 750),
-      );
+      const state = position(pane);
+      const top = pane.scrollTop;
+      const left = pane.scrollLeft;
+      if (top === state.top && left === state.left) return;
+      if (top < state.top) state.bounce?.cancel();
+      if (top > state.top) state.bounce = rebound(pane, state.top, top) || state.bounce;
+      state.top = top;
+      state.left = left;
+      if (!state.timer) pane.dataset.scroll = 'active';
+      clearTimeout(state.timer);
+      state.timer = setTimeout(() => {
+        state.timer = null;
+        state.bounce = null;
+        pane.dataset.scroll = 'idle';
+      }, 650);
     },
     { capture: true, passive: true },
   );
+
+  // 重绘后记住浏览器实际恢复的位置，随后的 scroll 事件不再视为新操作。
+  return (pane, top, left) => {
+    if (left === undefined) pane.scrollTop = top;
+    else pane.scrollTo(left, top);
+    const state = position(pane);
+    state.top = pane.scrollTop;
+    state.left = pane.scrollLeft;
+  };
 })();

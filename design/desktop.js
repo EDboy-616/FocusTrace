@@ -1,0 +1,95 @@
+'use strict';
+(() => {
+  const api = window.timeTrace?.desktop;
+  if (!api) return;
+  const panel = document.createElement('div');
+  panel.className = 'traySettings';
+  panel.innerHTML = `<div class="serviceGroup"><h3>窗口与内存</h3></div>
+    <label class="option"><span>关闭窗口后保留托盘图标<small id="trayHint"></small></span>
+    <input id="retainTray" type="checkbox" role="switch" disabled></label>
+    <div class="option memoryChoice">
+      <label for="trayMemoryTrigger">快速重开</label>
+      <select id="trayMemory" aria-label="快速重开" hidden disabled>
+        <option value="low">不保留</option><option value="balanced" selected>保留 1 分钟</option>
+        <option value="fast">保留 5 分钟</option>
+      </select>
+      <small id="memoryHint"></small>
+    </div>
+    <label class="option"><span>省内存模式<small id="saverHint"></small></span>
+      <input id="memorySaver" type="checkbox" role="switch" disabled></label>`;
+  $('#runtimeSettings').prepend(panel);
+  const retain = $('#retainTray'), memory = $('#trayMemory');
+  const saver = $('#memorySaver');
+  const login = document.createElement('label');
+  login.className = 'option';
+  login.innerHTML = '<span>登录 Windows 后启动时迹<small id="loginHint"></small></span>' +
+    '<input id="desktopStartup" type="checkbox" role="switch" disabled>';
+  panel.after(login);
+  const startup = $('#desktopStartup');
+  async function setLogin(value) {
+    startup.disabled = true;
+    const result = await api.startup(value);
+    const state = result.ok ? result : await api.startup();
+    startup.checked = !!state.data?.enabled;
+    startup.disabled = !state.ok;
+    $('#loginHint').textContent = !result.ok ? '无法确认启动设置，请检查 Windows 的启动应用。' :
+      '只在右下角显示图标，不弹出主窗口。';
+  }
+  startup.onchange = () => setLogin(startup.checked);
+  if (api.prototype) {
+    // 独立原型不接管 Windows 启动项，所有界面沿用硬件加速。
+    login.hidden = saver.closest('label').hidden = memory.closest('.memoryChoice').hidden = true;
+  } else setLogin();
+  const root = document.documentElement;
+  function reflect() {
+    $('#trayHint').textContent = retain.checked
+      ? '单击图标看速览，双击打开时迹，右键可以退出。'
+      : '关闭窗口就退出时迹。最小化不受影响。';
+    memory.disabled = retain.disabled || !retain.checked;
+    pickers.sync(memory);
+    $('#trayMemoryTrigger').setAttribute('aria-describedby','memoryHint');
+    $('#memoryHint').textContent = !retain.checked ? '保留图标后才能使用快速重开。'
+      : '保留窗口能更快打开时迹，但会多占一点内存。';
+  }
+  reflect();
+  let seq = 0;
+  async function publish(write = false) {
+    const token = ++seq;
+    const { view, theme, motion, skin, font } = root.dataset;
+    const result = await api.update({ view, theme, motion, skin, font, system: read('theme') === 'system',
+      estimates: estimateSwitch.checked, ...(write ? { retain:retain.checked, memory:memory.value, saver:saver.checked } : {}) });
+    if (seq !== token || !result.ok) return;
+    retain.disabled = false;
+    retain.checked = result.data.retain;
+    memory.value = result.data.memory;
+    saver.disabled = false;
+    saver.checked = result.data.saver;
+    $('#saverHint').textContent = result.data.restart
+      ? '从托盘退出再打开时迹，设置就会生效。'
+      : '重启时迹后生效。开启后速览不透明，动画可能不够流畅。';
+    reflect();
+  }
+  panel.onchange = () => { reflect(); publish(true); };
+  new MutationObserver(() => publish()).observe(root, { attributes:true,
+    attributeFilter:['data-view','data-theme','data-skin','data-font','data-motion'] });
+  for (const el of [estimateSwitch,$('#source')]) el.addEventListener('change',() => publish());
+  window.addEventListener('popstate', () => publish());
+  const stop = api.listen(({page,key}) => {
+    if (page === 'settings') {
+      for (const d of document.querySelectorAll('dialog[open]')) d.close();
+      $('#settingsButton').click();
+      $('#runtimeTab').click();
+    } else if (page === 'sync') {
+      window.dispatchEvent(new Event('timetrace-sync'));
+      refresh();
+    } else if (page === 'park') {
+      for (const d of document.querySelectorAll('dialog[open]')) d.close();
+      if (typeof reviewPage !== 'undefined' && reviewPage.privateSearch) {
+        reviewPage.clear();
+        workspace.draw('local');
+      }
+    } else if (page === 'overview' || page === 'apps') workspace.fromTray(key);
+  });
+  window.addEventListener('pagehide',stop,{once:true});
+  publish();
+})();

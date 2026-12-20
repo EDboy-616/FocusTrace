@@ -4,295 +4,143 @@ dialog {
   --panel-end: calc(var(--panel-pad) - 0.4rem);
   --icon: 1.75rem;
   --item-gap: 0.7rem;
+  background: var(--bg);
+  border: 1px solid var(--line); border-radius: 14px;
+  color: inherit;
   font-variant-numeric: tabular-nums;
 }
-dialog > :is(.row, .reportHead, .searchField, .sheetHead, .sheetFoot, #appMatches) {
-  overflow: hidden;
-}
-dialog > * {
-  min-width: 0;
-  scrollbar-gutter: stable;
-  scrollbar-width: thin;
-}
-#analysisBody,
-.reportHead,
-#settings > * {
+dialog > :is(.row, .reportHead, .searchField, .sheetHead, .sheetFoot, #appMatches) { overflow: hidden; }
+dialog > * { min-width: 0; scrollbar-gutter: stable; scrollbar-width: thin; }
+#analysisBody, .reportHead, #settings > :not(.pickerPanel) {
   padding-inline: var(--panel-pad) var(--panel-end);
 }
-#close,
-#closeAnalysis,
-#closeApps,
-#closeSettings {
-  flex: none;
-  display: grid;
+#close, #closeAnalysis, #closeApps, #closeSettings {
+  flex: none; display: grid;
   place-items: center;
-  width: 2.2rem;
-  height: 2.2rem;
+  width: 2.2rem; height: 2.2rem;
   min-height: 0;
   color: var(--muted);
   outline-offset: -2px;
 }
-dialog select {
-  padding-inline: 0.65rem 0.35rem;
-  line-height: 1.4;
-  min-height: var(--control);
-}
 
-/* 标题独占一行，表头只需吸附到滚动区顶部，日期换行也不必推算偏移。 */
-#analysis[open] {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+/* 二级面板沿用各自总览的圆角、纸张与色块。 */
+[data-view='a'] :is(#applications, #details, #analysis) { border-radius: 1.45rem; }
+[data-view='a'] #analysis .reportHead { background: linear-gradient(115deg, var(--bg) 30%, var(--wash)); }
+[data-view='b'] :is(#applications, #details, #analysis) {
+  border-radius: 0.48rem;
+  background: var(--canvas);
+}
+[data-view='b'] :is(#appsTitle, #detailTitle, #analysisTitle, .reportTools strong, .reportSummary strong) {
+  font-family: Cambria, var(--serif); letter-spacing: 0.04em;
+}
+[data-view='b'] :is(#applications, #details) .searchField input {
+  background: transparent;
+  border: 0; border-bottom: 1px solid var(--line);
+  border-radius: 0;
+}
+[data-view='b'] #analysis .reportHead {
+  background: transparent;
+  border-bottom: 3px double color-mix(in srgb, var(--accent) 55%, var(--canvas));
+}
+[data-view='b'] #reportTable .tableHeader { background: var(--canvas); }
+[data-view='c'] :is(#applications, #details, #analysis) { border-radius: 1.15rem; }
+[data-view='c'] :is(#appSearch, #search, #reportSortTrigger, #closeApps, #closeAnalysis, #close) {
+  border-radius: 2rem;
+}
+[data-view='d'] :is(#applications, #details, #analysis) .meter { border-radius: 0.19rem; }
+
+/* 应用与使用明细共用搜索框、计数和滚动区，明细多一行跳转操作。 */
+#details[open], #applications[open] {
+  display: grid; grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto auto minmax(0, 1fr);
   overflow: hidden;
+  width: min(39rem, 94vw); max-height: 90dvh;
+  min-height: min(var(--initial-height, 0px), 90dvh);
+  padding: min(1.15rem, 3dvh) var(--panel-end) 0.6rem var(--panel-pad);
 }
-#analysis .reportHead {
-  position: static;
-}
-#analysisBody {
-  overflow: auto;
-  overscroll-behavior: contain;
-  container: report / inline-size;
-  scroll-padding-top: 2.65rem;
-}
-.reportSummary {
-  align-items: baseline;
-  gap: 0.35rem 1rem;
-  margin-block: 1rem 0.8rem;
-}
-.reportSummary button {
-  text-align: left;
-  line-height: 1.35;
-}
-.compareBar {
-  grid-template-columns: 4.7em minmax(0, 1fr) 5.75em;
-  gap: 0.8rem;
-  margin-top: 0.4rem;
-  white-space: nowrap;
-}
-.compareBar button {
-  width: 100%;
-  min-height: 1.85rem;
-}
-.sampleCoverage summary {
-  min-height: 2.25rem;
-}
-.sampleCoverage summary::after {
-  flex: none;
-  margin-inline-end: 0.45rem;
-}
-.sampleCoverage dl {
-  grid-template-columns: minmax(0, 1fr) max-content;
-  align-items: baseline;
-  gap: 0.35rem 0.8rem;
-  margin-block: 0.75rem;
-}
-.sampleCoverage dt {
-  text-wrap: balance;
-}
-.peakBlock {
-  align-items: end;
-  gap: 0.8rem 1.25rem;
-}
-.peakBlock > button {
-  min-width: 0;
-  text-align: left;
-}
-.hourSeries {
-  min-width: 0;
-}
-.hourPlot {
-  gap: clamp(2px, 0.6cqi, 4px);
-}
-.hourPlot button {
-  min-width: 0;
-}
-.reportTools {
-  margin-block-start: 1rem;
-  padding-block: 0.95rem 0.4rem;
-}
-.reportTools select {
-  min-height: 2.15rem;
-  padding-inline: 0.65rem 0.35rem;
-}
-#reportTable .reportRow {
-  grid-template-columns: minmax(0, 1fr) 5.7em 5.7em 6.3em;
-  column-gap: 0.65rem;
-  font-size: var(--size);
-  white-space: nowrap;
-  text-align: right;
-}
-#reportTable .tableHeader {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  min-height: 2.55rem;
-  background: var(--bg);
-}
-#reportTable .appName {
-  grid-column: auto;
-  font-weight: 400;
-  gap: var(--item-gap);
-}
-#reportTable .tableHeader span:first-child {
-  display: block;
-}
-#reportTable .appName .icon {
-  width: var(--icon);
-  height: var(--icon);
-}
-#reportTable button,
-#reportTable .reportRow > :nth-child(3) {
-  text-align: right;
-}
-@container report (max-width: 31rem) {
-  .reportSummary button {
-    font-size: 1.35rem;
-  }
-  .compareBar {
-    gap: 0.42rem;
-  }
-  .reportTools {
-    flex-wrap: wrap;
-    gap: 0.5rem;
-  }
-  .reportTools strong {
-    font-size: var(--size);
-  }
-  .peakBlock {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-  }
-  #reportTable .reportRow {
-    --icon: 1.45rem;
-    grid-template-columns: 1fr 1fr 1.12fr;
-    gap: 0.18rem 0.25rem;
-    padding-block: 0.55rem;
-    font-size: min(var(--small), 5.8cqi);
-  }
-  #reportTable .appName {
-    grid-column: 1/-1;
-    font-size: var(--size);
-    font-weight: 600;
-    gap: 0.55rem;
-  }
-  #reportTable .tableHeader {
-    padding-block: 0.42rem;
-    min-height: 2rem;
-  }
-  #reportTable .tableHeader span:first-child {
-    display: none;
-  }
-  #reportTable .reportRow > :nth-child(2) {
-    text-align: left;
-  }
-  #reportTable .reportRow > :nth-child(3) {
-    text-align: center;
-  }
-  #reportTable button {
-    min-height: 1.8rem;
-  }
-}
-
-/* 应用与使用明细共用搜索框、计数和起止边线。 */
-#details[open],
-#applications[open] {
-  grid-template-columns: minmax(0, 1fr);
-  padding-inline: var(--panel-pad) var(--panel-end);
-  padding-top: min(1.15rem, 3dvh);
-}
+#details[open] { width: min(44rem, 94vw); grid-template-rows: auto auto auto auto minmax(0, 1fr); }
 #detailTitle {
-  word-break: keep-all;
-  overflow-wrap: anywhere;
+  font-size: 1.18rem; line-height: 1.45;
+  max-height: 20dvh;
+  overflow: auto;
   text-wrap: balance;
 }
-.searchField {
-  margin-top: 0.75rem;
+#detailTitle, #matches, #appMatches { word-break: keep-all; overflow-wrap: anywhere; }
+.searchField, #privacy { display: flex; align-items: center; }
+.searchField { position: relative; margin-top: 0.75rem; }
+.searchField svg {
+  position: absolute;
+  width: 1.2rem;
+  left: 0.8rem;
+  color: var(--muted);
+  pointer-events: none;
 }
 .searchField input {
+  width: 100%; min-width: 0;
+  cursor: text;
+  background: var(--soft);
+  padding-left: 2.5rem;
   outline-offset: -2px;
 }
-.filters,
-#appMatches {
-  min-height: 2.95rem;
-  padding-block: 0.65rem;
+.filters, #appMatches { min-height: 2.95rem; padding-block: 0.65rem; }
+.filters { grid-row: 4; flex-wrap: wrap; gap: 0.35rem; }
+.filters:has(#privacy[hidden]):has(#matches:empty) { display: none; }
+#matches, #appMatches { text-wrap: pretty; }
+#appMatches { align-content: center; color: var(--muted); font-size: var(--small); }
+#privacy {
+  margin-inline-start: auto; padding-right: 1px;
+  gap: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+#privacy:hover { color: var(--ink); }
+#titles {
+  width: 1rem; height: 1rem;
+  accent-color: var(--accent);
+  min-height: 0;
   margin: 0;
 }
-#matches,
-#appMatches {
-  word-break: keep-all;
-  overflow-wrap: anywhere;
-  text-wrap: pretty;
-}
-#appMatches {
-  align-content: center;
-}
-#privacy {
-  margin-inline-start: auto;
-  padding-right: 1px;
-}
-#entries,
-#appResults {
+#entries, #appResults {
   min-height: 0;
+  overflow: auto;
+  position: relative;
+  overscroll-behavior: contain;
   container: results / inline-size;
-  padding-inline: 0;
-  border-top: 0;
 }
-#entries .line:first-child,
-#appResults .appLine:first-child {
-  border-top: 1px solid var(--line);
-}
+#appResults { grid-row: 4; }
+#entries { grid-row: 5; }
+#appResults .appLine:focus-visible { outline-offset: -2px; }
+#entries .empty, #appResults .empty { padding: 2rem 0; }
+#entries .line:last-child { border: 0; }
+#entries .line:first-child, #appResults .appLine:first-child { border-top: 1px solid var(--line); }
 #appResults .appLine {
   grid-template-columns: var(--icon) minmax(0, 1fr) 23% 5.65em 3em;
-  grid-template-areas: 'icon name meter duration pct';
-  gap: var(--item-gap);
+  grid-template-areas: 'icon name meter duration pct'; gap: var(--item-gap);
 }
-#appResults .icon {
-  grid-area: icon;
-}
-#appResults .name {
-  grid-area: name;
-  text-align: left;
-}
-#appResults .meter {
-  grid-area: meter;
-}
-#appResults .duration {
-  grid-area: duration;
-}
-#appResults .pct {
-  grid-area: pct;
-}
-#appResults :is(.duration, .pct) {
-  white-space: nowrap;
-  text-align: right;
-}
+#appResults .icon, #entries .icon { grid-area: icon; }
+#appResults .name, #entries .recordInfo { grid-area: name; text-align: left; }
+#appResults .meter { height: 0.45em; grid-area: meter; }
+#appResults .duration, #entries .line > :last-child { grid-area: duration; }
+#appResults .pct { grid-area: pct; }
+#appResults :is(.duration, .pct) { white-space: nowrap; }
 /* 多行窗口标题只向下延伸。时刻、图标、应用名和时长以第一行的中心对齐。 */
 #entries .line {
   grid-template-columns: 10em var(--icon) minmax(0, 1fr) auto;
-  grid-template-areas: 'time icon name duration';
-  align-items: start;
+  grid-template-areas: 'time icon name duration'; align-items: start;
   gap: var(--item-gap);
   line-height: var(--icon);
 }
-#entries .line > :first-child {
-  grid-area: time;
-}
-#entries .icon {
-  grid-area: icon;
-  display: inline-flex;
-}
-#entries .recordInfo {
-  grid-area: name;
-}
-#entries .line > :last-child {
-  grid-area: duration;
-}
+#entries .line > :first-child { grid-area: time; }
 #entries .line small {
+  display: block;
+  font-size: var(--small); font-weight: 400;
+  text-align: left;
+  white-space: normal; overflow-wrap: anywhere;
   line-height: 1.5;
   margin-top: 0.12rem;
 }
 #entries.sameApp .line {
-  grid-template-columns: 10em minmax(0, 1fr) 7em;
-  grid-template-areas: 'time name duration';
+  grid-template-columns: 10em minmax(0, 1fr) 7em; grid-template-areas: 'time name duration';
   min-height: 2.9rem;
   padding-block: 0.5rem;
 }
@@ -301,81 +149,41 @@ dialog select {
   height: 0.42rem;
   margin-block: calc((var(--icon) - 0.42rem) / 2);
 }
-#entries.sameApp .meter i {
-  min-width: 1px;
-}
+#entries.sameApp .meter i { min-width: 1px; }
 @container results (max-width: 29rem) {
   #appResults .appLine {
     grid-template-columns: var(--icon) minmax(0, 1fr) 5.65em 3em;
-    grid-template-areas: 'icon name duration pct' 'icon meter meter meter';
-    gap: 0.32rem 0.55rem;
+    grid-template-areas: 'icon name duration pct' 'icon meter meter meter'; gap: 0.32rem 0.55rem;
   }
-  #appResults .meter {
-    height: 0.3rem;
-  }
+  #appResults .meter { height: 0.3rem; }
   #entries .line {
     --icon: 1.5rem;
     grid-template-columns: var(--icon) minmax(0, 1fr) auto;
-    grid-template-areas: 'time time duration' 'icon name name';
-    gap: 0.32rem 0.55rem;
+    grid-template-areas: 'time time duration' 'icon name name'; gap: 0.32rem 0.55rem;
   }
   #entries .line > :is(:first-child, :last-child) {
-    font-size: min(var(--small), 5.65cqi);
-    line-height: 1.4;
+    font-size: min(var(--small), 5.65cqi); line-height: 1.4;
   }
-  #entries .line > :first-child {
-    color: var(--muted);
-  }
+  #entries .line > :first-child { color: var(--muted); }
   #entries.sameApp .line {
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas: 'time duration' 'name name';
+    grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'time duration' 'name name';
   }
-  #entries.sameApp .meter {
-    margin-block: 0.16rem;
-    height: 0.3rem;
-  }
+  #entries.sameApp .meter { margin-block: 0.16rem; height: 0.3rem; }
 }
 @container results (max-width: 22rem) {
   #appResults .appLine {
     grid-template-columns: var(--icon) minmax(0, 1fr) 2em 3em;
-    grid-template-areas: 'icon name duration duration' 'icon meter meter pct';
-    gap: 0.12rem 0.55rem;
+    grid-template-areas: 'icon name duration duration' 'icon meter meter pct'; gap: 0.12rem 0.55rem;
   }
-  #appResults :is(.duration, .pct) {
-    font-size: var(--small);
-  }
+  #appResults :is(.duration, .pct) { font-size: var(--small); }
 }
 
-/* 说明文字允许换行，滑动开关固定对齐标题行。 */
-#settings .option {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0.85rem;
-}
-#settings .option select {
-  max-width: none;
-}
-#settings .option [role='switch'] {
-  align-self: start;
-}
-#settings .option > span {
-  text-wrap: balance;
-}
-#settings .option small {
-  text-wrap: pretty;
+@media (max-height: 520px) {
+  #details[open], #applications[open] { display: block; overflow: auto; }
 }
 @media (max-width: 420px) {
-  #matches,
-  #privacy,
-  #appMatches {
-    font-size: var(--caption);
-  }
-  #settings .option {
-    gap: 0.45rem;
-  }
+  #matches, #privacy, #appMatches { font-size: var(--caption); }
 }
 @media (forced-colors: active) {
-  dialog > * {
-    scrollbar-width: auto;
-  }
+  dialog > * { scrollbar-width: auto; }
 }

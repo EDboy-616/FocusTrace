@@ -1,3 +1,16 @@
+'use strict';
+
+function read(key) {
+  try {
+    return localStorage.getItem('timetrace.' + key);
+  } catch {}
+}
+function save(key, v) {
+  try {
+    localStorage.setItem('timetrace.' + key, v);
+  } catch {}
+}
+
 // 在首帧前恢复偏好，避免深色界面闪白。四个视图只维护一套偏好。
 const appearance = (() => {
   const html = document.documentElement;
@@ -11,10 +24,7 @@ const appearance = (() => {
   };
   const prefs = {};
   for (const [key, values] of Object.entries(choices)) {
-    let saved;
-    try {
-      saved = localStorage.getItem('timetrace.' + key);
-    } catch {}
+    const saved = read(key);
     prefs[key] = values.includes(saved) ? saved : values[0];
   }
 
@@ -31,9 +41,7 @@ const appearance = (() => {
   function set(key, value) {
     if (!choices[key]?.includes(value)) return;
     prefs[key] = value;
-    try {
-      localStorage.setItem('timetrace.' + key, value);
-    } catch {}
+    save(key, value);
   }
   apply();
   colorScheme.addEventListener('change', apply);
@@ -51,10 +59,11 @@ const appearance = (() => {
         ? '系统已开启减少动态效果'
         : '关闭切换、图表和数字动画';
     }
-    reduced.addEventListener('change', () => {
+    function update() {
       apply();
       sync();
-    });
+    }
+    reduced.addEventListener('change', update);
     sync();
     document.getElementById('settingsButton').onclick = () => {
       sheet.classList.toggle('opening', html.dataset.motion !== 'reduce');
@@ -69,13 +78,11 @@ const appearance = (() => {
     document.addEventListener('change', ({ target }) => {
       if (!Object.hasOwn(choices, target.name)) return;
       set(target.name, target === motion ? (target.checked ? 'reduce' : 'normal') : target.value);
-      apply();
-      sync();
+      update();
     });
     sheet.querySelector('#resetSettings').onclick = () => {
-      for (const key of ['theme', 'skin', 'font', 'motion']) set(key, choices[key][0]);
-      apply();
-      sync();
+      for (const [key, values] of Object.entries(choices)) set(key, values[0]);
+      update();
     };
   }
   return { init };

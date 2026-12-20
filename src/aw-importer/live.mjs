@@ -4,18 +4,20 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { openDb, runSync, activeSegments } from './sync.mjs';
-import { currentStart, readActivity, syncInterval, watchers } from './source.mjs';
+import { openDb, activeSegments } from './sync.mjs';
+import { currentStart, readActivity, watchers } from './source.mjs';
+import { createSchedule, runtimeApi } from '../runtime.mjs';
 import { dayBounds, localDate } from './calendar.mjs';
-import { dayData, weekData } from './day.mjs';
+import { weekData } from './day.mjs';
 import { foreground } from './timeline.mjs';
-import { createIconLookup } from '../app-icons/index.mjs';
+import { dataRoutes, serveData } from '../web-data.mjs';
+import { createDataService } from '../data-service.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(__dirname, '..', '..');
 const PORT = 5175;
 const db = openDb();
-const iconsForDay = createIconLookup();
+const dataService = createDataService(db, { warn: error => console.warn('同步失败', error.message) });
 const fmt = (s) =>
   s < 60
     ? s + '秒'
@@ -103,29 +105,13 @@ const MIME = {
   '.ico': 'image/x-icon',
 };
 
-// 重启时即使 AW 离线，也沿用事务保存的已确认截止时间。
-let lastSync = {
-  at: db.prepare("SELECT value FROM sync_state WHERE key='confirmed_until'").get()?.value ?? null,
-  ok: null,
+const schedule = createSchedule(db, dataService.sync);
+const syncStatus = () => {
+  const { automatic, background, minutes } = schedule.status();
+  return { ...dataService.status(), automatic, background, minutes };
 };
-let syncing = false;
-async function syncTick() {
-  if (syncing) return;
-  syncing = true;
-  try {
-    const { at, missing, stale, pending } = await runSync({ db });
-    lastSync = { at, ok: !missing && !stale, missing, stale, pending };
-  } catch (error) {
-    lastSync = { at: lastSync.at, ok: false };
-    console.warn('同步失败', error.message);
-  } finally {
-    syncing = false;
-    // 即使网页未打开或 AW 暂时离线，也可利用时迹已有记录自动补取图标。
-    void iconsForDay.warm(db);
-  }
-}
-await syncTick();
-setInterval(syncTick, syncInterval);
+const runtime = runtimeApi(schedule, syncStatus);
+await schedule.start();
 http
   .createServer(async (req, res) => {
     const origin = 'http://' + req.headers.host;
@@ -148,48 +134,12 @@ http
     }
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Frame-Options', 'DENY');
-    if (u.pathname === '/api/apps') {
-      try {
-        const bounds = dayBounds(u.searchParams.get('date'), u.searchParams.get('tz') ?? undefined);
-        if (u.searchParams.get('since') === String(iconsForDay.revision)) {
-          res.writeHead(204);
-          res.end();
-          return;
-        }
-        const apps = await iconsForDay(db, bounds);
-        if (iconsForDay.warming) res.setHeader('X-Icons-Pending', '1');
-        res.setHeader('X-Icons-Revision', iconsForDay.revision);
-        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-        res.end(JSON.stringify(apps));
-      } catch (error) {
-        res.writeHead(error instanceof RangeError ? 400 : 500);
-        res.end();
-      }
-      return;
-    }
-    if (u.pathname === '/api/day') {
-      try {
-        const data = dayData(
-          db,
-          u.searchParams.get('date'),
-          u.searchParams.get('tz') ?? undefined,
-          u.searchParams.get('titles') === '1',
-        );
-        data.sync = lastSync;
-        data.appIcons = true;
-        data.iconRevision = iconsForDay.revision;
-        res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify(data));
-      } catch (error) {
-        res.writeHead(error instanceof RangeError ? 400 : 500);
-        res.end();
-      }
-      return;
-    }
+    if (u.pathname === '/api/runtime') return runtime(req, res, origin);
+    if (dataRoutes.has(u.pathname)) return serveData(req, res, u, dataService, syncStatus);
     if (u.pathname === '/api/live') {
       try {
         const data = await awLive(u.searchParams.get('tz') ?? undefined);
-        data.sync = lastSync;
+        data.sync = dataService.status();
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
         res.end(JSON.stringify(data));
       } catch (e) {
@@ -198,8 +148,12 @@ http
       }
       return;
     }
+    // 首页与快捷方式共用正式入口，让相对路径的脚本、样式和图标都从 design/ 加载。
+    if (u.pathname === '/') {
+      return res.writeHead(302, { Location: '/design/today-v4.html' + u.search }).end();
+    }
     // 限定页面与资源范围，数据库、仓库和配置不参与静态托管。
-    const safe = u.pathname === '/' ? 'design/today-v4.html' : u.pathname.slice(1);
+    const safe = u.pathname.slice(1);
     if (
       !/^(design|reports)\/[\w./-]+$/.test(safe) ||
       safe.includes('..') ||

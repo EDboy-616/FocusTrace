@@ -1,11 +1,6 @@
 /* 锁定页面时把原生滚动条占位留给底层内容，使遮罩与设置侧栏延伸到窗口边缘。 */
-html:has(dialog:modal) {
-  scrollbar-gutter: auto;
-}
-body:has(dialog:modal) {
-  overflow: hidden;
-  scrollbar-gutter: stable;
-}
+html:has(dialog:modal) { scrollbar-gutter: auto; }
+body:has(dialog:modal) { overflow: hidden; scrollbar-gutter: stable; }
 
 /* 每个模态层各自处理背后的实时画面，嵌套明细也能柔化下层分析面板。 */
 dialog::backdrop {
@@ -13,50 +8,78 @@ dialog::backdrop {
   -webkit-backdrop-filter: blur(5px);
   backdrop-filter: blur(5px);
 }
-:root[data-theme='dark'] dialog::backdrop {
-  background: rgb(2 6 14 / 40%);
-}
-dialog:modal {
-  overscroll-behavior: contain;
-  box-shadow: 0 18px 64px rgb(5 15 28 / 16%);
-}
+:root[data-theme='dark'] dialog::backdrop { background: rgb(2 6 14 / 40%); }
+dialog:modal { overscroll-behavior: contain; box-shadow: 0 18px 64px rgb(5 15 28 / 16%); }
 
 @keyframes softenBackdrop {
-  from {
-    opacity: 0;
-  }
+  from { opacity: 0; }
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  :root:not([data-motion='reduce']) dialog[open]::backdrop {
-    animation: softenBackdrop 220ms ease-out;
-  }
+  :root:not([data-motion='reduce']) dialog[open]::backdrop { animation: softenBackdrop 220ms ease-out; }
 }
 
-/* 仅改变原生滚动条颜色，保持轨道占位、拖动命中区及键盘滚动。每个滚动区独立计时。 */
+/* 继续由浏览器处理滚动、拖拽与键盘。仅改变滑块的可见内沿，轨道宽度和内容位置不动。 */
+@property --scroll-pulse {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+@property --scroll-alpha {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 38%;
+}
 @media (forced-colors: none) {
-  * {
-    scrollbar-color: transparent transparent;
-  }
-  [data-scroll='active'] {
-    scrollbar-color: var(--muted) transparent;
-  }
+  * { --scroll-alpha: 38%; --scroll-pulse: 0px; }
+  [data-scroll='active'] { --scroll-alpha: 62%; }
   @media (prefers-reduced-motion: no-preference) {
+    :root:not([data-motion='reduce'])[data-scroll='active'],
+    :root:not([data-motion='reduce']) [data-scroll='active'] {
+      transition: --scroll-alpha 120ms ease-out;
+    }
     :root:not([data-motion='reduce'])[data-scroll='idle'],
     :root:not([data-motion='reduce']) [data-scroll='idle'] {
-      transition: scrollbar-color 200ms ease-out;
+      transition: --scroll-alpha 360ms ease-out;
     }
+  }
+  @supports selector(::-webkit-scrollbar) {
+    /* 各视图的 thin 值会让 Chromium 恢复系统箭头，统一使用透明轨道。 */
+    * { scrollbar-width: auto !important; scrollbar-color: auto !important; --scroll-side: 3px; }
+    :root, body { --scroll-side: 5px; }
+    /* Chromium 用 body 的样式绘制视口滑块。 */
+    body { --scroll-alpha: inherit; --scroll-pulse: inherit; }
+    ::-webkit-scrollbar { width: 10px; height: 10px; background: transparent; }
+    :root::-webkit-scrollbar, body::-webkit-scrollbar { width: 15px; }
+    ::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+    ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+    ::-webkit-scrollbar-thumb {
+      min-width: 28px; min-height: 28px;
+      border: 3px solid transparent; border-radius: 8px;
+      background-clip: padding-box;
+      --thumb-ink: color-mix(in srgb, var(--muted) 64%, var(--accent));
+      background-color: color-mix(in srgb, var(--thumb-ink) var(--scroll-alpha), transparent);
+    }
+    ::-webkit-scrollbar-thumb:vertical {
+      --head: max(0px, 3px + var(--scroll-pulse));
+      --foot: max(3px, 3px - var(--scroll-pulse));
+      border-width: var(--head) var(--scroll-side) var(--foot);
+      border-radius: 8px / calc(3px + var(--head)) calc(3px + var(--head)) calc(3px + var(--foot)) calc(3px + var(--foot));
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background-color: color-mix(in srgb, var(--accent) 64%, transparent);
+    }
+    ::-webkit-scrollbar-thumb:active {
+      background-color: color-mix(in srgb, var(--accent) 78%, transparent);
+    }
+    ::-webkit-scrollbar-thumb:vertical:hover { border-inline-width: calc(var(--scroll-side) - 1px); }
+    ::-webkit-scrollbar-thumb:horizontal:hover { border-block-width: 2px; }
+  }
+  @supports not selector(::-webkit-scrollbar) {
+    * { scrollbar-color: color-mix(in srgb, var(--muted) var(--scroll-alpha), transparent) transparent; }
   }
 }
 @media (forced-colors: active) {
-  #analysis,
-  .sheetBody {
-    scrollbar-width: auto;
-  }
-  dialog:modal {
-    border: 1px solid CanvasText;
-  }
-  dialog::backdrop {
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
+  #analysis, .sheetBody { scrollbar-width: auto; }
+  dialog:modal { border: 1px solid CanvasText; }
+  dialog::backdrop { -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
