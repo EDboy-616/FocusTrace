@@ -1,12 +1,28 @@
 # FocusTrace（原 TimeTrace · 时迹）Windows 桌面版开发计划
 
-**2026-12-21 · Windows x64 v0.5.2 候选版已安装试用。FocusTrace 品牌、C2+D3 标识与首次开场已接入桌面应用；v0.5.1 的标题栏和五类设置保留。** 复现见[桌面说明](../desktop/README.md)。v0.4.1 的实测和未通过项见[原型验收](Windows桌面版Rust原型验收.md)。保留 v0.4.0 程序与[常驻对照](Windows桌面版常驻验收.md)、[托盘验收](Windows桌面版托盘验收.md)、[数据验收](Windows桌面版真实数据验收.md)和[窗口验收](Windows桌面版原型验收.md)。
+**2026-12-21 · Windows x64 v0.5.3 候选版已安装试用。FocusTrace 品牌、C2+D3 标识与首次开场已接入桌面应用；v0.5.3 完成仓库更名收尾（`EDboy-616/FocusTrace`）并补齐弹窗/菜单/设置切换等收尾动效，界面仍为中文。** 复现见[桌面说明](../desktop/README.md)。v0.4.1 的实测和未通过项见[原型验收](Windows桌面版Rust原型验收.md)。保留 v0.4.0 程序与[常驻对照](Windows桌面版常驻验收.md)、[托盘验收](Windows桌面版托盘验收.md)、[数据验收](Windows桌面版真实数据验收.md)和[窗口验收](Windows桌面版原型验收.md)。
 
 **第一优先级是长时间静默使用。** 没开窗口时，既要压低时迹全部进程与官方 ActivityWatch 的合计常驻开销，又要及时取回最新可确认数据。测量须包含同步期间的短时进程和峰值。优先保障可靠记录，不为降低数字而停止同步、减少采样或改变空闲判断。
 
 用户打开主窗口时允许等待和短时内存上升。界面只提供一种完整画质，保留现有 HTML、CSS、JavaScript、动效、四主题的独立设计及网页预览。主窗口和速览仍用 Electron，后台资源由程序自动释放。
 
 ## 新对话从这里接手
+
+### 2026-12-21 凌晨 v0.5.3 更名收尾与动效补齐
+
+**仓库更名收尾、动效补齐与发布准备已完成。** 改动在工作树分支 `claude/chatgpt-handoff-takeover-f46302`（基于 `codex/DEMO1` 的 `c88e579`），提交 `1160230`（更名与版本号）与 `93900bf`（收尾动效），已推送并创建 PR 到 `main`，另建 `v0.5.3` GitHub Release 上传 Windows 包。
+
+| 项目 | 当前状态 |
+|---|---|
+| 已安装版本 | 2026-12-21 01:53 从 v0.5.2 升级到 v0.5.3。入口仍为 `%LOCALAPPDATA%\Programs\TimeTrace\TimeTrace.exe`（104 个程序文件与候选包哈希一致）。桌面与开始菜单的 `时迹.lnk` 指向安装目录；网页入口 `时迹 · 今日.url` 未动 |
+| 候选包与回退 | 构建产物在 `desktop/dist/candidate/v0.5.3/`。旧程序在 `%LOCALAPPDATA%\Programs\TimeTrace-rollback-rename053\`。回退前先从托盘退出 |
+| 数据保护 | 沿用 `%LOCALAPPDATA%\TimeTrace-Prototype041\` 与内部标识（`TimeTrace.Resident.041.*`、管道、`TimeTrace.exe`、登录任务）。升级前的校验备份与配置副本在 `backups/rename053-20261220175239/`（integrity ok，events 2410 条、sampling 997 条）。原网页登录任务、网页服务与 v0.4.0 目录保留 |
+| 仓库与发布 | GitHub 仓库 `EDboy-616/FocusTrace`（私有），description 与 topics 已更新为 FocusTrace。PR 从 `claude/chatgpt-handoff-takeover-f46302` 指向 `main`；Release `v0.5.3` 附件 `FocusTrace-0.5.3-win-x64.zip`（顶层目录 `FocusTrace-0.5.3/`，含 `TimeTrace.exe` 与 `win-unpacked/`） |
+| 版本号 | `desktop/package.json`、`package-lock.json`、`native/windows/Cargo.toml`、`Cargo.lock`、`app.rc` 均为 0.5.3；检查脚本的候选包路径同步改为 `v0.5.3` |
+| 更名改动 | README、小白指南、关于页「查看发布页」链接改为 `EDboy-616/FocusTrace`；README 增加 Releases 下载说明；未改界面文案语言（仍为中文），撤回多语言尝试，无 `i18n` 残留 |
+| 动效补齐 | 弹窗（设置、用时分析、应用用时、明细）关闭淡出 160 毫秒；主题/明暗菜单与日期/时段/下拉选择面板收起淡出约 130 毫秒；设置分类切换 190 毫秒原位淡入；日历翻月/选月 170 毫秒；潮汐应用页周/月换日水波轻涌与读数淡入；用时分析展开完整度明细淡入。均受「减少动态效果」与系统偏好控制，无循环动画 |
+| 验证 | `npm test` 191 通过；`cargo test` 10 通过；`check:native -Mode smoke -LocalData`、`check:fresh -- --once`、`check:visual`（32 画面对照）、`check:settings`（120 组）、`check:dpi`（960 组）、`check:displays`、`check:tray`、`check:pop`、`check:compact`、`check:pickers`、`check:material`、`check:resident`、`check:data`、`check:handoff`、`check:window`、`scripts/check-window.mjs`、`design/focustrace/check.cjs` 均通过。另用临时脚本以真实操作点按四主题四页、设置、弹窗、菜单、日历，核对新增动效与零残留 |
+| 未改 | 采集核心、`src/aw-importer/sync.mjs`、数据目录、单实例标识、登录任务名、四主题与网页入口。真实睡眠唤醒、物理拔屏、系统时区切换仍待实机验证 |
 
 ### 2026-12-21 凌晨 v0.5.2 品牌接入
 
