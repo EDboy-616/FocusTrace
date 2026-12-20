@@ -56,6 +56,7 @@ button { min-width:0; white-space:nowrap; }
 .rail, #open, #total, #apps button, .period { display:flex; align-items:center; }
 .rail { gap:8px; }
 #open { gap:7px; font-size:1.04em; }
+#logo { width:20px; height:20px; flex:none; color:var(--mint); }
 #open:hover { color:var(--accent); }
 #state { margin-left:1px; color:var(--muted); font-size:clamp(11px,.87em,12px); white-space:nowrap; }
 #state[data-warn] { color:var(--reading,var(--accent)); }

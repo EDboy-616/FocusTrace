@@ -1,7 +1,7 @@
 {
   "name": "timetrace-preview",
-  "version": "0.5.1",
-  "description": "时迹 Windows 桌面测试版（独立数据库）",
+  "version": "0.5.2",
+  "description": "FocusTrace Windows 桌面测试版（独立数据库）",
   "private": true,
   "license": "MIT",
   "main": "main/index.cjs",

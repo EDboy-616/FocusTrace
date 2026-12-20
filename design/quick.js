@@ -1,10 +1,6 @@
 'use strict';
 const el = id => document.getElementById(id);
 const bridge = window.quickView;
-function logo(view) {
-  el('logo').src = 'assets/'+({a:'wave',b:'jade',c:'orbit',d:'sun'})[view]+'.ico';
-}
-logo(document.documentElement.dataset.view || 'd');
 const duration = (ms, big = false) => {
   const minutes = Math.round(ms/60000);
   if (ms > 0 && ms < 60000) {
@@ -90,7 +86,6 @@ function chart(view,s) {
 function draw(state) {
   const { view, theme, skin, motion, font, material = 'solid', sample, paused, summary:s } = state;
   Object.assign(document.documentElement.dataset,{view,theme,skin,motion,font,material});
-  logo(view);
   el('content').hidden = !s;
   el('empty').hidden = !!s;
   if (!s) {

@@ -116,7 +116,7 @@ async function check(...argv) {
   ])
     console.log(name, rows.length + ' 段', (total(rows) / 1000).toFixed(3) + ' 秒');
   console.log(
-    '时长差（时迹减去重算值）',
+    '时长差（FocusTrace 减去重算值）',
     (delta / 1000).toFixed(3) + ' 秒',
     total(expected) ? ((100 * delta) / total(expected)).toFixed(2) + '%' : '',
   );

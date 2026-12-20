@@ -282,7 +282,7 @@ const workspace = (() => {
   function frame() {
     const { page, period, date } = state;
     root.dataset.page = page;
-    document.title = '时迹 · ' + pages[page];
+    document.title = 'FocusTrace · ' + pages[page];
     dayMotion.navigate($('#pages'), page);
     const chosen = $('#themeList [data-view="' + view + '"]');
     $('#themeToggle').innerHTML =

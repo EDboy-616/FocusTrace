@@ -12,12 +12,13 @@ build({
   config: {
     appId: 'local.timetrace.prototype041',
     directories: { output: output+'/v'+version },
-    productName: 'TimeTrace',
+    productName: 'FocusTrace',
+    executableName: 'TimeTrace',
     electronDist: dirname(require('electron')),
     npmRebuild: false,
     asar: true,
     asarUnpack: ['node_modules/better-sqlite3/prebuilds/win32-x64.node'],
-    extraResources: [{ from: 'icons/ink.ico', to: 'TimeTrace.ico' }, { from: 'dist/helpers/WindowsIcons.exe', to: 'WindowsIcons.exe' }],
+    extraResources: [{ from: 'icons/focustrace.ico', to: 'TimeTrace.ico' }, { from: 'dist/helpers/WindowsIcons.exe', to: 'WindowsIcons.exe' }],
     extraFiles: [{ from: '../LICENSE', to: 'LICENSE.TimeTrace.txt' }],
     afterPack: async ({ appOutDir }) => {
       await unlink(appOutDir + '/resources/default_app.asar').catch(error => {
@@ -37,7 +38,7 @@ build({
       { from: '../design', to: 'design', filter: files },
       { from: '../shared/contracts', to: 'shared/contracts', filter: ['v1.cjs', 'summary.cjs'] },
     ],
-    win: { icon: 'icons/ink.ico', signExecutable: false },
+    win: { icon: 'icons/focustrace.ico', signExecutable: false },
   },
 }).catch(error => {
   console.error(error);

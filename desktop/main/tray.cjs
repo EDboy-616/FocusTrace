@@ -33,7 +33,7 @@ module.exports = function createTray({ root, profile, icon, quickSession, data, 
   nativeTheme.on('updated', systemChanged);
   let quick, closing, dismissing, recycle, single, interval, blurredAt = 0, syncing;
   let revision = 0, cache, inFlight;
-  const tip = text => tray?.setToolTip('时迹 · ' + (text || (sample ? '示例数据' :
+  const tip = text => tray?.setToolTip('FocusTrace · ' + (text || (sample ? '示例数据' :
     prefs.paused ? '同步已暂停' : '单击看速览，双击打开')));
   tip();
 
@@ -157,12 +157,15 @@ module.exports = function createTray({ root, profile, icon, quickSession, data, 
     const win = quick = new BrowserWindow({
       ...target, frame: false, show: false, skipTaskbar: true, alwaysOnTop: true,
       resizable: false, minimizable: false, maximizable: false, fullscreenable: false,
-      title: '时迹 · 速览', icon, backgroundColor: style.theme === 'dark' ? '#191e24' : '#f7f9f7',
+      title: 'FocusTrace · 速览', icon, backgroundColor: style.theme === 'dark' ? '#191e24' : '#f7f9f7',
       webPreferences: { session: quickSession(), sandbox: true, contextIsolation: true,
         nodeIntegration: false, devTools: testing, preload: join(__dirname,'../preload/quick.cjs') },
     });
     material = 'solid';
     surface();
+    // 主窗口可见时，让标题栏的 C2 朝托盘方向掠过一颗光点；静默启动和恢复窗口不播放。
+    if (visible() && current() && !current().isDestroyed())
+      current().webContents.send('window.navigate', { page:'quick', ...trayBounds });
     win.webContents.setWindowOpenHandler(() => ({ action:'deny' }));
     win.webContents.on('will-navigate', e => e.preventDefault());
     win.webContents.on('before-input-event', (e,i) => {
@@ -231,7 +234,7 @@ module.exports = function createTray({ root, profile, icon, quickSession, data, 
     tip();
     update();
     current()?.webContents.send('window.navigate',{ page:'sync' });
-    if (!testing) tray?.displayBalloon({ title:'时迹', content: prefs.paused ?
+    if (!testing) tray?.displayBalloon({ title:'FocusTrace', content: prefs.paused ?
       '同步已暂停。ActivityWatch 仍可记录，恢复后会尝试补上这段时间。' : '已按之前的设置恢复同步。' });
   }
   async function sync() {
@@ -246,7 +249,7 @@ module.exports = function createTray({ root, profile, icon, quickSession, data, 
   }
   function menu() {
     return Menu.buildFromTemplate([
-      { label:'打开时迹', click: () => openMain() },
+      { label:'打开 FocusTrace', click: () => openMain() },
       { type:'separator' },
       { label:'立即同步', enabled:!sample && !prefs.paused && !syncing, click:sync },
       { label:prefs.paused ? '恢复同步' : '暂停同步', enabled:!sample, click:pause },
@@ -291,8 +294,8 @@ module.exports = function createTray({ root, profile, icon, quickSession, data, 
       if (!prefs.notified) {
         prefs.notified = true;
         save(file,prefs);
-        if (!testing) tray?.displayBalloon({ title:'时迹仍在右下角运行',
-          content:'单击图标看速览，双击打开时迹，右键可以退出。' });
+        if (!testing) tray?.displayBalloon({ title:'FocusTrace 仍在右下角运行',
+          content:'单击图标看速览，双击打开 FocusTrace，右键可以退出。' });
       }
       clearTimeout(recycle);
       recycle = setTimeout(() => {

@@ -1,12 +1,27 @@
-# 时迹 Windows 桌面版开发计划
+# FocusTrace（原 TimeTrace · 时迹）Windows 桌面版开发计划
 
-**2026-12-20 · Windows x64 v0.5.1 候选版已安装试用。标题栏和五类设置页面已完成，后续开发暂停。** 复现见[桌面说明](../desktop/README.md)。v0.4.1 的实测和未通过项见[原型验收](Windows桌面版Rust原型验收.md)。保留 v0.4.0 程序与[常驻对照](Windows桌面版常驻验收.md)、[托盘验收](Windows桌面版托盘验收.md)、[数据验收](Windows桌面版真实数据验收.md)和[窗口验收](Windows桌面版原型验收.md)。
+**2026-12-21 · Windows x64 v0.5.2 候选版已安装试用。FocusTrace 品牌、C2+D3 标识与首次开场已接入桌面应用；v0.5.1 的标题栏和五类设置保留。** 复现见[桌面说明](../desktop/README.md)。v0.4.1 的实测和未通过项见[原型验收](Windows桌面版Rust原型验收.md)。保留 v0.4.0 程序与[常驻对照](Windows桌面版常驻验收.md)、[托盘验收](Windows桌面版托盘验收.md)、[数据验收](Windows桌面版真实数据验收.md)和[窗口验收](Windows桌面版原型验收.md)。
 
 **第一优先级是长时间静默使用。** 没开窗口时，既要压低时迹全部进程与官方 ActivityWatch 的合计常驻开销，又要及时取回最新可确认数据。测量须包含同步期间的短时进程和峰值。优先保障可靠记录，不为降低数字而停止同步、减少采样或改变空闲判断。
 
 用户打开主窗口时允许等待和短时内存上升。界面只提供一种完整画质，保留现有 HTML、CSS、JavaScript、动效、四主题的独立设计及网页预览。主窗口和速览仍用 Electron，后台资源由程序自动释放。
 
 ## 新对话从这里接手
+
+### 2026-12-21 凌晨 v0.5.2 品牌接入
+
+**已按 2026-12-20 晚间交接接入 FocusTrace 品牌与动效。** 改动在工作树分支 `claude/chatgpt-handoff-takeover-f46302`（基于 `codex/DEMO1` 的 `c88e579`），本地提交、未推送。
+
+| 项目 | 当前状态 |
+|---|---|
+| 已安装版本 | 2026-12-21 00:38 从 v0.5.1 升级到 v0.5.2。入口仍为 `%LOCALAPPDATA%\Programs\TimeTrace\TimeTrace.exe`（104 个程序文件与候选包哈希一致）。桌面与开始菜单的 `时迹.lnk` 指向安装目录、描述改为「FocusTrace · 桌面版」，图标随新 EXE 更新；网页入口 `时迹 · 今日.url` 未动 |
+| 候选包与回退 | 构建产物在 `desktop/dist/candidate/v0.5.2/`。旧程序在 `%LOCALAPPDATA%\Programs\TimeTrace-rollback-brand052\`。回退前先从托盘退出 |
+| 数据保护 | 沿用 `%LOCALAPPDATA%\TimeTrace-Prototype041\` 与内部标识（`TimeTrace.Resident.041.*`、管道、`TimeTrace.exe`、登录任务）。升级前的校验备份与配置副本在 `backups/brand052-20261221-003703/`（integrity ok）。原网页登录任务、网页服务与 v0.4.0 目录保留 |
+| 品牌实现 | 正式页面 `design/today-v4.html` 用 `brand:identity`、`brand:stage` 注释标记 C2+D3 标识与开场层；新增 `design/brand.js`、`design/brand.css`；`design/focustrace/` 保留为独立评审原型，`build.cjs` 会剥掉标记片段 |
+| 图标 | `desktop/tools/marks.mjs` 从同一矢量源生成 `desktop/icons/focustrace.ico`（程序/托盘）、`design/assets/timetrace.ico`（网页图标）与备选预览；16/20 px 只画 C2，24 px 起深色圆角方块。`pack.cjs`、`app.rc`、`build.rs`、`.gitignore` 已改指向新图标 |
+| 动效规则 | 完整开场只在首次前台打开（`localStorage` 键 `timetrace.intro`）或点击标识重播时出现，可点按/空格/Esc 跳过；静默启动、后台同步、恢复窗口不播放；减少动态效果或系统偏好时跳过。切页、换主题、手动点「立即同步」、主窗口可见时打开速览有短反馈；自动/后台同步保持安静。原型里的预览栏、演示同步、模拟速览未进入安装包 |
+| 验证 | `npm test` 191 通过；`cargo test` 10 通过；`node design/focustrace/check.cjs` 通过；`check:native -Mode smoke -LocalData`、`check:fresh -- --once`、`check:visual`（32 画面对照）、`check:settings`（120 组）、`check:dpi`（960 组）、`check:displays`、`check:tray`、`check:pop`、`check:compact`、`check:pickers`、`check:material`、`check:resident`、`window.mjs`、`scripts/check-window.mjs` 均通过。另用临时脚本在 QA 包中核对开场出现/结束、重播与跳过、切页/换主题动画、手动同步旋转与「已完成」、打开速览光点 |
+| 未改 | 采集核心、`src/aw-importer/sync.mjs`、数据目录、单实例标识、登录任务名、四主题与网页入口。真实睡眠唤醒、物理拔屏、系统时区切换仍待实机验证 |
 
 ### 2026-12-20 晚间交接
 
@@ -23,11 +38,11 @@
 
 ### FocusTrace 命名与图标方向
 
-- **命名已明确。** 今后产品名称统一使用 **FocusTrace**，不再使用中文产品名或中英双名。此决定更新了[早期命名约定](构思草案.md#命名)。中文界面文案仍可保留。已安装的 v0.5.1 暂用旧标识。
+- **命名已明确。** 今后产品名称统一使用 **FocusTrace**，不再使用中文产品名或中英双名。此决定更新了[早期命名约定](构思草案.md#命名)。中文界面文案仍可保留。v0.5.2 起已安装版全面使用 FocusTrace。
 - **品牌理念**　See where your attention goes.（看见你的注意力流向何处。）
-- **图标与字标**　对照抽象图形和文字稿后，用户偏好 C2（青绿色连笔 ft 符号）和 D3（圆角几何 FocusTrace 字标）。保留扁平、非拟物风格，取消水印与相关设置。最终图形、配色和不同位置的组合待定。
-- **动效探索**　独立示例原型尝试四个主题色的光点汇成 C2，展开 D3，再收进标题栏。切页、换主题、手动同步和打开速览可触发短反馈。支持跳过、重播及减少动态效果。正式版建议仅首次展示完整开场，日常启动直接显示数据，静默运行不播放。尚未接入已安装版。
-- [程序图标备选](../desktop/icons/brand.png)中第 6 款「印记」是目前程序与托盘的临时图标。[标题栏标志](../desktop/icons/options.png)随四套主题切换。定稿时一起核对浅色和深色背景下的托盘 16 px、任务栏 24 px、桌面 48 px 效果。
+- **图标与字标**　对照抽象图形和文字稿后，用户偏好 C2（青绿色连笔 ft 符号）和 D3（圆角几何 FocusTrace 字标）。保留扁平、非拟物风格，取消水印与相关设置。最终图形、配色和不同位置的组合待定。v0.5.2 已采用：主窗口左上角 C2+D3 并排，速览只用 C2，程序/托盘图标为 C2（16/20 px 仅符号，24 px 起深色圆角方块），关于页组合加标语。
+- **动效探索**　独立示例原型尝试四个主题色的光点汇成 C2，展开 D3，再收进标题栏。切页、换主题、手动同步和打开速览可触发短反馈。支持跳过、重播及减少动态效果。正式版建议仅首次展示完整开场，日常启动直接显示数据，静默运行不播放。v0.5.2 已按此接入桌面应用。
+- [图标预览](../desktop/icons/brand.png)中第 1 款 FocusTrace（C2）是 v0.5.2 起的程序与托盘图标，第 2 款「印记」为 v0.5.1 临时图标。[标题栏与主题标志预览](../desktop/icons/options.png)保留四主题旧标。浅色与深色背景下的托盘 16 px、任务栏 24 px、桌面 48 px 已在预览中核对。
 - 更换品牌时核对窗口、托盘、速览、关于页、快捷方式和安装资源。本轮讨论期间保留现有程序、仓库和数据路径。内部标识如需迁移，先确保历史数据、用户偏好、单实例和登录任务能延续。
 
 ### 暂缓事项

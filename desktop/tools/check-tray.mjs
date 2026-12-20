@@ -25,7 +25,7 @@ async function measure(label) {
     ($samples | Measure-Object -Property ws -Maximum).Maximum
     ($samples | Measure-Object -Property aw -Average).Average
   `], {windowsHide:true, encoding:'utf8'});
-  console.log(label, pids.length, '个进程，时迹私有工作集平均 / 最高 / AW 平均 MiB',result.trim().split(/\s+/).map(n=>Number(n).toFixed(2)));
+  console.log(label, pids.length, '个进程，FocusTrace 私有工作集平均 / 最高 / AW 平均 MiB',result.trim().split(/\s+/).map(n=>Number(n).toFixed(2)));
 }
 const executablePath = previewUi;
 const env = { ...process.env, TIMETRACE_QA: randomUUID().replaceAll('-',''), TIMETRACE_BENCH:'0' };
@@ -56,7 +56,7 @@ try {
   assert.equal(await page.evaluate(()=>view),'d');
   const mainId = (await windows())[0].id;
   assert.deepEqual(await a.evaluate(({app})=>app.timeTraceQA.menu().items.map(i=>i.label||'')),
-    ['打开时迹','','立即同步','暂停同步','','设置','退出']);
+    ['打开 FocusTrace','','立即同步','暂停同步','','设置','退出']);
   await event('click');
   await wait(55);
   await event('double-click');

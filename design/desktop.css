@@ -23,13 +23,6 @@ html { scroll-padding-top: 64px; }
 .bar :is(button, input, label, .toolPanel) { app-region: no-drag; }
 .brand { font-size: 1.3rem; }
 .brand i { display: none; }
-.brand::before {
-  content: ''; width: 30px; height: 30px;
-  background: url("assets/sun.ico") center / contain no-repeat;
-}
-[data-view=a] .brand::before { background-image: url("assets/wave.ico"); }
-[data-view=b] .brand::before { background-image: url("assets/jade.ico"); }
-[data-view=c] .brand::before { background-image: url("assets/orbit.ico"); }
 @media (max-width: 1350px) {
   #lightToggle span, #settingsButton span { display: none; }
   #settingsButton { width: var(--control); padding: 0; }
@@ -53,14 +46,16 @@ html { scroll-padding-top: 64px; }
   .tools { gap: 6px; }
   .toolMenu > button { padding-inline: 0.45rem; }
 }
+@media (min-width: 591px) and (max-width: 59rem) {
+  #identity .word { display: block; }
+}
 @media (max-width: 590px) {
-  .bar .brand strong { display: none; }
+  #identity .word { display: none; }
 }
 
 /* At a very narrow snap width, keep the native buttons on their own row. */
 @media (max-width: 440px) {
-  .bar .brand { min-height: 56px; width: 100%; }
-  .bar .brand strong { display: inline; }
+  .bar #identity { min-height: 56px; width: 100%; }
   .bar .tools { min-height: var(--control); margin: 0 0 0.2rem auto; }
   .bar .toolPanel { top: calc(56px + var(--control) + 0.25rem); }
   html { scroll-padding-top: calc(64px + var(--control) + 2.25rem); }
@@ -156,8 +151,12 @@ html { scroll-padding-top: 64px; }
 }
 #settings .settingAction:enabled:hover { background:var(--wash); }
 #settings .settingActions, #settings .product { display:flex; flex-wrap:wrap; gap:0.65rem; align-items:center; }
-#settings .product { padding-block:1.3rem; font-size:var(--small); color:var(--muted); }
-#settings .product .brand:before { width:2.5rem; height:2.5rem; }
+#settings .product { padding-block:1.3rem; font-size:var(--small); color:var(--muted); align-items:flex-start; flex-direction:column; gap:0.55rem; }
+#settings .product .lockup { display:flex; align-items:center; gap:0.55rem; color:var(--ink); }
+#settings .product .sign { width:2.4rem; height:auto; display:block; color:var(--mint); flex:none; }
+#settings .product .word { width:9.2rem; height:auto; display:block; flex:none; }
+#settings .product .tagline { display:flex; flex-wrap:wrap; gap:0.15rem 0.65rem; align-items:baseline; }
+#settings .product #version { font-size:var(--caption); }
 #settings :is(#dbPath,#diagnostics,.option > span) { overflow-wrap:anywhere; }
 #settings #diagnostics { white-space:pre-line; }
 #settings .serviceMessage { padding-top:0.3rem; }

@@ -63,6 +63,12 @@ marks.push(
     <path d="M30 71V42M51 71V26M72 71V54" stroke="url(#aurora)"/>
     </g><path d="M66 22L69 31L78 34L69 37L66 46L63 37L54 34L63 31Z" fill="#fae0a3" transform="translate(9 -4)"/>`]
 );
+// FocusTrace 当前图标：C2 连笔符号。16/20 px 只画符号，24 px 起放在深色圆角方块上。
+const focusPath='M30 32C35 11 43 1 60 1C71 1 78 9 75 17C73 24 62 23 62 16C62 12 58 11 55 14C51 17 49 22 47 30C68 29 84 24 98 19C108 16 113 29 102 34C94 37 87 39 79 41L73 73C72 80 74 83 80 81C89 77 95 83 91 91C88 97 80 100 73 99C58 98 53 89 56 72L61 44L44 46L38 76C35 91 27 100 14 99C4 99 -2 94 1 85C3 79 9 75 15 78C20 80 22 76 23 70L27 48C20 49 15 52 11 56C4 63 -3 57 2 47C7 38 17 34 30 32Z';
+const focusGlyph=(color,scale,x,y)=>`<g transform="translate(${x} ${y}) scale(${scale})" fill="${color}"><path d="${focusPath}"/></g>`;
+const focusTile=`<rect x="2" y="2" width="96" height="96" rx="22" fill="#0b2539"/>`+focusGlyph('#28d8ad',.67,13.5,16.5);
+const focusBare=focusGlyph('#28d8ad',.9,.9,5);
+const focusSvg=art=>`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="256" height="256">${art}</svg>`;
 function svg([name,,,c,d,art]) {
   const grad = (id,a,b) => `<linearGradient id="${id}" x2=".6" y2="1"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="256" height="256">
@@ -78,16 +84,8 @@ const browser = await chromium.launch();
 try {
   const page=await browser.newPage({viewport:{width:1120,height:450}});
   const sources = marks.map(mark => 'data:image/svg+xml;base64,'+Buffer.from(svg(mark)).toString('base64'));
-  for (const [i,[name]] of marks.entries()) {
-    const sizes = [16,20,24,32,40,48,64,128,256];
-    const encoded = await page.evaluate(async ({src,sizes}) => {
-      const img = new Image(); img.src=src; await img.decode();
-      return sizes.map(s => {
-        const canvas=document.createElement('canvas'); canvas.width=canvas.height=s;
-        canvas.getContext('2d').drawImage(img,0,0,s,s);
-        return canvas.toDataURL().split(',')[1];
-      });
-    }, {src:sources[i],sizes});
+  const uri = art => 'data:image/svg+xml;base64,'+Buffer.from(focusSvg(art)).toString('base64');
+  function pack(sizes, encoded) {
     const header=Buffer.alloc(6+16*sizes.length);
     header.writeUInt16LE(1,2); header.writeUInt16LE(sizes.length,4);
     let offset=header.length;
@@ -98,9 +96,30 @@ try {
       header.writeUInt32LE(buf.length,p+8); header.writeUInt32LE(offset,p+12);
       offset+=buf.length; return buf;
     });
-    const file = i < 4 ? new URL('../../design/assets/'+name+'.ico',import.meta.url) : dest+name+'.ico';
-    writeFileSync(file,Buffer.concat([header,...images]));
+    return Buffer.concat([header,...images]);
   }
+  async function raster(list, sizes, mixed) {
+    return page.evaluate(async ({list,sizes,mixed}) => {
+      const load = async src => { const img=new Image(); img.src=src; await img.decode(); return img; };
+      const imgs = await Promise.all(list.map(load));
+      return sizes.map(s => {
+        const canvas=document.createElement('canvas'); canvas.width=canvas.height=s;
+        const img = mixed ? (s<24 ? imgs[1] : imgs[0]) : imgs[0];
+        canvas.getContext('2d').drawImage(img,0,0,s,s);
+        return canvas.toDataURL().split(',')[1];
+      });
+    }, {list,sizes,mixed});
+  }
+  const iconSizes=[16,20,24,32,40,48,64,128,256];
+  for (const [i,[name]] of marks.entries()) {
+    const file = i < 4 ? new URL('../../design/assets/'+name+'.ico',import.meta.url) : dest+name+'.ico';
+    writeFileSync(file, pack(iconSizes, await raster([sources[i]], iconSizes, false)));
+  }
+  // 程序与托盘图标：小尺寸只画 C2，大尺寸使用深色圆角方块；网页图标始终使用方块。
+  writeFileSync(dest+'focustrace.ico', pack(iconSizes, await raster([uri(focusTile),uri(focusBare)], iconSizes, true)));
+  const webSizes=[16,20,24,32,48,64];
+  writeFileSync(new URL('../../design/assets/timetrace.ico',import.meta.url), pack(webSizes, await raster([uri(focusTile)], webSizes, false)));
+  const focusSrc = uri(focusTile);
   await page.setContent(`<style>*{box-sizing:border-box}body{margin:0;color:#1a292b;background:#f2f4f4;font:15px 'Microsoft YaHei UI';padding:32px 40px}
     header,main,section,footer{display:flex;align-items:center}header{justify-content:space-between;margin-bottom:25px}
     strong{font-size:25px}small{font:600 12px 'Segoe UI';letter-spacing:2px;color:#50716c}main{gap:16px}
@@ -108,7 +127,7 @@ try {
     h2{margin:18px 0 6px;font-size:19px}p{margin:0 0 18px;color:#637275;font-size:13px}
     section,footer{justify-content:space-evenly;height:60px;background:#20272c}footer{background:#e4e9eb}
     b{font:600 14px 'Segoe UI';color:#66817d;margin-right:9px}</style>
-    <header><strong>时迹　软件图标</strong><small>TIMETRACE　/　WINDOWS　 ·　 32　24　16 PX</small></header>
+    <header><strong>FocusTrace　软件图标</strong><small>FOCUSTRACE　/　WINDOWS　 ·　 32　24　16 PX</small></header>
     <main>${marks.slice(0,4).map(([,name,desc],i)=>{
       const img=w=>'<img width="'+w+'" src="'+sources[i]+'">';
       const line=[32,24,16].map(img).join('');
@@ -116,16 +135,17 @@ try {
     }).join('')}</main>`);
   await page.screenshot({path:dest+'options.png',fullPage:true});
   await page.setViewportSize({width:1170,height:510});
+  const board=[['FocusTrace','C2 连笔符号 · 当前程序与托盘图标',focusSrc],['印记','拟态  /  墨色压印 · v0.5.1 临时图标',sources[4]],['折痕','极简  /  悬折字母 T',sources[5]],['拾光','极简  /  拼接版图',sources[6]],['花笺','极简  /  负形留白',sources[7]],['山岚','拟态  /  磨砂叠片',sources[8]],['飞页','拟态  /  橙色折纸',sources[9]]];
   await page.setContent(`<style>*{box-sizing:border-box}body{margin:0;font:15px 'Microsoft YaHei UI';background:#f3f6fb;color:#162742}
     header,section,main,footer{display:flex;align-items:center}header{justify-content:space-between;margin:23px 46px}
     strong{font-size:24px}small{font:600 12px 'Segoe UI';letter-spacing:2px;color:#536788}main{height:220px}
     article{text-align:center;flex:1}h2{margin:10px 0 5px;font-size:19px}p{margin:0 0 15px;color:#586782;font-size:13px}
     section{background:radial-gradient(ellipse at 65% 110%,#245dff,transparent 52%),radial-gradient(ellipse at 35% -20%,#508ddd,transparent 60%),linear-gradient(112deg,#112450,#063c96 55%,#0a1d58);height:145px;color:white;text-shadow:0 1px 3px black}
     footer{height:57px;background:#dfe9ff}img{filter:drop-shadow(0 3px 2px #1226502b)}b{color:#7286a5;margin-right:12px}</style>
-    <header><strong>时迹　桌面图标</strong><small>EXE　 /　 DESKTOP 48 PX　 /　 TASKBAR 24 PX</small></header>
-    ${['main','section','footer'].map((tag,j)=>'<'+tag+'>'+marks.slice(4).map(([,name,desc],i)=>{
-      const img='<img width="'+[112,48,24][j]+'" src="'+sources[i+4]+'">';
-      return '<article>'+img+(!j?'<h2><b>'+(i+1)+'</b>'+name+'</h2><p>'+desc+'</p>':j===1?'<div>时迹</div>':'')+'</article>'
+    <header><strong>FocusTrace　桌面图标</strong><small>EXE　 /　 DESKTOP 48 PX　 /　 TASKBAR 24 PX</small></header>
+    ${['main','section','footer'].map((tag,j)=>'<'+tag+'>'+board.map(([name,desc,src],i)=>{
+      const img='<img width="'+[112,48,24][j]+'" src="'+src+'">';
+      return '<article>'+img+(!j?'<h2><b>'+(i+1)+'</b>'+name+'</h2><p>'+desc+'</p>':j===1?'<div>FocusTrace</div>':'')+'</article>';
     }).join('')+'</'+tag+'>').join('')}`);
   await page.screenshot({path:dest+'brand.png'});
 } finally {await browser.close()}

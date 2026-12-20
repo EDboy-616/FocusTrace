@@ -32,7 +32,7 @@ if (process.platform === 'win32') {
       { windowsHide: true, stdio: 'inherit', timeout: 30000 },
     );
   } catch {
-    console.warn('本机应用图标组件构建失败，时迹将使用文字标识。');
+    console.warn('本机应用图标组件构建失败，FocusTrace 将使用文字标识。');
     if (!process.argv.includes('--optional')) process.exitCode = 1;
   }
 }

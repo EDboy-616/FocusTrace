@@ -26,7 +26,7 @@ if (saver) app.disableHardwareAcceleration();
 
 const root = app.isPackaged ? app.getAppPath() : join(__dirname, '../..');
 const design = join(root, 'design');
-const icon = app.isPackaged ? join(process.resourcesPath, 'TimeTrace.ico') : join(__dirname, '../icons/ink.ico');
+const icon = app.isPackaged ? join(process.resourcesPath, 'TimeTrace.ico') : join(__dirname, '../icons/focustrace.ico');
 const stateFile = join(profile, 'window.json');
 const types = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.ico': 'image/x-icon' };
 const policy = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
@@ -86,12 +86,13 @@ function openMain(blank = false) {
   const dark = tray?.appearance().theme === 'dark';
   const win = main = new BrowserWindow({
     ...initial.bounds, minWidth: initial.minWidth, minHeight: initial.minHeight,
-    show: false, title: '时迹 · 示例', icon, titleBarStyle: 'hidden',
+    show: false, title: 'FocusTrace · 示例', icon, titleBarStyle: 'hidden',
     backgroundColor: dark ? '#101318' : '#f7f9f7',
     titleBarOverlay: { color: '#00000000', symbolColor: dark ? '#eef2f7' : '#22312b', height: 56 },
     webPreferences: {
       preload: join(__dirname, '../preload/index.cjs'),
-      additionalArguments: [...(sampleOnly ? [] : ['--timetrace-local']), ...(pipe ? ['--timetrace-prototype'] : [])],
+      additionalArguments: [...(sampleOnly ? [] : ['--timetrace-local']), ...(pipe ? ['--timetrace-prototype'] : []),
+        ...(testing ? ['--timetrace-qa', ...(process.env.TIMETRACE_QA_INTRO === '1' ? ['--timetrace-intro'] : [])] : [])],
       contextIsolation: true, sandbox: true, nodeIntegration: false, webviewTag: false,
       devTools: !app.isPackaged || (testing && !benchmark),
     },
@@ -125,7 +126,7 @@ function openMain(blank = false) {
   const demo = sampleOnly || (tray?.demo() ?? !existsSync(join(profile, 'data/events.db')));
   win.loadURL(blank ? 'about:blank' : entry + (demo ? '?demo' : '')).catch(error => {
     if (win.isDestroyed()) return;
-    console.error('无法加载时迹', error.code);
+    console.error('无法加载 FocusTrace', error.code);
     win.close();
   });
   return win;

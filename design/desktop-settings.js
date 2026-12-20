@@ -9,7 +9,7 @@
     ['background','启动与后台','M12 2v10M6.3 5.8a9 9 0 1 0 11.4 0'],
     ['runtime','数据与同步','M4 10a8 8 0 0 1 14-4l2 3m0-5v5h-5M20 14a8 8 0 0 1-14 4l-2-3m0 5v-5h5'],
     ['privacy','隐私与存储','M12 2 4 5v6q0 7 8 11 8-4 8-11V5zM9 12l2 2 4-5'],
-    ['about','关于时迹','M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 11v5m0-9v.5']
+    ['about','关于 FocusTrace','M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 11v5m0-9v.5']
   ];
   for (const [key,label,path] of tabs) {
     const id = key + 'Tab', panelId = key === 'appearance' ? 'displaySettings' : key + 'Settings';
@@ -75,20 +75,22 @@
     <div class="serviceGroup"><h3>本机数据库</h3><span id="dbSize"></span></div>
     <div class="option"><span>数据位置<small id="dbPath"></small></span>
       <button class="settingAction" id="openData">打开目录</button></div>
-    <div class="option"><span>应用图标缓存<small>保存在时迹数据库中，已计入占用。</small></span><span id="iconCount"></span></div>
+    <div class="option"><span>应用图标缓存<small>保存在 FocusTrace 数据库中，已计入占用。</small></span><span id="iconCount"></span></div>
     <div class="serviceGroup"><h3>备份与恢复</h3></div>
     <p class="settingNote">备份包含本机活动记录、窗口标题和图标，不含外观偏好。请妥善保管。当前版本仅支持创建和校验备份，暂不支持在应用内覆盖恢复。</p>
     <div class="settingActions"><button class="settingAction" id="createBackup">创建备份</button>
       <button class="settingAction" id="openBackups">打开备份目录</button></div>
     <div class="serviceMessage" role="status" id="storageMessage"></div>
     <div class="serviceGroup"><h3>标题与诊断</h3></div>
-    <p class="settingNote">回看可在本机搜索窗口标题。托盘速览隐藏标题。诊断信息只列出软件版本和显示环境。复制后可自行分享，时迹不会自动上传日志。</p>`;
+    <p class="settingNote">回看可在本机搜索窗口标题。托盘速览隐藏标题。诊断信息只列出软件版本和显示环境。复制后可自行分享，FocusTrace 不会自动上传日志。</p>`;
+  const sign = '<svg class="sign" viewBox="0 0 109 100" fill="currentColor" aria-hidden="true"><path d="M30 32C35 11 43 1 60 1C71 1 78 9 75 17C73 24 62 23 62 16C62 12 58 11 55 14C51 17 49 22 47 30C68 29 84 24 98 19C108 16 113 29 102 34C94 37 87 39 79 41L73 73C72 80 74 83 80 81C89 77 95 83 91 91C88 97 80 100 73 99C58 98 53 89 56 72L61 44L44 46L38 76C35 91 27 100 14 99C4 99 -2 94 1 85C3 79 9 75 15 78C20 80 22 76 23 70L27 48C20 49 15 52 11 56C4 63 -3 57 2 47C7 38 17 34 30 32Z"/></svg>';
+  const word = '<svg class="word" viewBox="0 0 438 62" fill="none" stroke="currentColor" stroke-width="10.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M7 54V16Q7 8 15 8H44M7 33H35M58 23H72Q80 23 80 31V46Q80 54 72 54H58Q50 54 50 46V31Q50 23 58 23ZM124 23H102Q94 23 94 31V46Q94 54 102 54H124M138 23V46Q138 54 146 54H160Q168 54 168 46V23M210 23H189C178 23 178 38 189 38H203C215 38 215 54 203 54H181"/><path stroke="var(--trace)" d="M221 8H261M241 8V54M265 54V31Q265 23 273 23H289M302 23H322Q330 23 330 31V54H308C297 54 297 39 308 39H329M373 23H352Q344 23 344 31V46Q344 54 352 54H373M428 54H397Q388 54 388 45V32Q388 23 397 23H421Q431 23 431 32V38H389"/></svg>';
   $('#aboutSettings').innerHTML = `
-    <div class="product"><div class="brand"><strong>时迹</strong></div><span id="version"></span></div>
+    <div class="product"><div class="lockup" role="img" aria-label="FocusTrace">${sign}${word}</div><div class="tagline"><span>See where your attention goes.</span><span id="version"></span></div></div>
     <div class="option"><span>版本更新<small>在浏览器查看 GitHub 发布记录。</small></span>
       <button class="settingAction" id="updates">查看发布页 ↗</button></div>
     <div class="serviceGroup"><h3>ActivityWatch 集成</h3></div>
-    <p class="settingNote">时迹通过本机接口只读获取 ActivityWatch 的记录，独立保存统计数据。暂停同步或退出时迹后，ActivityWatch 仍可继续采集。</p>
+    <p class="settingNote">FocusTrace 通过本机接口只读获取 ActivityWatch 的记录，独立保存统计数据。暂停同步或退出 FocusTrace 后，ActivityWatch 仍可继续采集。</p>
     <div class="option"><span>开源许可<small>© 2026 EDboy-616 · 安装目录内附 LICENSE.TimeTrace.txt</small></span><span>MIT</span></div>
     <div class="option"><span>诊断信息<small id="diagnostics"></small></span>
       <button class="settingAction" id="copyDiagnostic">复制信息</button></div>
@@ -120,7 +122,7 @@
   $('#aboutTab').onclick = async () => {
     const result = await request('about');
     if (!result.ok) return $('#aboutMessage').textContent = '暂时无法读取版本信息。';
-    $('#version').textContent = 'v'+result.data.version+' · Windows 候选版';
+    $('#version').textContent = 'v'+result.data.version+' · Windows 候选版 · x64';
     $('#diagnostics').textContent = result.data.diagnostics;
   };
   $('#createBackup').onclick = async () => {

@@ -9,6 +9,7 @@
   --c0: #056346; --c1: #6bcfa5;
   --c2: #659cf1; --c3: #ebb343;
   --c4: #acb2bc;
+  --mint: #00a68f;
   --space: clamp(24px, 4vw, 74px);
   --size: 1rem;
   --small: 0.875rem;
@@ -45,6 +46,7 @@
   --c0: #72dab2; --c1: #579ba1;
   --c2: #7399f4; --c3: #efb653;
   --c4: #86919d;
+  --mint: #43eac0;
 }
 :root[data-theme='dark'][data-skin='auto'][data-view='a'], :root[data-theme='dark'][data-skin='blue'] {
   --accent: #8db4ff; --c0: #709dff;

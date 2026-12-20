@@ -270,7 +270,7 @@ fn run() -> Result<(), String> {
             Err(err) => {
                 eprintln!("{err}");
                 if action != "tick" && qa.is_none() {
-                    report("暂时无法打开时迹界面。");
+                    report("暂时无法打开 FocusTrace 界面。");
                 }
                 true
             }
@@ -284,7 +284,7 @@ fn report(text: &str) {
         MessageBoxW(
             std::ptr::null_mut(),
             message.as_ptr(),
-            windows_sys::w!("时迹"),
+            windows_sys::w!("FocusTrace"),
             MB_ICONERROR,
         );
     }

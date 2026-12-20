@@ -19,7 +19,7 @@
     $('#taskState').closest('.serviceGroup').hidden = true;
     $('#startup').closest('label').hidden = true;
     panel.querySelector('.serviceTip').textContent =
-      '桌面版单独保存记录，不影响网页版。退出时迹后停止同步。';
+      '桌面版单独保存记录，不影响网页版。退出 FocusTrace 后停止同步。';
   }
   function clockText(stamp) {
     const date = new Date(stamp);
@@ -28,7 +28,7 @@
       : date.toLocaleString('zh-CN', { hourCycle: 'h23' });
   }
   const errors = {
-    conflict: '已有同名的启动项，时迹没有修改它。',
+    conflict: '已有同名的启动项，FocusTrace 没有修改它。',
     permission: '当前账户没有权限更改自动启动设置。',
     platform: '只有 Windows 支持自动启动。',
     pwsh: '需要在本机安装 PowerShell 7。',
@@ -100,11 +100,11 @@
     $('#syncNow').disabled = locked || status.syncing || status.paused;
     $('#serviceState').toggleAttribute('data-offline', !available);
     $('#serviceState').textContent = sample ? '示例模式' : loading ? '正在查看同步状态' :
-      !available ? (local ? '暂时读不到本机记录' : '未连接到时迹') :
-      status.paused ? '同步已暂停' : status.syncing ? '正在同步' : local ? '本机记录' : '已连接到时迹';
+      !available ? (local ? '暂时读不到本机记录' : '未连接到 FocusTrace') :
+      status.paused ? '同步已暂停' : status.syncing ? '正在同步' : local ? '本机记录' : '已连接到 FocusTrace';
     $('#serviceTime').textContent = sampleOnly ? '当前版本只展示示例，不会读取本机记录。' :
       sample ? '切换到本机记录后，可以设置自动同步。' :
-      !available ? (loading ? '' : local ? '请稍后刷新再试。' : '请先启动时迹，再刷新。') :
+      !available ? (loading ? '' : local ? '请稍后刷新再试。' : '请先启动 FocusTrace，再刷新。') :
       status.paused ? 'ActivityWatch 仍在采集。右键单击托盘图标，选择「恢复同步」后可补入记录。' :
       (sync.ok === false ? '上次同步未完成' : sync.at ? '记录更新到 ' + clockText(sync.at) : '暂无同步记录');
     if (window.timeTrace?.desktop && $('#backgroundSettings')) {
@@ -141,8 +141,8 @@
     $('#taskState').textContent = !task ? '正在读取…' : task.error ? '不可用' :
       !task.exists ? '未创建' : task.running ? '运行中' : task.startup ? '已就绪' : '已停用';
     $('#startupNote').textContent = task?.error ? errors[task.error] :
-      task?.exists === false ? '开启后，登录此账户就会自动启动时迹。' :
-      '关闭后下次登录不再自动启动，时迹现在仍会运行。';
+      task?.exists === false ? '开启后，登录此账户就会自动启动 FocusTrace。' :
+      '关闭后下次登录不再自动启动，FocusTrace 现在仍会运行。';
     $('#taskOptions').hidden = !task?.exists;
     $('#limitNote').textContent = task?.unlimited ? '关闭后，连续运行 72 小时会停止。' :
       '当前最多连续运行 ' + (task?.hours ?? 72) + ' 小时。';

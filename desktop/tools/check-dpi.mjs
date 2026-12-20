@@ -28,7 +28,7 @@ try {
           for (const font of ['small','normal','large','xl']) {
             document.querySelector('input[name=font][value='+font+']').click();
             await new Promise(resolve=>requestAnimationFrame(resolve));
-            const bar=box('.bar'), tools=box('.tools'), nav=box('#pages'), brand=box('.brand');
+            const bar=box('.bar'), tools=box('.tools'), nav=box('#pages'), brand=box('#identity');
             if (root.scrollWidth > root.clientWidth+1) issues.push([view,font,'overflow',root.scrollWidth]);
             if (tools.top < 55 && tools.right > innerWidth-140) issues.push([view,font,'caption']);
             if (tools.top < 55 && tools.left < brand.right) issues.push([view,font,'brand']);

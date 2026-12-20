@@ -1,11 +1,11 @@
 const files = [
-  'today-v4.html', 'desktop.css', 'desktop.js', 'desktop-settings.js', 'sample.js', 'quick.html', 'quick.js', 'quick.css', 'assets/sun.ico', 'assets/jade.ico', 'assets/orbit.ico', 'assets/wave.ico', 'assets/timetrace.ico',
-  'appearance', 'motion', 'comparison', 'overview-deltas', 'tide', 'journal', 'orbit',
+  'today-v4.html', 'desktop.css', 'desktop.js', 'desktop-settings.js', 'sample.js', 'quick.html', 'quick.js', 'quick.css', 'assets/timetrace.ico',
+  'appearance', 'motion', 'brand', 'comparison', 'overview-deltas', 'tide', 'journal', 'orbit',
   'sun-patterns', 'mosaic', 'transport', 'day', 'analysis', 'interaction', 'period-data', 'pickers',
   'workspace', 'runtime', 'range-charts', 'trends', 'applications', 'review-visual', 'review',
 ].map(name => name.includes('.') ? name : name + '.js');
 for (const name of [
-  'day', 'appearance', 'analysis', 'tide', 'journal', 'orbit', 'mosaic', 'dialogs', 'interaction',
+  'day', 'appearance', 'brand', 'analysis', 'tide', 'journal', 'orbit', 'mosaic', 'dialogs', 'interaction',
   'workspace', 'pickers', 'runtime', 'range-charts', 'trends', 'applications', 'review-visual', 'review',
 ]) files.push(name + '.css');
 

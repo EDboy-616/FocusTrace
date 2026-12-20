@@ -22,7 +22,7 @@
   const saver = $('#memorySaver');
   const login = document.createElement('label');
   login.className = 'option';
-  login.innerHTML = '<span>登录 Windows 后启动时迹<small id="loginHint"></small></span>' +
+  login.innerHTML = '<span>登录 Windows 后启动 FocusTrace<small id="loginHint"></small></span>' +
     '<input id="desktopStartup" type="checkbox" role="switch" disabled>';
   panel.after(login);
   const startup = $('#desktopStartup');
@@ -43,13 +43,13 @@
   const root = document.documentElement;
   function reflect() {
     $('#trayHint').textContent = retain.checked
-      ? '单击图标看速览，双击打开时迹，右键可以退出。'
-      : '关闭窗口就退出时迹。最小化不受影响。';
+      ? '单击图标看速览，双击打开 FocusTrace，右键可以退出。'
+      : '关闭窗口就退出 FocusTrace。最小化不受影响。';
     memory.disabled = retain.disabled || !retain.checked;
     pickers.sync(memory);
     $('#trayMemoryTrigger').setAttribute('aria-describedby','memoryHint');
     $('#memoryHint').textContent = !retain.checked ? '保留图标后才能使用快速重开。'
-      : '保留窗口能更快打开时迹，但会多占一点内存。';
+      : '保留窗口能更快打开 FocusTrace，但会多占一点内存。';
   }
   reflect();
   let seq = 0;
@@ -65,8 +65,8 @@
     saver.disabled = false;
     saver.checked = result.data.saver;
     $('#saverHint').textContent = result.data.restart
-      ? '从托盘退出再打开时迹，设置就会生效。'
-      : '重启时迹后生效。开启后速览不透明，动画可能不够流畅。';
+      ? '从托盘退出再打开 FocusTrace，设置就会生效。'
+      : '重启 FocusTrace 后生效。开启后速览不透明，动画可能不够流畅。';
     reflect();
   }
   panel.onchange = () => { reflect(); publish(true); };
@@ -74,7 +74,7 @@
     attributeFilter:['data-view','data-theme','data-scheme','data-skin','data-font','data-motion'] });
   for (const el of [estimateSwitch,$('#source')]) el.addEventListener('change',() => publish());
   window.addEventListener('popstate', () => publish());
-  const stop = api.listen(({page,key}) => {
+  const stop = api.listen(({page,key,...at}) => {
     if (page === 'moving' || page === 'settled') {
       setWindowMoving(page === 'moving');
     } else if (page === 'settings') {
@@ -91,6 +91,7 @@
         workspace.draw('local');
       }
     } else if (page === 'overview' || page === 'apps') workspace.fromTray(key);
+    else if (page === 'quick') window.focusBrand?.openQuick(at);
   });
   window.addEventListener('pagehide',stop,{once:true});
   publish();

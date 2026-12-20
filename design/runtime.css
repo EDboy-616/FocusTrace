@@ -64,7 +64,7 @@
 }
 #serviceState[data-offline] { color: var(--muted); }
 .serviceHead button {
-  flex: none;
+  flex: none; display: inline-flex; align-items: center; gap: 0.38rem;
   font-size: var(--small);
   padding: 0.62rem 0.8rem;
   border-radius: var(--field-radius);
@@ -72,6 +72,7 @@
   font-weight: 600;
   border: 1px solid color-mix(in srgb, var(--accent) 25%, var(--line));
 }
+.serviceHead button svg { width: 1.05rem; height: 1.05rem; flex: none; }
 .serviceHead button:hover:enabled { border-color: var(--accent); }
 #serviceMessage {
   display: flex; align-items: center;

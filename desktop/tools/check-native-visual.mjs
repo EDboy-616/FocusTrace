@@ -11,21 +11,26 @@ import utils from 'playwright-core/lib/utilsBundle';
 
 const reference = new Map();
 const results = [];
-function compare(name, previous, next, titleHeight = 0) {
+function compare(name, previous, next, titleHeight = 0, { logo = false } = {}) {
   const a = utils.PNG.sync.read(previous), b = utils.PNG.sync.read(next);
   assert.deepEqual([a.width,a.height], [b.width,b.height], name);
-  let changed = 0, strong = 0;
-  // v0.5.1 changes the 56 DIP title strip. Compare all content below it,
-  // including page navigation at the 1040 DIP test width. Quick view stays whole.
+  let changed = 0, strong = 0, total = 0;
+  // v0.5.2 changes the title strip (C2 + D3 lockup) and the quick-view C2 mark.
+  // Compare all main content below the strip; quick view pixels are reported.
   const offset = titleHeight * a.width * 4;
+  // 速览左上角 36 × 34 DIP 是新增的 C2 标识，不计入画面差异；其余像素照常比较。
+  const logoBox = logo ? { x: 0, y: 0, w: Math.round(36 * a.width / 336), h: Math.round(34 * a.height / 296) } : null;
   for (let i = offset; i < a.data.length; i += 4) {
+    const p = i / 4, x = p % a.width, y = Math.floor(p / a.width);
+    if (logoBox && x < logoBox.w && y < logoBox.h) continue;
+    total++;
     let delta = 0;
     for (let c = i; c < i + 4; c++) delta = Math.max(delta, Math.abs(a.data[c] - b.data[c]));
     if (delta) changed++;
     if (delta > 8) strong++;
   }
   // 允许字体和 SVG 边缘少量抗锯齿误差，同时报告所有逐像素差异。
-  assert.ok(strong / (a.width * (a.height - titleHeight)) <= 0.0005, name + ' 差异较大像素数 ' + strong);
+  assert.ok(strong / total <= 0.0005, name + ' 差异较大像素数 ' + strong);
   return changed;
 }
 
@@ -92,7 +97,6 @@ async function readCard(q,display,view,theme) {
   await q.mouse.move(4,4);
   await q.keyboard.press('PageDown');
   const info = await q.evaluate(async () => {
-    await document.querySelector('#logo').decode();
     await document.fonts.ready;
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     const root = document.documentElement;
@@ -241,8 +245,15 @@ async function check(version, baseline) {
       }), display.area);
       await page.waitForFunction(scale => devicePixelRatio === scale, display.scale);
       // Windows updates the device scale after the move and may readjust the bounds.
-      await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setContentSize(1040,660));
-      await page.waitForFunction(scale=>devicePixelRatio===scale && Math.abs(innerWidth-1040)<=2 && Math.abs(innerHeight-660)<=2,display.scale);
+      // 分数缩放下跨屏后的延迟校正可能把窗口再减 1 DIP。等它稳定后反复设置，
+      // 直到逻辑尺寸在 400 ms 后仍准确为 1040 × 660，两版才在相同尺寸下截图。
+      await page.waitForTimeout(400);
+      for (let i=0;i<6;i++) {
+        await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setContentSize(1040,660));
+        await page.waitForTimeout(450);
+        if (await page.evaluate(scale=>devicePixelRatio===scale && innerWidth===1040 && innerHeight===660,display.scale)) break;
+      }
+      await page.waitForFunction(scale=>devicePixelRatio===scale && innerWidth===1040 && innerHeight===660,display.scale);
       for (const theme of ['light','dark']) for (const view of 'abcd') {
         const key = [display.id,display.scale,theme,view].join('/');
         console.log(version,key);
@@ -261,7 +272,17 @@ async function check(version, baseline) {
           assert.equal(card.material,prior.card.material,key);
           results.push({
             key, effects:main.effects.length, material, mainPixels:compare(key,prior.image,image,Math.ceil(56*display.scale)),
-            quickPixels:compare(key,prior.card.image,card.image),
+            // 速览的 C2 标识是新增品牌图形；其余区域（数字、图表、配色）仍按原容差逐像素比较。
+            // 150% 屏上 v0.4.0 的速览会被系统放大到 340×302 DIP，v0.5 起校正为精确的 336×296 DIP，
+            // 尺寸不同无法逐像素对照，改为核对新卡片确为 336×296 DIP。
+            quickPixels:(() => {
+              const a = utils.PNG.sync.read(prior.card.image), b = utils.PNG.sync.read(card.image);
+              if (a.width !== b.width || a.height !== b.height) {
+                assert.deepEqual([b.width, b.height], [Math.round(336 * display.scale), Math.round(296 * display.scale)], key + ' 速览尺寸');
+                return '336×296 DIP';
+              }
+              return compare(key, prior.card.image, card.image, 0, { logo: true });
+            })(),
           });
         }
       }
@@ -287,7 +308,7 @@ async function check(version, baseline) {
   }
 }
 await check('0.4.0',true);
-await check('0.5.1',false);
+await check('0.5.2',false);
 assert.ok(results.length && results.length === reference.size);
 console.table(results);
 console.log(results.length * 2, '个画面对照通过。Pixels 列为各画面逐像素差异数。');

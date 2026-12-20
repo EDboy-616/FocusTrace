@@ -25,7 +25,7 @@ module.exports = function preferences({ profile, data, contract, testing }) {
   return async (win, action, demo) => {
     const display = screen.getDisplayMatching(win.getBounds());
     const version = app.getVersion();
-    const diagnostics = ['TimeTrace '+version, 'Windows '+require('node:os').release()+' '+process.arch,
+    const diagnostics = ['FocusTrace '+version, 'Windows '+require('node:os').release()+' '+process.arch,
       'Electron '+process.versions.electron, 'Chromium '+process.versions.chrome,
       '显示器 '+screen.getAllDisplays().length+' 台，当前缩放 '+Math.round(display.scaleFactor*100)+'%'].join('\n');
     switch (action) {
