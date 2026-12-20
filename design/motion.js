@@ -151,6 +151,11 @@ const dayMotion = (() => {
       stagger(root, '.tideX span,.tideY span,.rcPoints i', fade, 315, 11, 32, 95);
     } else if (action === 'date') {
       one(root, '.rcDayWave .rcWater svg', swell, 340);
+      // 周/月视图换一天：水波轻涌一次，读数原位淡入，不重播整页。
+      if (page === 'apps') {
+        stagger(root, '.rcWaves:not(.rcDayWave) .rcWater svg', swell, 330, 40, 7);
+        stagger(root, '.rcWave[aria-pressed=true] .rcValue,.apDateTitle h3', fade, 240, 20, 3);
+      }
     }
     if (full || action === 'step') {
       stagger(root, '.tideKey,.ap-a .apProgram .icon,.waveMeter i', reveal, 365, 22, 12, 65);
@@ -450,10 +455,19 @@ const dayMotion = (() => {
   function expand(section) {
     if (!enabled() || !section.open) return;
     if (section.matches('.rcWeek')) stagger(section, '.rcBand', reveal, 315, 20);
+    else if (section.matches('.sampleCoverage')) stagger(section, 'div > *', fade, 220, 16, 6);
     else {
       stagger(section, '.bookWhen,.trFolio', fade, 230, 21, 8);
       stagger(section, '.bookApps,.trLine > i', reveal, 280, 24, 8);
     }
+  }
+  // 弹窗关闭过渡结束后再清空内容；期间重新打开则保留新内容。
+  function closed(dialog, cleanup) {
+    if (dialog.open) return;
+    const running = typeof dialog.getAnimations === 'function'
+      ? dialog.getAnimations().filter((a) => a.playState === 'running' || a.playState === 'pending') : [];
+    if (!running.length) return cleanup();
+    Promise.allSettled(running.map((a) => a.finished)).then(() => { if (!dialog.open) cleanup(); });
   }
   // 只在明确翻页时点亮新的一列索引，连续输入搜索词时不打断阅读。
   function matches(list, view) {
@@ -495,5 +509,5 @@ const dayMotion = (() => {
     stagger(dialog, '.hourPlot i', { transform: ['scaleY(0)', 'scaleY(1)'] }, 480, 18, 26);
     readingRows(dialog, '.reportRow:not(.tableHeader)');
   }
-  return { update, settle, screen, position, navigate, expand, matches, sorted, list, tideCursor, tideDetail, report };
+  return { update, settle, screen, position, navigate, expand, closed, matches, sorted, list, tideCursor, tideDetail, report };
 })();

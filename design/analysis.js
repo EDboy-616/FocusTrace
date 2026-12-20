@@ -172,11 +172,12 @@ const openAnalysis = (() => {
   });
   $('#closeAnalysis').onclick = () => dialog.close();
   dialog.onclose = () => {
-    // close 事件会排队派发，快速重新打开时保留刚生成的内容。
-    if (dialog.open) return;
-    items = [];
-    hours = [];
-    body.replaceChildren();
+    // close 事件会排队派发，快速重新打开时保留刚生成的内容；淡出期间也保留内容。
+    dayMotion.closed(dialog, () => {
+      items = [];
+      hours = [];
+      body.replaceChildren();
+    });
   };
   return show;
 })();

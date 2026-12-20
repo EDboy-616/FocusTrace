@@ -25,13 +25,15 @@
 #chartTip b { font-weight: 400; margin-left: auto; white-space: nowrap; }
 #chartTip small { display: block; font-size: var(--caption); margin-top: 0.45rem; }
 
-/* 标题独占一行，表头吸附到滚动区顶部，不必推算日期换行后的偏移。 */
-#analysis[open] {
-  display: grid; grid-template-rows: auto minmax(0, 1fr);
+/* 标题独占一行，表头吸附到滚动区顶部，不必推算日期换行后的偏移。
+   布局写在基础选择器上，关闭淡出期间保持原网格。 */
+#analysis {
+  grid-template-rows: auto minmax(0, 1fr);
   overflow: hidden;
   width: min(42rem, 94vw); max-height: 89dvh;
   padding: 0;
 }
+#analysis[open] { display: grid; }
 #analysisBody {
   overflow: auto; overscroll-behavior: contain;
   container: report / inline-size;
@@ -186,7 +188,7 @@
 .appName { gap: var(--item-gap); min-width: 0; }
 @media (max-width: 760px) {
   .reportHead { padding-block: 0.9rem; }
-  #analysis[open] { max-height: 94dvh; }
+  #analysis { max-height: 94dvh; }
 }
 @media (max-width: 610px) {
   .reportRow { padding-block: 0.55rem; }

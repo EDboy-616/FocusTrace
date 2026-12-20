@@ -34,7 +34,8 @@
   padding: 0;
   overflow: hidden;
 }
-#settings[open] { display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; }
+#settings { grid-template-rows: auto auto minmax(0, 1fr) auto; }
+#settings[open] { display: grid; }
 .sheetHead, .sheetFoot {
   display: flex; align-items: center;
   justify-content: space-between; gap: 12px;

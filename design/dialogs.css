@@ -49,16 +49,18 @@ dialog > * { min-width: 0; scrollbar-gutter: stable; scrollbar-width: thin; }
 }
 [data-view='d'] :is(#applications, #details, #analysis) .meter { border-radius: 0.19rem; }
 
-/* 应用与使用明细共用搜索框、计数和滚动区，明细多一行跳转操作。 */
-#details[open], #applications[open] {
-  display: grid; grid-template-columns: minmax(0, 1fr);
+/* 应用与使用明细共用搜索框、计数和滚动区，明细多一行跳转操作。
+   布局写在基础选择器上，关闭淡出期间仍保持原有网格，不会跳位。 */
+#details, #applications {
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto auto auto minmax(0, 1fr);
   overflow: hidden;
   width: min(39rem, 94vw); max-height: 90dvh;
   min-height: min(var(--initial-height, 0px), 90dvh);
   padding: min(1.15rem, 3dvh) var(--panel-end) 0.6rem var(--panel-pad);
 }
-#details[open] { width: min(44rem, 94vw); grid-template-rows: auto auto auto auto minmax(0, 1fr); }
+#details[open], #applications[open] { display: grid; }
+#details { width: min(44rem, 94vw); grid-template-rows: auto auto auto auto minmax(0, 1fr); }
 #detailTitle {
   font-size: 1.18rem; line-height: 1.45;
   max-height: 20dvh;
@@ -179,7 +181,8 @@ dialog > * { min-width: 0; scrollbar-gutter: stable; scrollbar-width: thin; }
 }
 
 @media (max-height: 520px) {
-  #details[open], #applications[open] { display: block; overflow: auto; }
+  #details, #applications { overflow: auto; }
+  #details[open], #applications[open] { display: block; }
 }
 @media (max-width: 420px) {
   #matches, #privacy, #appMatches { font-size: var(--caption); }

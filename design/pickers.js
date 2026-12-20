@@ -3,14 +3,31 @@
 // 所有选择面板都挂在触发器所在的模态层。原表单仍是筛选、历史恢复和统计的唯一数据源。
 const pickers = (() => {
   let active;
-  function close(restore = false) {
+  const leaving = new WeakMap();
+  // 只有用户主动收起时才淡出；换页、换主题或触发器消失时立即移除。
+  function close(restore = false, animate = false) {
     if (!active) return;
     const { anchor, panel } = active;
     active = null;
     anchor.setAttribute('aria-expanded', 'false');
     anchor.removeAttribute('aria-controls');
     anchor.removeAttribute('aria-activedescendant');
-    panel.remove();
+    const reduced = document.documentElement.dataset.motion === 'reduce';
+    const supported = typeof panel.animate === 'function' && typeof Element !== 'undefined';
+    if (animate && !reduced && supported) {
+      // 淡出期间保留节点但不拦截点击，快速重开时同一触发器直接撤销淡出。
+      leaving.set(anchor, panel);
+      panel.style.pointerEvents = 'none';
+      panel.inert = true;
+      const finish = () => {
+        if (leaving.get(anchor) === panel) leaving.delete(anchor);
+        panel.remove();
+      };
+      panel.animate(
+        [{ opacity: 1, transform: 'translateY(0)', scale: '1' }, { opacity: 0, transform: 'translateY(var(--slide, -4px))', scale: '.985' }],
+        { duration: 130, easing: 'cubic-bezier(.2,.78,.2,1)', fill: 'forwards' },
+      ).finished.then(finish, finish);
+    } else panel.remove();
     if (restore && anchor.isConnected) anchor.focus({ preventScroll: true });
   }
   const gap = 6,
@@ -49,6 +66,11 @@ const pickers = (() => {
   }
   function open(anchor, kind, label, build) {
     const same = active?.anchor === anchor;
+    const fading = leaving.get(anchor);
+    if (fading) {
+      leaving.delete(anchor);
+      fading.remove();
+    }
     close();
     if (same) return;
     const panel = document.createElement('div');
@@ -192,6 +214,11 @@ const pickers = (() => {
     function refresh(focus) {
       draw();
       place();
+      // 翻月或切换选月视图时只让日历格淡入，面板位置和尺寸保持不动。
+      const grid = panel.querySelector('.calGrid');
+      if (grid && document.documentElement.dataset.motion !== 'reduce' &&
+          typeof grid.animate === 'function' && typeof Element !== 'undefined')
+        grid.animate([{ opacity: 0.3 }, { opacity: 1 }], { duration: 170, easing: 'cubic-bezier(.2,.78,.2,1)' });
       const target = focus && panel.querySelector(focus);
       (target && !target.disabled ? target : panel.querySelector('[tabindex="0"]')).focus({
         preventScroll: true,
@@ -345,15 +372,17 @@ const pickers = (() => {
         if (e.key === 'Escape') {
           e.preventDefault();
           e.stopPropagation();
-          close(true);
+          close(true, true);
         } else if (e.key === 'Tab' && active.panel.matches('.pickList')) close();
         else active.key?.(e);
       },
       true,
     );
     function outside(event) {
+      // 点到正在淡出的旧面板不算新的外部点击。
+      if (leaving.size && [...leaving.values()].some((panel) => panel.contains(event.target))) return;
       if (!active || active.anchor.contains(event.target) || active.panel.contains(event.target)) return;
-      close();
+      close(false, event.type === 'pointerdown');
     }
     document.addEventListener('pointerdown', outside, true);
     document.addEventListener('focusin', outside, true);

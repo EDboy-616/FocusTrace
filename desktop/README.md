@@ -59,10 +59,16 @@ node scripts/check-window.mjs
 - `check:visual` 需要保留 v0.4.0 的对照包，检查两版界面和动效（v0.5.2 起在 150% 屏上旧版速览尺寸为 340 × 302 DIP，脚本改为核对新版速览为 336 × 296 DIP，并忽略速览左上角新增的 C2 标识区域）。其他窗口脚本使用隔离的 Electron 入口核对现有功能。`npm --prefix desktop start` 只用于单独调试 Electron。网页布局脚本依赖 Playwright，缺少 Chromium 时可用 `desktop/node_modules/.bin/playwright.cmd install chromium`。
 - 开发、原型、自动化测试分别使用 `%LOCALAPPDATA%` 下的 `TimeTrace-Dev041`、`TimeTrace-Prototype041`、`TimeTrace-QA-<32位随机十六进制标识>`。包内[资源清单](main/assets.cjs)和[构建配置](tools/pack.cjs)不包含数据库、个人设置、截图、报告或 AW。
 
-## v0.5.3 仓库更名与发布准备
+## v0.5.3 仓库更名、发布准备与动效补齐
 
-- 界面、采集与同步逻辑与 v0.5.2 相同，仍为中文界面；本版只做仓库更名后的收尾：GitHub 仓库由 `TimeTrace` 更名为 `FocusTrace`，README、小白指南、关于页的发布页链接和克隆地址同步改为 `EDboy-616/FocusTrace`，版本号升至 0.5.3，便于以 `FocusTrace-0.5.3-win-x64.zip` 发布首个 GitHub Release。
+- 采集与同步逻辑与 v0.5.2 相同，仍为中文界面；本版做仓库更名后的收尾：GitHub 仓库由 `TimeTrace` 更名为 `FocusTrace`，README、小白指南、关于页的发布页链接和克隆地址同步改为 `EDboy-616/FocusTrace`，版本号升至 0.5.3，便于以 `FocusTrace-0.5.3-win-x64.zip` 发布首个 GitHub Release。
 - 内部标识（`TimeTrace-Prototype041`、`TimeTrace.Resident.041.*`、管道、`TimeTrace.exe`、`TimeTrace-live` 任务、`appId`）保持不变，历史数据、偏好和登录任务不受影响。
+- 以真实用户操作逐项点按后补齐缺失的收尾动效，全部克制、短促，并受「减少动态效果」与系统偏好控制：
+  - 弹窗（设置、用时分析、应用用时、使用明细）关闭时淡出并轻微回落 160 毫秒，背景遮罩同步淡出；淡出期间不拦截点击，内容在过渡结束后再清理，减少动态效果时立即关闭。
+  - 主题与明暗菜单、日期/时段/下拉选择面板收起时轻落淡出约 130 毫秒；换页、换主题或重新打开时立即归位，不保留副本。
+  - 设置抽屉切换分类时，新面板原位淡入 190 毫秒；日历翻月或切换选月视图时日历格淡入 170 毫秒。
+  - 潮汐主题应用页在周/月视图切换日期时，水波轻涌、读数原位淡入；用时分析里展开「应用记录完整度」时明细逐项淡入。
+  - 未新增任何循环或常驻动画；静默刷新、自动/后台同步、换日与窗口拖动仍不重播动画。
 
 ## v0.5.2 FocusTrace 品牌接入
 

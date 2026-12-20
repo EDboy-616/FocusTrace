@@ -164,10 +164,42 @@ const workspace = (() => {
     setDate(sample ? sampleDate : localDay);
   }
 
-  function closeMenus() {
+  // 正在淡出的菜单仍占原位，但不拦截点击；再次打开或换页时立即归位。
+  const closingMenus = new WeakSet();
+  function settleMenu(panel) {
+    if (!closingMenus.has(panel)) return;
+    closingMenus.delete(panel);
+    for (const a of panel.getAnimations()) a.cancel();
+    panel.inert = false;
+    panel.style.pointerEvents = '';
+  }
+  function closeMenus(animate = false) {
+    const reduced = document.documentElement.dataset.motion === 'reduce';
     for (const panel of document.querySelectorAll('.toolPanel')) {
-      panel.hidden = true;
+      if (panel.hidden) continue;
       panel.previousElementSibling.setAttribute('aria-expanded', 'false');
+      settleMenu(panel);
+      const fade = animate && !reduced && typeof panel.animate === 'function' && typeof Element !== 'undefined';
+      if (!fade) {
+        panel.hidden = true;
+        continue;
+      }
+      // 主题与明暗菜单收起时轻轻回落；只动真实面板，不保留副本。
+      closingMenus.add(panel);
+      panel.inert = true;
+      panel.style.pointerEvents = 'none';
+      const settle = () => {
+        if (!closingMenus.has(panel)) return;
+        closingMenus.delete(panel);
+        panel.hidden = true;
+        panel.inert = false;
+        panel.style.pointerEvents = '';
+        for (const a of panel.getAnimations()) a.cancel();
+      };
+      panel.animate(
+        [{ opacity: 1, transform: 'translateY(0)', scale: '1' }, { opacity: 0, transform: 'translateY(-4px)', scale: '.985' }],
+        { duration: 130, easing: 'cubic-bezier(.2,.78,.2,1)', fill: 'forwards' },
+      ).finished.then(settle, settle);
     }
   }
   function initTools() {
@@ -202,9 +234,10 @@ const workspace = (() => {
     for (const menu of document.querySelectorAll('.toolMenu')) {
       const [toggle, list] = menu.children;
       toggle.onclick = () => {
-        const open = list.hidden;
-        closeMenus();
+        const open = list.hidden || closingMenus.has(list);
+        closeMenus(true);
         if (open) {
+          settleMenu(list);
           toggle.setAttribute('aria-expanded', 'true');
           list.hidden = false;
           list.querySelector('[aria-pressed=true],input:checked')?.focus({ preventScroll: true });
@@ -212,7 +245,7 @@ const workspace = (() => {
       };
       menu.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
-          closeMenus();
+          closeMenus(true);
           toggle.focus();
         } else if (e.target === toggle && ['ArrowDown', 'ArrowUp'].includes(e.key)) {
           e.preventDefault();
@@ -228,15 +261,21 @@ const workspace = (() => {
       });
       menu.addEventListener('focusout', (e) => {
         // 点击明暗文字时焦点会先短暂落到 body，等 label 把点击转给单选项。
-        if (e.relatedTarget && !menu.contains(e.relatedTarget)) closeMenus();
+        // 已在淡出的菜单不再立即隐藏，让收起动画播完。
+        if (e.relatedTarget && !menu.contains(e.relatedTarget) && !closingMenus.has(list)) closeMenus();
       });
     }
     document.addEventListener('pointerdown', (e) => {
-      if (!e.target.closest('.toolMenu')) closeMenus();
+      if (!e.target.closest('.toolMenu')) {
+        for (const panel of document.querySelectorAll('.toolPanel')) {
+          if (closingMenus.has(panel)) settleMenu(panel);
+        }
+        closeMenus(true);
+      }
     });
     $('#themeList').addEventListener('click', (e) => {
       if (!e.target.closest('button')) return;
-      closeMenus();
+      closeMenus(true);
       $('#themeToggle').focus({ preventScroll: true });
     });
     const light = () => {
@@ -246,7 +285,7 @@ const workspace = (() => {
     };
     $('#lightList').addEventListener('click', (e) => {
       if (!e.target.matches('input')) return;
-      closeMenus();
+      closeMenus(true);
       $('#lightToggle').focus({ preventScroll: true });
       light();
     });

@@ -399,9 +399,10 @@ function openApps(other = false) {
 $('#appSearch').oninput = () => drawApps();
 $('#closeApps').onclick = () => $('#applications').close();
 $('#applications').onclose = () => {
-  if ($('#applications').open) return;
-  $('#appResults').replaceChildren();
-  $('#appSearch').value = '';
+  dayMotion.closed($('#applications'), () => {
+    $('#appResults').replaceChildren();
+    $('#appSearch').value = '';
+  });
 };
 function periodTotals() {
   return periods.slice(1).map((part) => sum(timeline.period(part).map(([s, e]) => total(clip(all, s, e)))));
@@ -790,12 +791,13 @@ $('#titles').onchange = async () => {
 };
 $('#close').onclick = () => $('#details').close();
 $('#details').onclose = () => {
-  if ($('#details').open) return;
-  popup = [];
-  popupDay = popupClock = null;
-  $('#entries').replaceChildren();
-  $('#search').value = '';
-  $('#titles').checked = false;
+  dayMotion.closed($('#details'), () => {
+    popup = [];
+    popupDay = popupClock = null;
+    $('#entries').replaceChildren();
+    $('#search').value = '';
+    $('#titles').checked = false;
+  });
 };
 estimateSwitch.onchange = () => {
   save('includeEstimates', estimateSwitch.checked ? 'yes' : 'no');

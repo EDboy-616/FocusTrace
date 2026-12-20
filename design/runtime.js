@@ -197,12 +197,22 @@
 
   function switchPage(tab) {
     pickers.close();
+    let moved = false;
     for (const button of sheet.querySelectorAll('.settingsPages button')) {
       const active = button === tab;
+      if (active && button.getAttribute('aria-pressed') !== 'true') moved = true;
       button.setAttribute('aria-pressed',active);
       const body = document.getElementById(button.getAttribute('aria-controls'));
       body.hidden = !active;
       if (active) body.scrollTop = 0;
+    }
+    // 切换分类时新内容原位淡入；只动透明度与极小位移，不影响布局测量。
+    if (moved) {
+      const body = document.getElementById(tab.getAttribute('aria-controls'));
+      if (body && document.documentElement.dataset.motion !== 'reduce' &&
+          typeof body.animate === 'function' && typeof Element !== 'undefined')
+        body.animate([{ opacity: 0.35, translate: '0 4px' }, { opacity: 1, translate: '0 0' }],
+          { duration: 190, easing: 'cubic-bezier(.2,.78,.2,1)' });
     }
     $('#resetSettings').hidden = tab.id !== 'appearanceTab';
     const service = tab.id === 'runtimeTab' || tab.id === 'backgroundTab';
