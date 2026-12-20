@@ -94,7 +94,11 @@ async function readCard(q,display,view,theme) {
     return !document.hidden && devicePixelRatio === scale && root.dataset.view === v &&
       root.dataset.theme === t && document.querySelectorAll('#apps button').length === 3;
   }, [view,theme,display.scale]);
+  // 真实系统光标可能正停在速览卡片上（例如右下角托盘附近），Windows 会在窗口出现后重新触发悬停，
+  // 给 #total 或应用行加上 7% 底色，干扰与旧版的逐像素对照。截图前让页面不响应指针并合成移动一次，清掉悬停状态。
+  await q.evaluate(() => { document.documentElement.style.pointerEvents = 'none'; });
   await q.mouse.move(4,4);
+  await q.waitForFunction(() => !document.querySelector('#total:hover, #open:hover, #close:hover, #apps button:hover'), null, { timeout: 2000 });
   await q.keyboard.press('PageDown');
   const info = await q.evaluate(async () => {
     await document.fonts.ready;
