@@ -21,8 +21,9 @@
 | 版本号 | `desktop/package.json`、`package-lock.json`、`native/windows/Cargo.toml`、`Cargo.lock`、`app.rc` 均为 0.5.3；检查脚本的候选包路径同步改为 `v0.5.3` |
 | 更名改动 | README、小白指南、关于页「查看发布页」链接改为 `EDboy-616/FocusTrace`；README 增加 Releases 下载说明；未改界面文案语言（仍为中文），撤回多语言尝试，无 `i18n` 残留 |
 | 动效补齐 | 弹窗（设置、用时分析、应用用时、明细）关闭淡出 160 毫秒；主题/明暗菜单与日期/时段/下拉选择面板收起淡出约 130 毫秒；设置分类切换 190 毫秒原位淡入；日历翻月/选月 170 毫秒；潮汐应用页周/月换日水波轻涌与读数淡入；用时分析展开完整度明细淡入。均受「减少动态效果」与系统偏好控制，无循环动画 |
-| 验证 | `npm test` 191 通过；`cargo test` 10 通过；`check:native -Mode smoke -LocalData`、`check:fresh -- --once`、`check:visual`（32 画面对照）、`check:settings`（120 组）、`check:dpi`（960 组）、`check:displays`、`check:tray`、`check:pop`、`check:compact`、`check:pickers`、`check:material`、`check:resident`、`check:data`、`check:handoff`、`check:window`、`scripts/check-window.mjs`、`design/focustrace/check.cjs` 均通过。另用临时脚本以真实操作点按四主题四页、设置、弹窗、菜单、日历，核对新增动效与零残留 |
+| 验证 | `npm test` 191 通过；`cargo test` 10 通过；`check:native -Mode smoke -LocalData`、`check:fresh -- --once`、`check:visual`（32 画面对照；截图前先屏蔽指针事件并移开光标，避免真实光标悬停速览卡片造成伪差异，见 `desktop/tools/check-native-visual.mjs`）、`check:settings`（120 组）、`check:dpi`（960 组）、`check:displays`、`check:tray`、`check:pop`、`check:compact`、`check:pickers`、`check:material`、`check:resident`、`check:data`、`check:handoff`、`check:window`、`scripts/check-window.mjs`、`design/focustrace/check.cjs` 均通过。另用临时脚本以真实操作点按四主题四页、设置、弹窗、菜单、日历，核对新增动效与零残留 |
 | 未改 | 采集核心、`src/aw-importer/sync.mjs`、数据目录、单实例标识、登录任务名、四主题与网页入口。真实睡眠唤醒、物理拔屏、系统时区切换仍待实机验证 |
+| 本地文件夹 | 仍为 `D:\AI\GitHublocal\TimeTrace`，**尚未改名**为 `FocusTrace`。重命名被正在运行的 Node/CLI 进程的工作目录占用（仓库根目录：旧的 `npx serve` 预览链与 Claude CLI；工作树目录：Claude 会话进程），需关闭 Claude 桌面应用与该预览服务后再重命名。改名时需同步处理：`.git/worktrees/*/gitdir` 与工作树 `.git`、两个 `node_modules` 联接、计划任务 `TimeTrace-live` 的工作目录、`时迹 · 今日.url` 的图标路径、`~/.claude.json` 的 projects 键、`~/.claude/projects` 下两个目录名、会话记录中的路径；`downloads/aw` 位于仓库内，改名后 ActivityWatch 安装路径随之变化，需重配其启动路径（其数据目录 `%LOCALAPPDATA%/activitywatch` 不受影响） |
 
 ### 2026-12-21 凌晨 v0.5.2 品牌接入
 
