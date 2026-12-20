@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld('timeTrace', {
   version: 1,
   desktop: {
     prototype: process.argv.includes('--timetrace-prototype'),
+    preferences: action => ipcRenderer.invoke('window.preferences', action),
     startup: value => ipcRenderer.invoke('window.startup',value),
     update: invoke('window.desktop'),
     listen(callback) {

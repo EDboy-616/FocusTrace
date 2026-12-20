@@ -2,7 +2,7 @@ const { app, BrowserWindow, Menu, protocol, screen, session, powerMonitor } = re
 const { existsSync, mkdirSync, promises: fs } = require('node:fs');
 const { join, extname } = require('node:path');
 const { entry, asset } = require('./assets.cjs');
-const { layout, read, save } = require('./layout.cjs');
+const { layout, read, place, trackWindow } = require('./layout.cjs');
 
 const qa = process.env.TIMETRACE_QA;
 const testing = /^[a-f0-9]{32}$/.test(qa || '');
@@ -49,7 +49,7 @@ function localOnly(ses = session.defaultSession) {
           Object.entries({view,theme,skin,font,motion,material}).map(([k,v]) => 'data-'+k+'="'+v+'"').join(' ') + '>');
       }
       if (file === 'today-v4.html') body = body.toString().replace('</head>',
-        '<link rel="stylesheet" href="desktop.css"><script defer src="desktop.js"></script></head>');
+        '<link rel="stylesheet" href="desktop.css"><script defer src="desktop.js"></script><script defer src="desktop-settings.js"></script></head>');
       return new Response(body, { headers: {
         'Content-Type': types[extname(file)],
         'Content-Security-Policy': policy,
@@ -61,39 +61,34 @@ function localOnly(ses = session.defaultSession) {
   });
 }
 
-let main, tray, quitting = false, prepared = false;
-const visible = () => !!main && !main.isDestroyed() && main.isVisible() && !main.isMinimized();
+let main, tray, minimized = false, quitting = false, prepared = false;
+const visible = () => !!main && !main.isDestroyed() && !minimized && main.isVisible() && !main.isMinimized();
 const silent = argv => argv.includes('--tray');
-function remember(win) {
-  const bounds = win.getNormalBounds();
-  save(stateFile, { bounds, maximized: win.isMaximized(), displayId: screen.getDisplayMatching(bounds).id });
-}
-
-function fit() {
-  if (!main || main.isMinimized()) return;
-  const bounds = main.getNormalBounds();
-  const display = screen.getDisplayMatching(bounds);
-  const next = layout({ bounds, displayId: display.id }, [display], display, testing && !benchmark);
-  main.setMinimumSize(next.minWidth, next.minHeight);
-  if (!main.isMaximized() && Object.keys(bounds).some(k => bounds[k] !== next.bounds[k]))
-    main.setBounds(next.bounds);
+let displayChanged;
+function screensChanged(_event, _display, metrics) {
+  if (metrics && !metrics.some(k=>['bounds','workArea','scaleFactor','rotation'].includes(k))) return;
+  displayChanged?.();
+  // The old tray rectangle is in the previous monitor coordinate space.
+  tray?.actions.dismiss();
 }
 
 function openMain(blank = false) {
   if (!prepared) { localOnly(); prepared = true; }
   tray?.waking();
   if (main) {
-    if (main.isMinimized()) main.restore();
+    if (minimized || main.isMinimized()) main.restore();
     main.show();
     main.focus();
     return main;
   }
   const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
   const initial = layout(read(stateFile), screen.getAllDisplays(), display, testing && !benchmark);
+  const dark = tray?.appearance().theme === 'dark';
   const win = main = new BrowserWindow({
     ...initial.bounds, minWidth: initial.minWidth, minHeight: initial.minHeight,
     show: false, title: '时迹 · 示例', icon, titleBarStyle: 'hidden',
-    titleBarOverlay: { color: '#00000000', symbolColor: '#22312b', height: 56 },
+    backgroundColor: dark ? '#101318' : '#f7f9f7',
+    titleBarOverlay: { color: '#00000000', symbolColor: dark ? '#eef2f7' : '#22312b', height: 56 },
     webPreferences: {
       preload: join(__dirname, '../preload/index.cjs'),
       additionalArguments: [...(sampleOnly ? [] : ['--timetrace-local']), ...(pipe ? ['--timetrace-prototype'] : [])],
@@ -102,31 +97,28 @@ function openMain(blank = false) {
     },
   });
   const web = win.webContents;
+  displayChanged = trackWindow(win, screen, stateFile, testing && !benchmark);
   web.setWindowOpenHandler(() => ({ action: 'deny' }));
   web.on('will-navigate', event => event.preventDefault());
   web.on('will-attach-webview', event => event.preventDefault());
   win.on('close', event => {
-    remember(win);
     if (!quitting && tray?.park(win)) event.preventDefault();
   });
-  win.on('hide', () => tray?.release());
-  win.on('minimize', () => tray?.release());
-  win.once('closed', () => { main = null; tray?.released(); });
+  // Windows may still report the old native bounds/state in a minimize callback.
+  // Keep the event state until restore, including across quick-view changes.
+  win.on('minimize', () => { minimized = true; tray?.visibilityChanged(); tray?.release(); });
+  win.on('restore', () => { minimized = false; setImmediate(() => tray?.visibilityChanged()); });
+  win.on('show', () => setImmediate(() => tray?.visibilityChanged()));
+  win.on('hide', () => { tray?.visibilityChanged(); tray?.release(); });
+  win.once('closed', () => {
+    main = null;
+    displayChanged = null;
+    minimized = false;
+    tray?.visibilityChanged();
+    tray?.released();
+  });
   win.once('ready-to-show', () => {
-    // 分数 DPI 下构造窗口、设置边界均可能向外取整。按实测偏差校正，避免逐次重启放大。
-    const wanted = initial.bounds;
-    const actual = win.getBounds();
-    if (Object.keys(actual).some(key => actual[key] !== wanted[key])) {
-      win.setBounds(wanted);
-      const measured = win.getBounds();
-      if (measured.width > wanted.width || measured.height > wanted.height) {
-        win.setBounds({
-          ...wanted,
-          width: Math.max(initial.minWidth, 2 * wanted.width - measured.width),
-          height: Math.max(initial.minHeight, 2 * wanted.height - measured.height),
-        });
-      }
-    }
+    place(win, initial);
     if (initial.maximized) win.maximize();
     win.show();
   });
@@ -160,6 +152,11 @@ if (!pipe && app.isPackaged && !testing) {
       completed: result => tray?.completed(result),
     });
     const listeners = [];
+    function system(kind, onBattery) {
+      data?.power(kind === 'wake' ? 'resume' : kind, onBattery);
+      if (kind === 'wake' || kind === 'clock') tray.refreshDay();
+      if (kind !== 'suspend' && visible()) main.webContents.send('window.navigate',{page:'sync'});
+    }
     if (!benchmark) {
       let quick;
       function quickSession() {
@@ -168,18 +165,16 @@ if (!pipe && app.isPackaged && !testing) {
       }
       tray = require('./tray.cjs')({ root, profile, icon, quickSession, data, openMain,
         current: () => main, visible, testing, contract, saver, resident });
-      for (const event of ['suspend','resume','on-ac','on-battery']) {
-        const handler = () => {
-          data?.power(event);
-          if (event === 'resume') tray.refreshDay();
-          if (event !== 'suspend' && visible()) main.webContents.send('window.navigate',{page:'sync'});
-        };
+      // One source of power events per mode. The resident also receives time changes.
+      if (!resident) for (const event of ['suspend','resume','on-ac','on-battery']) {
+        const handler = () => system(event === 'resume' ? 'wake' : event);
         powerMonitor.on(event,handler);
         listeners.push(() => powerMonitor.removeListener(event,handler));
       }
     }
     const startup = resident ? () => contract.error('UNAVAILABLE') : require('./startup.cjs')(app, testing, contract);
-    require('../ipc/index.cjs')(contract, () => main, openMain, data, tray, startup);
+    const preferences = require('./preferences.cjs')({profile, data, contract, testing});
+    require('../ipc/index.cjs')(contract, () => main, openMain, data, tray, startup, preferences);
     app.on('before-quit', event => {
       if (quitting) return;
       quitting = true;
@@ -190,9 +185,9 @@ if (!pipe && app.isPackaged && !testing) {
         data.close().finally(() => app.quit());
       }
     });
-    screen.on('display-removed', fit);
-    screen.on('display-metrics-changed', fit);
-    if (resident) resident.ready(tray.actions);
+    for (const event of ['display-added','display-removed','display-metrics-changed'])
+      screen.on(event, screensChanged);
+    if (resident) resident.ready({...tray.actions, system});
     else if (benchmark) await require('./bench.cjs')(openMain, profile);
     else if (testing && sampleOnly && process.env.TIMETRACE_IDLE_BENCH === '1')
       await require('./bench.cjs').resident(openMain,profile);

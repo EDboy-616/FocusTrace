@@ -5,6 +5,7 @@ const { createInterface } = require('node:readline');
 
 module.exports = function resident({ pipe, first, testing, profile, openMain, current }) {
   if (!/^\\\\\.\\pipe\\TimeTrace-041-\d+-\d+$/.test(pipe)) throw Error('无效的托盘连接');
+  let plan;
   let hooks, serial=0, idle, stopping=false, rect;
   const queue = [first];
   const socket = createConnection(pipe);
@@ -40,6 +41,17 @@ module.exports = function resident({ pipe, first, testing, profile, openMain, cu
   function dispatch(line) {
     if (stopping) return;
     if (line==='quit') return quit();
+    const system = /^system (suspend|wake|source|clock) (ac|battery)$/.exec(line);
+    if (system) {
+      hooks.system(system[1], system[2] === 'battery');
+      return;
+    }
+    if (line.startsWith('sync ') || line.startsWith('anchor ') || line==='join' || line==='denied') {
+      plan?.receive(line);
+      // A dispatched job may have overtaken an idle report in the pipe.
+      reportIdle();
+      return;
+    }
     const [seq,start,cmd,...args]=line.split(' ');
     if (!Number.isSafeInteger(+seq) || +seq<=serial || !Number.isSafeInteger(+start)) return;
     serial=+seq;
@@ -54,6 +66,8 @@ module.exports = function resident({ pipe, first, testing, profile, openMain, cu
         hooks.click(Math.min(300,Math.max(0,+start+300-Date.now())),rect);
         break;
       }
+      case 'tray-sync': hooks.sync(); break;
+      case 'pause': case 'resume': hooks.pause(cmd==='pause'); break;
       case 'dismiss': hooks.dismiss(); break;
       case 'settings': hooks.settings(); break;
       case 'main': openMain(); break;
@@ -62,6 +76,17 @@ module.exports = function resident({ pipe, first, testing, profile, openMain, cu
     reportIdle();
   }
   return {
+    createPlan(options) {
+      plan = require('./window-plan.cjs')(options, line => {
+        if (qa && process.env.TIMETRACE_QA_HANDOFF==='1' && line.startsWith('policy '))
+          qa.mark('policy', {visible:JSON.parse(line.slice(7)).visible});
+        if (!stopping) socket.write(line+'\n');
+      });
+      return plan;
+    },
+    cached() {
+      if (qa && process.env.TIMETRACE_QA_HANDOFF === '1') qa.mark('summary-cache');
+    },
     bounds:()=>rect,
     exit() { if (!stopping) socket.write('exit\n'); },
     ready(actions) {

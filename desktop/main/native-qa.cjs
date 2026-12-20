@@ -41,7 +41,9 @@ module.exports=function qaObserver(profile,current) {
       await wait(50);
     }
   }
-  const mainReady=w=>ready(w,'main',"!!document.querySelector('#screen .big[data-total],#explore:not([hidden]) > *')");
+  const content = '#screen .big[data-total],#explore:not([hidden]) > *' +
+    (process.env.TIMETRACE_QA_HANDOFF==='1' ? ',#screen .blankDay' : '');
+  const mainReady=w=>ready(w,'main',"!!document.querySelector('"+content+"')");
   app.on('browser-window-created',(_,w)=>{
     const quick=w.getTitle()==='时迹 · 速览';
     if(quick) card=w;
@@ -50,7 +52,10 @@ module.exports=function qaObserver(profile,current) {
         handoff(w);
         ready(w,'quick',"!document.querySelector('#content').hidden && !!document.querySelector('#amount').textContent");
       }
-      else mainReady(w);
+      else {
+        w.on('minimize',()=>mark('minimized'));
+        mainReady(w);
+      }
     });
     w.once('closed',()=>{if(card===w)card=null;mark(quick?'closed-card':'closed-main');});
   });
@@ -60,7 +65,7 @@ module.exports=function qaObserver(profile,current) {
     start(at,cmd){
       started=at;
       if(cmd==='main' && current()?.isVisible()) mainReady(current());
-      if(cmd==='settings') setImmediate(()=>{if(current())ready(current(),'settings',"!!document.querySelector('#settings[open]') && !document.querySelector('#runtimeSettings').hidden");});
+      if(cmd==='settings') setImmediate(()=>{if(current())ready(current(),'settings',"!!document.querySelector('#settings[open]') && !document.querySelector('#backgroundSettings').hidden");});
     },
     command(cmd){
       switch(cmd){
@@ -76,6 +81,15 @@ module.exports=function qaObserver(profile,current) {
             if (current()) ready(current(),which,'document.documentElement.dataset.page==="'+which+'" && '+(which==='apps'?
               "!!document.querySelector('.apProgram[aria-pressed=true]')":"!!document.querySelector('#screen .big[data-total]')"));
           }).catch(()=>mark('error'));
+          break;
+        }
+        case 'minimize': current()?.minimize(); break;
+        case 'sync-now': case 'background-on': {
+          if (process.env.TIMETRACE_QA_HANDOFF!=='1' || !/^http:\/\/127\.0\.0\.1:\d+$/.test(process.env.TIMETRACE_QA_AW)) break;
+          const request = cmd==='sync-now' ? 'timeTrace.sync.run()' :
+            'timeTrace.sync.setPreferences({key:"background",value:true})';
+          current()?.webContents.executeJavaScript(request)
+            .then(result=>mark(result.ok ? cmd : 'error')).catch(()=>mark('error'));
           break;
         }
         case 'crash':app.exit(3);break;

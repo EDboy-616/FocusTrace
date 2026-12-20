@@ -197,6 +197,7 @@ try {
     assert.equal((await api('sync.run')).error.code, 'FORBIDDEN');
     assert.ok(!existsSync(file) && !reads);
     await page.click('#settingsButton');
+    await page.click('#runtimeTab');
     await page.click('#sourceTrigger');
     await page.locator('.pickList [role=option]').first().click();
     await page.click('#doneSettings');
@@ -232,7 +233,11 @@ try {
     await page.click('#automatic');
     await page.waitForFunction(() => !document.querySelector('#automatic').disabled);
     assert.ok(await page.isVisible('#syncMinutes'));
+    await page.click('#backgroundTab');
+    await page.waitForSelector('#background:enabled');
     assert.ok(await page.isVisible('#background') && await page.isHidden('#desktopBattery'));
+    await page.click('#runtimeTab');
+    await page.waitForSelector('#automatic:enabled');
     const front = await api('sync.visible');
     assert.ok(front.data.automatic && !front.data.background && front.data.next > Date.now());
     assert.equal(reads, 2); // 手动同步未满一个周期
@@ -277,6 +282,7 @@ try {
     await page.waitForSelector('#screen .big');
     assert.ok(await page.evaluate(() => !reviewPage.privateSearch && !document.querySelector('.reviewTitle')));
     await page.click('#settingsButton');
+    await page.click('#runtimeTab');
     await page.click('#sourceTrigger');
     await page.locator('.pickList [role=option]').last().click();
     await page.click('#doneSettings');
@@ -286,7 +292,7 @@ try {
     await page.evaluate(()=>workspace.source(false));
     await page.waitForFunction(()=>!sample && !!data && !offline);
     await page.click('#settingsButton');
-    await page.click('#runtimeTab');
+    await page.click('#backgroundTab');
     await page.click('#trayMemoryTrigger');
     await page.locator('#trayMemoryTriggerPanel [role=option]').nth(0).click();
     await page.waitForTimeout(150);

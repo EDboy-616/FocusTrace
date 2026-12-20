@@ -445,7 +445,7 @@ function rail(list, l, r) {
     return `<i data-rank="${app.index}" data-tone="${sunAtlas.railTone(app.index)}"
       title="${title}${estimated ? ' · 估算' : ''}" style="${position(s, e)}"></i>`;
   });
-  return `<div class="rail" role="group" aria-label="使用时间线，可用左右方向键查看时段">
+  return `<div class="rail" ${bars.length > 150 ? 'data-dense ' : ''}role="group" aria-label="使用时间线，可用左右方向键查看时段">
     ${bars.join('')}${timelineSlots(l, r, position)}${nowLine(l, r)}</div>`;
 }
 function tickStep(l, r) {
@@ -469,6 +469,7 @@ function selectTrack(index) {
   if (zoom && !events.some((e) => e.key === selected && e.e > left && e.s < left + zoom)) offset = null;
 }
 function syncPlan(sync) {
+  if (sync.paused) return '同步已暂停';
   if (sync.automatic === false) return '自动同步已关闭';
   return (sync.background === false ? '打开时每 ' : '每 ') + (sync.minutes ?? 5) + ' 分钟同步';
 }
@@ -543,7 +544,21 @@ function emptyDay() {
   }
   return blankState(headline, note, action);
 }
+// A native drag can overlap a sync reply, icon update or minute boundary.
+let windowMoving = false, redrawAfterMove = false, refreshAfterMove = false;
+function setWindowMoving(moving) {
+  windowMoving = moving;
+  if (moving) return;
+  const draw = redrawAfterMove, read = refreshAfterMove;
+  redrawAfterMove = refreshAfterMove = false;
+  if (draw) render('silent');
+  if (read) refresh();
+}
 function render(reason = 'load', action) {
+  if (reason === 'silent' && windowMoving) {
+    redrawAfterMove = true;
+    return;
+  }
   if (['part','start','end','estimates'].includes(reason)) workspace.filterChanged();
   workspace.frame();
   dayMotion.update(reason, () => drawScreen(reason, action));
@@ -895,6 +910,10 @@ function readCurrent() {
 let refreshing, queued;
 function refresh() {
   if (document.hidden || sample) return;
+  if (windowMoving) {
+    refreshAfterMove = true;
+    return;
+  }
   updateClock();
   // 日期和时区变更要立即使旧请求与旧明细失效。
   if (zone !== browserZone() || lastToday !== today()) return readCurrent();
@@ -924,7 +943,11 @@ document.addEventListener('close', () => {
   }
 }, true);
 document.addEventListener('visibilitychange', refresh);
-window.addEventListener('focus', refresh);
+// Let Windows finish entering a drag before refreshing an inactive window.
+window.addEventListener('focus', () => {
+  if (window.timeTrace?.desktop) requestAnimationFrame(() => requestAnimationFrame(refresh));
+  else refresh();
+});
 window.addEventListener('pageshow', (event) => {
   if (event.persisted) refresh();
 });

@@ -18,15 +18,18 @@ struct Ui {
     process: Child,
     pipe: Pipe,
     retiring: bool,
+    plan: background::WindowPlan,
 }
 
 struct Resident {
     executable: PathBuf,
     ui: Option<Ui>,
     background: background::Background,
+    power: background::Power,
     serial: u64,
     reopen: Option<(String, u64)>,
     quitting: bool,
+    pending_sync: bool,
 }
 
 fn starts_window(action: &str) -> bool {
@@ -46,29 +49,53 @@ impl Resident {
             .duration_since(UNIX_EPOCH)
             .unwrap_or_default()
             .as_millis() as u64;
+        if action == "quit" {
+            self.quitting = true;
+        }
+        let event = self.power.event(action);
+        let action = if event.is_some() { "check" } else { action };
+        if event == Some("suspend") {
+            tray::schedule(None);
+        }
         let job = self.background.poll()?;
         let mut reschedule = job == Some(false);
         if let Some(ui) = &mut self.ui {
+            if let Some(kind) = event
+                && !ui.retiring
+                && !self.quitting
+            {
+                let source = if self.power.battery() {
+                    "battery"
+                } else {
+                    "ac"
+                };
+                ui.pipe.send(&format!("system {kind} {source}"))?;
+            }
             if let Ok(lines) = ui.pipe.poll(ui.process.id()) {
                 for line in lines {
                     if line == "exit" {
                         self.quitting = true;
                     }
+                    if !ui.retiring && !self.quitting {
+                        ui.plan.handle(&line, now, &self.power, &mut ui.pipe)?;
+                    }
                     // Ignore a stale idle report if a newer command is already in flight.
-                    if (self.quitting || idle_for(&line, self.serial)) && !ui.retiring {
+                    if (self.quitting || (!ui.plan.running && idle_for(&line, self.serial)))
+                        && !ui.retiring
+                    {
                         ui.pipe.send("quit")?;
                         ui.retiring = true;
                     }
                 }
+            }
+            if action == "check" && !ui.retiring && !self.quitting {
+                ui.plan.handle("check", now, &self.power, &mut ui.pipe)?;
             }
             if ui.process.try_wait()?.is_some() {
                 self.ui = None;
                 reschedule = true;
                 tray::ticking(false);
             }
-        }
-        if action == "quit" {
-            self.quitting = true;
         }
         if self.quitting {
             self.reopen = None;
@@ -83,6 +110,55 @@ impl Resident {
                 return Ok(true);
             }
             return Ok(false);
+        }
+        let retiring = self.ui.as_ref().is_some_and(|ui| ui.retiring);
+        if matches!(action, "dismiss" | "tray-sync" | "pause" | "resume") || self.pending_sync {
+            let menu = self
+                .background
+                .menu(job == Some(true) || self.ui.as_ref().is_some_and(|ui| ui.plan.running));
+            tray::menu_state(menu);
+            if matches!(action, "pause" | "resume") {
+                if !menu.local {
+                    return Ok(true);
+                }
+                let paused = action == "pause";
+                self.background.pause(paused)?;
+                if paused {
+                    self.pending_sync = false;
+                    tray::schedule(None);
+                }
+                if self.ui.is_none() {
+                    if job != Some(true) {
+                        self.background
+                            .schedule(&self.executable, now, &self.power)?;
+                    }
+                    return Ok(true);
+                }
+                if retiring {
+                    return Ok(true);
+                }
+            }
+            if action == "tray-sync" || (self.pending_sync && !retiring) {
+                self.pending_sync = false;
+                if self.power.sleeping || !menu.local || menu.paused || menu.busy {
+                    if reschedule && self.ui.is_none() {
+                        self.background
+                            .schedule(&self.executable, now, &self.power)?;
+                    }
+                    return Ok(true);
+                }
+                if retiring {
+                    self.pending_sync = true;
+                    return Ok(true);
+                }
+                if self.ui.is_none() {
+                    self.background.launch(&self.executable, true)?;
+                    if starts_window(action) {
+                        self.reopen = Some((action.to_owned(), now));
+                    }
+                    return Ok(true);
+                }
+            }
         }
         if job == Some(true) || self.ui.as_ref().is_some_and(|ui| ui.retiring) {
             if starts_window(action) {
@@ -99,7 +175,8 @@ impl Resident {
                 (a.as_str(), *time)
             } else {
                 if self.ui.is_none() && (reschedule || action != "tick") {
-                    self.background.schedule(&self.executable, now)?;
+                    self.background
+                        .schedule(&self.executable, now, &self.power)?;
                 }
                 return Ok(true);
             }
@@ -108,7 +185,8 @@ impl Resident {
         };
         if self.ui.is_none() && !starts_window(action) {
             if reschedule {
-                self.background.schedule(&self.executable, now)?;
+                self.background
+                    .schedule(&self.executable, now, &self.power)?;
             }
             return Ok(true);
         }
@@ -136,6 +214,7 @@ impl Resident {
                 process,
                 pipe,
                 retiring: false,
+                plan: background::WindowPlan::default(),
             });
             tray::ticking(true);
         }
@@ -170,11 +249,13 @@ fn run() -> Result<(), String> {
         .join(format!("TimeTrace-{channel}"));
     let mut host = Resident {
         background: background::Background::new(profile),
+        power: background::Power::default(),
         executable: folder.join("TimeTrace.exe"),
         ui: None,
         serial: 0,
         reopen: None,
         quitting: false,
+        pending_sync: false,
     };
     if !host.executable.is_file() {
         return Err("找不到界面程序，请保留完整的测试目录。".into());

@@ -250,22 +250,46 @@ const sunAtlas = (() => {
     const trigger = screen.querySelector('[data-sun-more]');
     if (trigger) expand(trigger, state);
   }
+  // 时间线重建后才重新索引。跨卡片移动只更新新旧高亮，避免逐段重算样式。
+  const highlights = new WeakMap();
   function link(tile) {
     const flow = screen.querySelector('.sunFlow');
     if (!flow) return;
-    flow.toggleAttribute('data-active', !!tile);
-    if (tile) flow.style.setProperty('--sunHighlight', 'var(--c' + tile.dataset.tone + ')');
-    for (const part of flow.querySelectorAll('.rail i')) {
-      const match = tile && (tile.hasAttribute('data-sun-more')
-        ? Number(part.dataset.rank) >= Number(tile.dataset.sunMore)
-        : part.dataset.rank === tile.dataset.app);
-      part.classList.toggle('sunMatch', !!match);
+    let state = highlights.get(flow);
+    if (!state) {
+      if (!tile) return;
+      const groups = new Map(), more = [];
+      for (const part of flow.querySelectorAll('.rail i')) {
+        const { rank, tone } = part.dataset;
+        if (!groups.has(rank)) groups.set(rank, []);
+        groups.get(rank).push(part);
+        if (tone === '4') more.push(part);
+      }
+      state = { groups, more, active: [] };
+      highlights.set(flow, state);
     }
+    const next = !tile ? [] : tile.hasAttribute('data-sun-more') ? state.more :
+      state.groups.get(tile.dataset.app) || [];
+    if (state.active === next) return;
+    flow.toggleAttribute('data-active', !!tile);
+    for (const part of state.active) {
+      part.classList.remove('sunMatch');
+      if (part.dataset.tone === '4') part.style.removeProperty('--sunHighlight');
+    }
+    for (const part of next) {
+      part.classList.add('sunMatch');
+      // 展开后的单个应用使用自己的颜色，合并时恢复灰色。
+      if (part.dataset.tone !== tile.dataset.tone)
+        part.style.setProperty('--sunHighlight', 'var(--c' + tile.dataset.tone + ')');
+    }
+    state.active = next;
   }
   function select(event) {
     const target = event.target.closest('.sunTile');
     if (!target || target.contains(event.relatedTarget)) return;
-    link(event.type === 'pointerout' || event.type === 'focusout' ? null : target);
+    const leaving = event.type === 'pointerout' || event.type === 'focusout';
+    if (leaving && event.relatedTarget?.closest?.('.sunTile')) return;
+    link(leaving ? null : target);
   }
   for (const event of ['pointerover', 'pointerout', 'focusin', 'focusout']) screen.addEventListener(event, select);
   screen.addEventListener('click', (e) => {

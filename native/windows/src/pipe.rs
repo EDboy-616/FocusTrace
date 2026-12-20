@@ -104,7 +104,7 @@ impl Pipe {
             lines.push(self.incoming[..i].to_owned());
             self.incoming.drain(..=i);
         }
-        if self.incoming.len() > 128 {
+        if self.incoming.len() > 256 {
             return Err(io::Error::other("oversized UI message"));
         }
         Ok(lines)

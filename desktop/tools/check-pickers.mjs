@@ -9,9 +9,20 @@ import { tmpdir } from 'node:os';
 const file = name => fileURLToPath(new URL('../dist/' + name, import.meta.url));
 const env = { ...process.env, TIMETRACE_QA:randomUUID().replaceAll('-',''), TIMETRACE_QA_DATA:'1',
   TIMETRACE_QA_AW:'http://127.0.0.1:0', TIMETRACE_BENCH:'0' };
-const app = await _electron.launch({executablePath:previewUi,env,cwd:tmpdir()});
+const app = await _electron.launch({executablePath:previewUi,args:['--tray'],env,cwd:tmpdir()});
 try {
-  const p = await app.firstWindow();
+  await app.evaluate(async ({app})=>{
+    await app.whenReady();
+    app.on('browser-window-created',(_,win)=>{
+      win.setOpacity(0);
+      win.setIgnoreMouseEvents(true);
+      win.setSkipTaskbar(true);
+      win.show=()=>win.showInactive();
+      win.focus=()=>{};
+    });
+    app.emit('second-instance',{},[]);
+  });
+  const p = await app.firstWindow({timeout:8000});
   p.setDefaultTimeout(4500);
   const errors = [];
   p.on('pageerror', e=>errors.push(e.message));
@@ -54,7 +65,7 @@ try {
   await p.waitForSelector('#screen .big');
   await click('#settingsButton');
   if(!await p.isChecked('#reduceMotion')) await click('#reduceMotion');
-  await click('#runtimeTab');
+  await click('#backgroundTab');
   await check('trayMemory');
   await p.keyboard.press('End');
   await cancel('trayMemory');
@@ -87,10 +98,10 @@ try {
         for(const [key,value] of Object.entries({theme,font}))
           document.querySelector('input[name='+key+'][value='+value+']').click();
       },[theme,font]);
-      await click('#appearanceTab');
+      await click('#runtimeTab');
       await check('source');
       await cancel('source');
-      await click('#runtimeTab');
+      await click('#backgroundTab');
       await check('trayMemory');
       assert.equal(await p.textContent(field),'保留 1 分钟');
       await cancel('trayMemory');
@@ -101,11 +112,13 @@ try {
   await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setContentSize(800,570));
   if(await p.isVisible('#partTrigger')) {await check('part');await cancel('part');}
   await click('#settingsButton');
+  await click('#runtimeTab');
   await click('#sourceTrigger');
   await click('#sourceTriggerPanel [role=option]:first-child');
   await click('#runtimeTab');
   await p.waitForSelector('#automatic:enabled');
   assert.ok(await p.isHidden('#syncMinutes'));
+  await click('#backgroundTab');
   await check('trayMemory');
   await click('#runtimeTab');
   assert.ok(await p.isHidden(list));
@@ -118,9 +131,11 @@ try {
     },theme);
     await p.waitForSelector('#automatic:enabled');
     await p.waitForTimeout(200);
+    await click('#backgroundTab');
     await check('trayMemory');
     await p.locator('#settings').screenshot({path:file('settings-'+theme+'.png'),scale:'css'});
     await cancel('trayMemory');
+    await click('#runtimeTab');
   }
   assert.deepEqual(errors,[]);
   console.log(count,'组桌面设置下拉菜单，键盘、取消、选中、禁用、切页、小窗口和空库均通过',[...opened]);

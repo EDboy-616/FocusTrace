@@ -11,18 +11,21 @@ import utils from 'playwright-core/lib/utilsBundle';
 
 const reference = new Map();
 const results = [];
-function compare(name, previous, next) {
+function compare(name, previous, next, titleHeight = 0) {
   const a = utils.PNG.sync.read(previous), b = utils.PNG.sync.read(next);
   assert.deepEqual([a.width,a.height], [b.width,b.height], name);
   let changed = 0, strong = 0;
-  for (let i = 0; i < a.data.length; i += 4) {
+  // v0.5.1 changes the 56 DIP title strip. Compare all content below it,
+  // including page navigation at the 1040 DIP test width. Quick view stays whole.
+  const offset = titleHeight * a.width * 4;
+  for (let i = offset; i < a.data.length; i += 4) {
     let delta = 0;
     for (let c = i; c < i + 4; c++) delta = Math.max(delta, Math.abs(a.data[c] - b.data[c]));
     if (delta) changed++;
     if (delta > 8) strong++;
   }
   // 允许字体和 SVG 边缘少量抗锯齿误差，同时报告所有逐像素差异。
-  assert.ok(strong / (a.width * a.height) <= 0.0005, name + ' 差异较大像素数 ' + strong);
+  assert.ok(strong / (a.width * (a.height - titleHeight)) <= 0.0005, name + ' 差异较大像素数 ' + strong);
   return changed;
 }
 
@@ -111,12 +114,90 @@ async function readCard(q,display,view,theme) {
   return {material:info.material, image};
 }
 
+// Test live palette changes with animations enabled, before the old 220 ms
+// interpolation could finish. Compare the actual foreground and chart tokens.
+async function checkColors(app,page) {
+  const fresh = app.waitForEvent('window',{timeout:5000});
+  await app.evaluate(({app})=>app.timeTraceQA.toggle());
+  const q=await fresh;
+  await q.waitForSelector('#amount');
+  const palette = () => {
+    const root = document.documentElement;
+    const css = getComputedStyle(root);
+    return [root.dataset.view,root.dataset.theme,root.dataset.skin,
+      ...['--ink','--canvas','--accent','--c0','--c1','--c2','--c3'].map(key=>css.getPropertyValue(key))];
+  };
+  const system = theme => app.evaluate(({nativeTheme},value)=>{nativeTheme.themeSource=value;},theme);
+  const compare = async (view,theme,skin) => {
+    await q.waitForFunction(([v,t,s])=>{
+      const a=document.documentElement.dataset;
+      return a.view===v && a.theme===t && a.skin===s;
+    },[view,theme,skin],{timeout:3000});
+    assert.deepEqual(await q.evaluate(palette),await page.evaluate(palette));
+  };
+  for (const view of 'abcd') {
+    await page.evaluate(v=>workspace.changeTheme(v),view);
+    for (const theme of ['light','dark']) for (const skin of ['auto','jade','blue','amber','violet']) {
+      const result=await page.evaluate(([t,s])=>{
+        document.querySelector('input[name=theme][value='+t+']').click();
+        document.querySelector('input[name=skin][value='+s+']').click();
+        const bg=getComputedStyle(document.body).backgroundColor;
+        const canvas=getComputedStyle(document.documentElement).getPropertyValue('--canvas').trim();
+        const rgb=canvas.slice(1).match(/../g).map(hex=>parseInt(hex,16)).join(', ');
+        return [bg==='rgb('+rgb+')',document.getAnimations().filter(a=>a.transitionProperty?.includes('color')).length];
+      },[theme,skin]);
+      assert.deepEqual(result,[true,0],view+'/'+theme+'/'+skin);
+      await compare(view,theme,skin);
+    }
+  }
+  await system('dark');
+  await page.evaluate(()=>document.querySelector('input[name=theme][value=system]').click());
+  await page.waitForFunction(()=>!document.documentElement.hasAttribute('data-recolor'));
+  await system('light');
+  await page.waitForFunction(()=>document.documentElement.dataset.theme==='light');
+  await compare('d','light','violet');
+  await page.evaluate(()=>document.querySelector('input[name=theme][value=light]').click());
+  await system('dark');
+  await page.waitForTimeout(250);
+  assert.equal((await page.evaluate(palette))[1],'light');
+  assert.equal((await q.evaluate(palette))[1],'light');
+  const closed=q.waitForEvent('close');
+  await q.keyboard.press('Escape');
+  await closed;
+  console.log('四主题 × 两种明暗 × 五种强调色即时应用，跟随系统和固定浅色均与速览一致');
+}
+
+// Exercise only the QA window. No global mouse input or desktop capture.
+async function checkMove(app,page) {
+  const edge = phase => app.evaluate(({BrowserWindow},phase) => {
+    const w = BrowserWindow.getAllWindows()[0];
+    w.webContents.send('window.navigate',{page:phase});
+    return [0x0231,0x0232].every(msg=>w.isWindowMessageHooked(msg));
+  },phase);
+  await page.evaluate(()=>dayMotion.settle(document.documentElement));
+  assert.ok(await edge('moving'));
+  await page.waitForFunction(()=>windowMoving);
+  const original = await page.locator('.sunTile').first().elementHandle();
+  await page.evaluate(()=>{for(let i=0;i<30;i++) render('silent');});
+  await page.waitForTimeout(500);
+  await app.evaluate(({BrowserWindow})=>{
+    const w = BrowserWindow.getAllWindows()[0], [x,y] = w.getPosition();
+    w.setPosition(x+18,y+12);
+    w.setPosition(x,y);
+  });
+  assert.ok(await original.evaluate(el=>el.isConnected && redrawAfterMove));
+  await edge('settled');
+  await page.waitForFunction(el=>!el.isConnected && !windowMoving && !redrawAfterMove,original);
+  await original.dispose();
+  console.log('移动窗口期间合并多次静默重绘，结束后恢复绘制');
+}
+
 async function check(version, baseline) {
   const folder=!baseline && process.env.TIMETRACE_STAGE==='1'?'../dist/candidate/v':'../dist/v';
   const executablePath = fileURLToPath(new URL(folder + version + '/win-unpacked/TimeTrace.exe',import.meta.url));
   const env = {...process.env, TIMETRACE_QA:randomUUID().replaceAll('-',''), TIMETRACE_QA_DATA:'0',
     TIMETRACE_BENCH:'0', TIMETRACE_IDLE_BENCH:'0'};
-  // Run the actual v0.4.1 UI path with a test parent. Native end-to-end tests
+  // Run the actual v0.5.1 UI path with a test parent. Native end-to-end tests
   // separately drive the real Windows callbacks without a debugger attached.
   let server;
   if(!baseline) {
@@ -179,7 +260,7 @@ async function check(version, baseline) {
           assert.deepEqual(main.effects,prior.main.effects,key + ' 动效关键帧或时序变化');
           assert.equal(card.material,prior.card.material,key);
           results.push({
-            key, effects:main.effects.length, material, mainPixels:compare(key,prior.image,image),
+            key, effects:main.effects.length, material, mainPixels:compare(key,prior.image,image,Math.ceil(56*display.scale)),
             quickPixels:compare(key,prior.card.image,card.image),
           });
         }
@@ -187,8 +268,10 @@ async function check(version, baseline) {
       console.log(version,display.scale,'倍屏，四主题、明暗与速览通过');
     }
     if (!baseline) {
+      await checkMove(app,page);
+      await checkColors(app,page);
       await page.click('#settingsButton');
-      await page.click('#runtimeTab');
+      await page.click('#backgroundTab');
       await page.waitForSelector('#retainTray:enabled');
       for (const selector of ['#memorySaver','#trayMemoryTrigger','#desktopStartup']) {
         assert.equal(await page.locator(selector).count(),1,selector);
@@ -204,7 +287,7 @@ async function check(version, baseline) {
   }
 }
 await check('0.4.0',true);
-await check('0.4.1',false);
+await check('0.5.1',false);
 assert.ok(results.length && results.length === reference.size);
 console.table(results);
 console.log(results.length * 2, '个画面对照通过。Pixels 列为各画面逐像素差异数。');

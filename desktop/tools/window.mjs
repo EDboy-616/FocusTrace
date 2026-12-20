@@ -185,7 +185,7 @@ async function lifecycle() {
   const wake = await state();
   assert.ok(wake.count === 1 && !wake.minimized && wake.visible);
   await click('#settingsButton');
-  await click('#runtimeTab');
+  await click('#backgroundTab');
   await page.uncheck('#retainTray');
   await click('#doneSettings');
   await resize(930, 650);

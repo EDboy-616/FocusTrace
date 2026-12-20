@@ -349,6 +349,11 @@ html:has(dialog[open]) { overflow: hidden; }
         color 0.22s,
         border-color 0.22s;
     }
+    &[data-recolor] :is(button, select, .choices span, .option [role='switch'], body,
+      #settings, .sheetHead, .sheetFoot, header, .modes),
+    &[data-recolor] .option [role='switch']::before {
+      transition-property: transform;
+    }
     /* 按下时只改变明暗，宽按钮和整行时间刻度不向中心收缩。 */
     button:active:not(:disabled) {
       opacity: 0.8;

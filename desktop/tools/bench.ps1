@@ -1,5 +1,5 @@
 ﻿$ErrorActionPreference = 'Stop'
-$exe = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../dist/v0.4.1/win-unpacked/TimeTrace.exe')).Path
+$exe = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../dist/v0.5.1/win-unpacked/TimeTrace.exe')).Path
 function Get-TraceCounters {
     Get-CimInstance -ClassName Win32_PerfRawData_PerfProc_Process -Filter "Name LIKE 'aw-%' OR Name LIKE 'TimeTrace%'"
 }

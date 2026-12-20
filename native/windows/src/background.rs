@@ -1,4 +1,4 @@
-//! Wake a single, short-lived data job when the UI process is absent.
+//! One deadline policy, with either an attached UI worker or a short-lived job.
 //! The database and the AW API remain exclusively in the existing JS service.
 use crate::tray;
 use serde_json::Value;
@@ -14,30 +14,193 @@ use windows_sys::Win32::System::{
     Threading::CREATE_NO_WINDOW,
 };
 
-fn battery() -> bool {
+// The resident is present even when the Electron power monitor is gone.
+// Only the random QA window can override the input from GetSystemPowerStatus.
+#[derive(Default)]
+pub struct Power {
+    pub sleeping: bool,
+    test_battery: Option<bool>,
+}
+impl Power {
+    pub fn battery(&self) -> bool {
+        self.test_battery.unwrap_or_else(system_battery)
+    }
+
+    pub fn event(&mut self, action: &str) -> Option<&'static str> {
+        match action {
+            "suspend" => {
+                self.sleeping = true;
+                Some("suspend")
+            }
+            "wake" => {
+                self.sleeping = false;
+                Some("wake")
+            }
+            "source" => Some("source"),
+            "clock" => Some("clock"),
+            "qa-battery" | "qa-ac" | "qa-system" => {
+                self.test_battery = match action {
+                    "qa-system" => None,
+                    _ => Some(action == "qa-battery"),
+                };
+                None
+            }
+            _ => None,
+        }
+    }
+}
+
+fn system_battery() -> bool {
     let mut status = SYSTEM_POWER_STATUS::default();
     unsafe { GetSystemPowerStatus(&mut status) != 0 && status.ACLineStatus == 0 }
 }
 
-// Missing or damaged preferences never enable synchronization.
+#[derive(Default)]
+struct Policy {
+    minutes: u64,
+    automatic: bool,
+    background: bool,
+    battery: bool,
+    blocked: bool,
+    visible: bool,
+    last: u64,
+}
+
+impl Policy {
+    fn read(p: &Value, blocked: bool, visible: bool) -> Option<Self> {
+        let minutes = p["minutes"].as_u64()?;
+        if !matches!(minutes, 1 | 5 | 15 | 30) {
+            return None;
+        }
+        Some(Self {
+            minutes,
+            automatic: p["automatic"] == true,
+            background: p["background"] == true,
+            battery: p["battery"] == true,
+            blocked,
+            visible,
+            last: p["lastStart"].as_u64().unwrap_or_default(),
+        })
+    }
+
+    fn can_run_hidden(&self, on_battery: bool) -> bool {
+        self.background && (!on_battery || self.battery)
+    }
+
+    // A task that spans sleep or a clock change counts as the wake-up run.
+    fn finish(&mut self, now: u64) -> bool {
+        if self.last > now || now - self.last >= self.minutes * 60000 {
+            self.last = now;
+            return true;
+        }
+        false
+    }
+
+    fn delay(&self, now: u64, on_battery: bool, opened: bool) -> Option<u32> {
+        let background = self.can_run_hidden(on_battery);
+        if self.blocked || !self.automatic || (!self.visible && !background) {
+            return None;
+        }
+        if self.last == 0 || self.last > now {
+            return Some(0);
+        }
+        let elapsed = now - self.last;
+        if opened && self.minutes == 1 && background && elapsed >= 15000 {
+            return Some(0);
+        }
+        Some((self.minutes * 60000).saturating_sub(elapsed) as u32)
+    }
+}
+
+// While Electron is attached the resident still owns DUE. Only the executor
+// changes. The pipe is ordered, so a manual request can join a dispatched job
+// even if its completion is already on the way back to the resident.
+#[derive(Default)]
+pub struct WindowPlan {
+    policy: Option<Policy>,
+    pub running: bool,
+}
+
+impl WindowPlan {
+    pub fn handle(
+        &mut self,
+        line: &str,
+        now: u64,
+        power: &Power,
+        pipe: &mut crate::Pipe,
+    ) -> io::Result<()> {
+        let manual = line == "manual";
+        if let Some(body) = line.strip_prefix("policy ") {
+            let p: Value = serde_json::from_str(body).unwrap_or(Value::Null);
+            self.policy = Policy::read(&p, p["blocked"] != false, p["visible"] == true);
+        } else if matches!(line, "finished" | "skipped") {
+            if !self.running {
+                return Ok(());
+            }
+            self.running = false;
+            if line == "finished" && self.policy.as_mut().is_some_and(|p| p.finish(now)) {
+                pipe.send(&format!("anchor {now}"))?;
+            }
+        } else if !matches!(line, "check" | "opened" | "manual") {
+            return Ok(());
+        }
+        let on_battery = power.battery();
+        let decision = if power.sleeping {
+            Decision::Wait(None)
+        } else {
+            self.decide(now, on_battery, line)
+        };
+        match decision {
+            Decision::Start => {
+                let kind = if manual {
+                    "manual"
+                } else if self
+                    .policy
+                    .as_ref()
+                    .is_some_and(|p| p.can_run_hidden(on_battery))
+                {
+                    "auto"
+                } else {
+                    "visible"
+                };
+                pipe.send(&format!("sync {now} {kind}"))?;
+                self.running = true;
+                tray::schedule(None);
+            }
+            Decision::Wait(ms) => tray::schedule(ms),
+        }
+        if manual {
+            pipe.send(if self.running { "join" } else { "denied" })?;
+        }
+        Ok(())
+    }
+
+    fn decide(&self, now: u64, on_battery: bool, reason: &str) -> Decision {
+        if self.running {
+            return Decision::Wait(None);
+        }
+        let Some(p) = &self.policy else {
+            return Decision::Wait(None);
+        };
+        if reason == "manual" && !p.blocked {
+            return Decision::Start;
+        }
+        match p.delay(now, on_battery, reason == "opened") {
+            Some(0) => Decision::Start,
+            delay => Decision::Wait(delay),
+        }
+    }
+}
+
+#[derive(Debug, PartialEq)]
+enum Decision {
+    Start,
+    Wait(Option<u32>),
+}
+
 fn delay(p: &Value, tray: &Value, now: u64, battery: bool) -> Option<u32> {
-    if p["automatic"] != true
-        || p["background"] != true
-        || tray["paused"] == true
-        || tray["sample"] == true
-        || (battery && p["battery"] != true)
-    {
-        return None;
-    }
-    let minutes = p["minutes"].as_u64()?;
-    if !matches!(minutes, 1 | 5 | 15 | 30) {
-        return None;
-    }
-    let prev = p["lastStart"]
-        .as_u64()
-        .filter(|v| *v <= now)
-        .unwrap_or_default();
-    Some((prev + minutes * 60000).saturating_sub(now) as u32)
+    Policy::read(p, tray["paused"] == true || tray["sample"] == true, false)?
+        .delay(now, battery, false)
 }
 
 fn json(file: PathBuf) -> Option<Value> {
@@ -61,23 +224,56 @@ impl Background {
             retry_after: None,
         }
     }
-    fn wait_ms(&self, now: u64) -> Option<u32> {
-        if !self.profile.join("data/events.db").is_file() {
+    fn state(&self) -> Option<Value> {
+        let mut state = json(self.profile.join("tray.json"))?;
+        if !state.is_null() && !state.is_object() {
+            return None;
+        }
+        let path = self.profile.join("paused.json");
+        if path.try_exists().ok()? {
+            state["paused"] = Value::Bool(json(path)?.as_bool()?);
+        }
+        Some(state)
+    }
+    pub fn menu(&self, busy: bool) -> tray::MenuState {
+        let Some(state) = self.state() else {
+            return tray::MenuState::default();
+        };
+        tray::MenuState {
+            local: self.profile.join("data/events.db").is_file() && state["sample"] != true,
+            paused: state["paused"] == true,
+            busy,
+        }
+    }
+    pub fn pause(&self, paused: bool) -> io::Result<()> {
+        // Only Rust writes this flag. Appearance saves cannot undo a tray action.
+        let temp = self.profile.join("paused.json.tmp");
+        fs::write(&temp, paused.to_string())?;
+        fs::rename(temp, self.profile.join("paused.json"))
+    }
+    fn wait_ms(&self, now: u64, power: &Power) -> Option<u32> {
+        if power.sleeping || !self.profile.join("data/events.db").is_file() {
             return None;
         }
         let prefs = json(self.profile.join("sync.json"))?;
-        let state = json(self.profile.join("tray.json"))?;
-        let wait = delay(&prefs, &state, now, battery())?;
+        let state = self.state()?;
+        let wait = delay(&prefs, &state, now, power.battery())?;
         // A wall-clock adjustment must never extend a failed launch's retry delay.
         let retry = self.retry_after.map_or(0, |t| {
             t.saturating_duration_since(Instant::now()).as_millis() as u32
         });
         Some(wait.max(retry))
     }
-    pub fn schedule(&mut self, exe: &Path, now: u64) -> io::Result<()> {
-        let wait = self.wait_ms(now);
+    pub fn schedule(&mut self, exe: &Path, now: u64, power: &Power) -> io::Result<()> {
+        let wait = self.wait_ms(now, power);
         if wait != Some(0) {
             tray::schedule(wait);
+            return Ok(());
+        }
+        self.launch(exe, false)
+    }
+    pub fn launch(&mut self, exe: &Path, manual: bool) -> io::Result<()> {
+        if self.child.is_some() {
             return Ok(());
         }
         // The next tick rechecks preferences, even after a failed start.
@@ -89,6 +285,7 @@ impl Background {
         let child = Command::new(exe)
             .env("ELECTRON_RUN_AS_NODE", "1")
             .arg(script)
+            .arg(if manual { "--manual" } else { "--scheduled" })
             .creation_flags(CREATE_NO_WINDOW)
             .spawn()?;
         self.child = Some(child);
@@ -101,8 +298,11 @@ impl Background {
         let Some(child) = &mut self.child else {
             return Ok(None);
         };
-        if child.try_wait()?.is_none() {
+        let Some(status) = child.try_wait()? else {
             return Ok(Some(true));
+        };
+        if status.success() {
+            self.retry_after = None;
         }
         self.child = None;
         tray::ticking(false);
@@ -125,5 +325,107 @@ mod tests {
             assert_eq!(delay(&p, &s, 160000, false), None);
         }
         assert_eq!(delay(&Value::Null, &Value::Null, 160000, false), None);
+    }
+
+    #[test]
+    fn timer_is_identical_with_or_without_a_window() {
+        for minutes in [1, 5, 15, 30] {
+            let p = json!({"automatic":true,"background":true,"battery":true,
+                "minutes":minutes,"lastStart":100000});
+            let plan = WindowPlan {
+                policy: Policy::read(&p, false, true),
+                running: false,
+            };
+            let due = 100000 + minutes * 60000;
+            for now in [100000, due - 1, due, due + 8000, 99000] {
+                let expected = match delay(&p, &Value::Null, now, true) {
+                    Some(0) => Decision::Start,
+                    wait => Decision::Wait(wait),
+                };
+                assert_eq!(plan.decide(now, true, "check"), expected);
+            }
+            assert_eq!(
+                plan.decide(114999, false, "opened"),
+                Decision::Wait(Some((due - 114999) as u32))
+            );
+            assert_eq!(
+                plan.decide(115000, false, "opened") == Decision::Start,
+                minutes == 1
+            );
+        }
+    }
+
+    #[test]
+    fn foreground_power_and_manual_gates() {
+        let mut plan = WindowPlan::default();
+        assert_eq!(plan.decide(100000, false, "manual"), Decision::Wait(None));
+        let p = json!({"automatic":true,"background":true,"minutes":1});
+        plan.policy = Policy::read(&p, false, false);
+        assert_eq!(plan.decide(100000, true, "opened"), Decision::Wait(None));
+        plan.policy.as_mut().unwrap().visible = true;
+        assert_eq!(plan.decide(100000, true, "check"), Decision::Start);
+        let fg = json!({"automatic":true,"background":false,"minutes":5});
+        plan.policy = Policy::read(&fg, false, false);
+        assert_eq!(plan.decide(100000, false, "check"), Decision::Wait(None));
+        plan.policy = Policy::read(&fg, false, true);
+        assert_eq!(plan.decide(100000, false, "check"), Decision::Start);
+        plan.policy.as_mut().unwrap().automatic = false;
+        assert_eq!(plan.decide(100000, false, "check"), Decision::Wait(None));
+        assert_eq!(plan.decide(100000, false, "manual"), Decision::Start);
+        plan.policy.as_mut().unwrap().blocked = true;
+        assert_eq!(plan.decide(100000, false, "manual"), Decision::Wait(None));
+        plan.policy = Policy::read(&p, false, true);
+        plan.running = true;
+        for reason in ["manual", "check", "opened"] {
+            assert_eq!(plan.decide(900000, false, reason), Decision::Wait(None));
+        }
+    }
+
+    #[test]
+    fn suspend_gates_window_commands_and_wake_obeys_the_power_source() {
+        let mut pipe = crate::Pipe::create(4242).unwrap();
+        let mut power = Power::default();
+        let mut plan = WindowPlan::default();
+        let p = json!({"automatic":true,"minutes":1,"background":true,
+            "blocked":false,"visible":false,"battery":false,"lastStart":1000});
+        power.event("suspend");
+        power.event("qa-ac");
+        for line in [format!("policy {p}").as_str(), "check", "manual", "opened"] {
+            plan.handle(line, 200000, &power, &mut pipe).unwrap();
+            assert!(!plan.running);
+        }
+        power.event("qa-battery");
+        power.event("wake");
+        plan.handle("check", 200000, &power, &mut pipe).unwrap();
+        assert!(!plan.running);
+        power.event("qa-ac");
+        plan.handle("check", 200000, &power, &mut pipe).unwrap();
+        assert!(plan.running);
+        power.event("suspend");
+        plan.handle("finished", 500000, &power, &mut pipe).unwrap();
+        power.event("wake");
+        for _ in 0..2 {
+            plan.handle("check", 500001, &power, &mut pipe).unwrap();
+            assert!(!plan.running);
+        }
+        plan.handle("check", 560000, &power, &mut pipe).unwrap();
+        assert!(plan.running);
+    }
+
+    #[test]
+    fn late_completion_counts_as_the_wake_up_run() {
+        let mut p = Policy {
+            automatic: true,
+            background: true,
+            minutes: 1,
+            last: 100000,
+            ..Default::default()
+        };
+        assert!(!p.finish(100700));
+        assert_eq!(p.delay(100700, false, false), Some(59300));
+        for now in [800000, 90000] {
+            assert!(p.finish(now));
+            assert_eq!(p.delay(now, false, true), Some(60000));
+        }
     }
 }

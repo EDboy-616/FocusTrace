@@ -1,7 +1,8 @@
 const { app, BrowserWindow, Tray, Menu, ipcMain, screen, nativeImage, nativeTheme } = require('electron');
 const { join } = require('node:path');
 const { existsSync } = require('node:fs');
-const { read, save } = require('./layout.cjs');
+const { ttl } = require('../workers/summary-cache.cjs');
+const { read, save, place } = require('./layout.cjs');
 const { chooseMaterial, applyMaterial } = require('./material.cjs');
 const position = require('./position.cjs');
 const url = 'timetrace://app/quick.html';
@@ -12,6 +13,8 @@ module.exports = function createTray({ root, profile, icon, quickSession, data, 
   const saved = read(file);
   const prefs = { retain: saved?.retain !== false, memory: ['fast','low'].includes(saved?.memory) ? saved.memory : 'balanced',
     notified: !!saved?.notified, paused: !!saved?.paused, saver };
+  const flag = join(profile,'paused.json');
+  if (resident && existsSync(flag)) prefs.paused = read(flag) !== false;
   data?.pause(prefs.paused);
   const tray = resident ? null : new Tray(nativeImage.createFromPath(icon));
   let sample = !data || !existsSync(join(profile,'data/events.db'));
@@ -60,27 +63,34 @@ module.exports = function createTray({ root, profile, icon, quickSession, data, 
   function key() {
     return [revision, new Date().toDateString(), Intl.DateTimeFormat().resolvedOptions().timeZone].join('/');
   }
+  function fresh() {
+    const now = Date.now();
+    return cache?.key === key() && (sample || (now >= cache.created && now-cache.created < ttl));
+  }
   function payload() {
     return { ...style, material, sample, paused: !sample && prefs.paused,
-      summary: cache?.key === key() ? cache.value : null };
+      summary: fresh() ? cache.value : null };
   }
   function update() {
     if (quick && !quick.isDestroyed()) quick.webContents.send('quick.change', payload());
   }
   async function summary() {
     const token = key();
-    if (cache?.key === token) return payload();
+    if (fresh()) return payload();
     if (inFlight?.key === token) return inFlight.promise;
     const promise = (async () => {
-      let value;
+      let value, created = Date.now();
       if (sample) value = example();
       else {
         const result = await data.request('records.getSummary', {
           timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, estimates: style.estimates,
         });
-        if (result.ok) value = result.data;
+        if (result.ok) {
+          value = result.data;
+          created = result.cachedAt ?? created;
+        }
       }
-      if (value && token === key()) cache = { key: token, value };
+      if (value && token === key()) cache = { key: token, value, created };
       return payload();
     })();
     inFlight = { key: token, promise };
@@ -103,9 +113,12 @@ module.exports = function createTray({ root, profile, icon, quickSession, data, 
     const reset = sample !== (!data || demo) || style.estimates !== input.estimates;
     sample = !data || demo;
     data?.sample(sample);
+    const previousTheme = style.theme;
     followSystem = input.system === true;
     style = Object.fromEntries(Object.keys(allowed).map(k => [k,input[k]]));
     style.estimates = input.estimates;
+    if (followSystem) style.theme = nativeTheme.shouldUseDarkColors ? 'dark' : 'light';
+    if (previousTheme !== style.theme && quick && !quick.isDestroyed()) surface();
     if (typeof input.retain === 'boolean' && ['low','balanced','fast'].includes(input.memory)) {
       prefs.retain = input.retain;
       prefs.memory = input.memory;
@@ -132,9 +145,7 @@ module.exports = function createTray({ root, profile, icon, quickSession, data, 
   const bounds = () => resident ? (resident.bounds() || {}) : tray.getBounds();
   function placement(icon) {
     const rect = icon?.width && icon.height ? icon : bounds();
-    const cursor = screen.getCursorScreenPoint();
-    const display = rect.width && rect.height ? screen.getDisplayMatching(rect) : screen.getDisplayNearestPoint(cursor);
-    return position(display.workArea, rect, cursor);
+    return position.placement(screen, rect, screen.getCursorScreenPoint());
   }
   function toggle(guard = 0, trayBounds) {
     clearTimeout(single);
@@ -142,8 +153,9 @@ module.exports = function createTray({ root, profile, icon, quickSession, data, 
     if (quick) return destroyQuick();
     data?.refreshOnOpen();
     const revealAt = performance.now() + guard;
+    const target = placement(trayBounds);
     const win = quick = new BrowserWindow({
-      ...placement(trayBounds), frame: false, show: false, skipTaskbar: true, alwaysOnTop: true,
+      ...target, frame: false, show: false, skipTaskbar: true, alwaysOnTop: true,
       resizable: false, minimizable: false, maximizable: false, fullscreenable: false,
       title: '时迹 · 速览', icon, backgroundColor: style.theme === 'dark' ? '#191e24' : '#f7f9f7',
       webPreferences: { session: quickSession(), sandbox: true, contextIsolation: true,
@@ -181,11 +193,15 @@ module.exports = function createTray({ root, profile, icon, quickSession, data, 
         win.show();
         win.focus();
         interval = setInterval(() => {
-          if (cache?.key !== key()) summary().then(update).catch(update);
+          if (!fresh()) summary().then(update).catch(update);
         }, 15000);
       }, delay);
     }
-    win.once('ready-to-show', () => { painted = true; scheduleShow(); });
+    win.once('ready-to-show', () => {
+      place(win,{bounds:target,minWidth:1,minHeight:1});
+      painted = true;
+      scheduleShow();
+    });
     win.webContents.ipc.once('quick.ready', event => {
       if (event.senderFrame !== win.webContents.mainFrame || event.senderFrame.url !== url) return;
       prepared = true;
@@ -207,9 +223,10 @@ module.exports = function createTray({ root, profile, icon, quickSession, data, 
     else return contract.error('INVALID_ARGUMENT');
     return contract.ok({});
   });
-  function pause() {
-    if (sample) return;
-    data.pause(prefs.paused = !prefs.paused);
+  function pause(value) {
+    if (!data || (sample && !resident)) return;
+    prefs.paused = typeof value === 'boolean' ? value : !prefs.paused;
+    data.pause(prefs.paused);
     save(file,prefs);
     tip();
     update();
@@ -250,10 +267,11 @@ module.exports = function createTray({ root, profile, icon, quickSession, data, 
   if (testing) app.timeTraceQA = { tray, toggle, menu, bounds: () => placement(), summary, sync, pause };
 
   return {
-    actions: { click, dismiss:destroyQuick, settings:()=>send({page:'settings'}), busy:()=>data?.busy() },
+    actions: { click, sync, pause, dismiss:destroyQuick, settings:()=>send({page:'settings'}), busy:()=>data?.busy() },
     appearance: () => ({ ...style, material }),
     demo: () => sample, settings, release,
-    refreshDay() { if (!closing && cache?.key !== key()) invalidate(); },
+    visibilityChanged: () => data?.visibilityChanged(),
+    refreshDay() { if (!closing && !fresh()) invalidate(); },
     completed(result) {
       if (closing || sample) return;
       invalidate();

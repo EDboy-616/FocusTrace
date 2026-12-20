@@ -9,10 +9,6 @@
   const minutes = [...panel.querySelectorAll('[data-minutes]')];
   const message = $('#serviceMessage');
   const local = window.timeTrace?.mode === 'local';
-  if (window.timeTrace?.desktop) {
-    $('#runtimeTab').textContent = '托盘与同步';
-    panel.setAttribute('aria-label','托盘与同步');
-  }
   if (local) {
     const background = $('#background').closest('label');
     background.querySelector('small').textContent = '窗口最小化或隐藏到托盘后，仍按上面的间隔同步。';
@@ -78,7 +74,8 @@
   // 由服务决定何时同步。临近计划时在到期后复查，运行中短暂跟进，空闲时兼顾其他窗口的操作。
   function plan() {
     clearTimeout(timer);
-    if (paused() || checking) return;
+    // Rust 常驻版由托盘统一排期，完成时会通知窗口，页面不再轮询到期时间。
+    if (paused() || checking || window.timeTrace?.desktop?.prototype) return;
     const wait = status?.syncing ? 1000 :
       status?.automatic && Number.isFinite(status.next) ? status.next - Date.now() + 250 : 30000;
     timer = setTimeout(visible, Math.min(30000, Math.max(500, wait)));
@@ -96,6 +93,7 @@
     const sync = status?.sync;
     const locked = !!pending || !available;
     $('#serviceOptions').hidden = !available;
+    if (window.timeTrace?.desktop && !sampleOnly) $('#sourceTrigger').disabled = !!pending;
     $('#reloadService').disabled = !!pending;
     $('#chooseSource').hidden = sampleOnly || !sample;
     $('#syncNow').hidden = sample;
@@ -107,8 +105,21 @@
     $('#serviceTime').textContent = sampleOnly ? '当前版本只展示示例，不会读取本机记录。' :
       sample ? '切换到本机记录后，可以设置自动同步。' :
       !available ? (loading ? '' : local ? '请稍后刷新再试。' : '请先启动时迹，再刷新。') :
-      status.paused ? '右键单击时迹托盘图标，选择「恢复同步」。' :
+      status.paused ? 'ActivityWatch 仍在采集。右键单击托盘图标，选择「恢复同步」后可补入记录。' :
       (sync.ok === false ? '上次同步未完成' : sync.at ? '记录更新到 ' + clockText(sync.at) : '暂无同步记录');
+    if (window.timeTrace?.desktop && $('#backgroundSettings')) {
+      $('#backgroundOptions').hidden = !available || !status.automatic;
+      $('#powerHint').textContent = sample ? '正在查看示例数据，后台同步已停用。' :
+        !available ? (loading ? '正在读取电源策略…' : '暂时无法读取同步策略。') :
+        !status.automatic ? '在「数据与同步」开启自动同步后，可设置后台和电池策略。' :
+        status.paused ? '同步已暂停。可从托盘菜单恢复。' :
+        status.onBattery ? '当前使用电池供电。' : '当前已接通电源。';
+      $('#awState').textContent = !available ? '' : sync.missing ? '未找到完整的窗口或空闲记录，请检查 ActivityWatch 采集器。' :
+        sync.stale ? '采集记录暂未更新，请检查 ActivityWatch 是否在运行。' :
+        sync.ok === false ? '上次未能同步，请检查 ActivityWatch 和本机连接后重试。' :
+        sync.ok ? '上次已从 ActivityWatch 读取记录。' : '尚未确认 ActivityWatch 连接，可点击「立即同步」检查。';
+      $('#powerMessage').textContent = message.textContent;
+    }
     if (!available) return;
     $('#nextSync').textContent = status.paused ? '已暂停' : !status.automatic ? '仅手动同步' : status.syncing ? '' :
       local && status.background && status.onBattery && !status.battery ? '电池供电，仅查看时同步' :
@@ -184,23 +195,27 @@
     }
   }
 
-  function switchPage(runtime) {
+  function switchPage(tab) {
     pickers.close();
-    $('#appearanceTab').setAttribute('aria-pressed', !runtime);
-    $('#runtimeTab').setAttribute('aria-pressed', runtime);
-    $('#displaySettings').hidden = $('#resetSettings').hidden = runtime;
-    panel.hidden = !runtime;
-    $('#reloadService').hidden = !runtime || sample;
-    if (runtime) {
-      panel.scrollTop = 0;
-      change('status');
+    for (const button of sheet.querySelectorAll('.settingsPages button')) {
+      const active = button === tab;
+      button.setAttribute('aria-pressed',active);
+      const body = document.getElementById(button.getAttribute('aria-controls'));
+      body.hidden = !active;
+      if (active) body.scrollTop = 0;
     }
+    $('#resetSettings').hidden = tab.id !== 'appearanceTab';
+    const service = tab.id === 'runtimeTab' || tab.id === 'backgroundTab';
+    $('#reloadService').hidden = !service || sample;
+    if (service) change('status');
   }
-  $('#settingsButton').addEventListener('click', () => switchPage(false));
-  $('#appearanceTab').onclick = () => switchPage(false);
-  $('#runtimeTab').onclick = () => switchPage(true);
+  $('#settingsButton').addEventListener('click', () => switchPage($('#appearanceTab')));
+  $('.settingsPages').addEventListener('click', event => {
+    const tab = event.target.closest('button');
+    if (tab) switchPage(tab);
+  });
   $('#chooseSource').onclick = () => {
-    switchPage(false);
+    if (!window.timeTrace?.desktop) switchPage($('#appearanceTab'));
     const trigger = $('#sourceTrigger');
     trigger.focus();
     trigger.click();
@@ -229,11 +244,11 @@
         Number.isFinite(result.next) && result.next - result.minutes * 60000 >= started;
       const reconnected = previous && !status;
       observe(result, ran || reconnected);
-      if (sheet.open && !panel.hidden) show();
+      if (sheet.open && (!panel.hidden || $('#backgroundSettings')?.hidden === false)) show();
     } catch {
       if (!stale()) {
         status = null;
-        if (sheet.open && !panel.hidden) show();
+        if (sheet.open && (!panel.hidden || $('#backgroundSettings')?.hidden === false)) show();
       }
     } finally {
       checking = false;
@@ -244,6 +259,13 @@
   document.addEventListener('visibilitychange', visible);
   window.addEventListener('focus', visible);
   window.addEventListener('popstate', visible);
-  $('#source').addEventListener('change', visible);
+  $('#source').addEventListener('change', () => {
+    if (sheet.open && !panel.hidden) {
+      status = null;
+      $('#reloadService').hidden = sample;
+      change('status');
+    }
+    visible();
+  });
   visible();
 })();

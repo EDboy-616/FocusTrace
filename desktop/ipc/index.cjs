@@ -1,11 +1,12 @@
 const { ipcMain } = require('electron');
 const { entry, asset } = require('../main/assets.cjs');
 
-module.exports = function register(contract, current, openMain, data, tray, startup) {
+module.exports = function register(contract, current, openMain, data, tray, startup, preferences) {
   ipcMain.on('window.appearance', (event, dark) => {
     const win = current();
     if (win && event.sender === win.webContents && event.senderFrame === win.webContents.mainFrame &&
         asset(event.senderFrame.url) === asset(entry) && typeof dark === 'boolean') {
+      win.setBackgroundColor(dark ? '#101318' : '#f7f9f7');
       win.setTitleBarOverlay({ color: '#00000000', symbolColor: dark ? '#eef2f7' : '#22312b', height: 56 });
     }
   });
@@ -14,6 +15,18 @@ module.exports = function register(contract, current, openMain, data, tray, star
     if (!web || event.sender !== web || !event.senderFrame || event.senderFrame !== web.mainFrame ||
         asset(event.senderFrame.url) !== asset(entry) || !tray) return contract.error('FORBIDDEN');
     return startup(value);
+  });
+  ipcMain.handle('window.preferences', async (event, action) => {
+    const win = current(), frame = event.senderFrame;
+    if (!win || !tray || event.sender !== win.webContents || !frame || frame !== win.webContents.mainFrame ||
+        asset(frame.url) !== asset(entry)) return contract.error('FORBIDDEN');
+    try {
+      return await preferences(win, action, new URL(frame.url).searchParams.has('demo') || tray.demo());
+    } catch {
+      return contract.error('DATA_UNAVAILABLE');
+    } finally {
+      tray.release();
+    }
   });
   ipcMain.handle('window.desktop', (event, prefs) => {
     const win = current();

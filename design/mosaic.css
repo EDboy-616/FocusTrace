@@ -390,12 +390,15 @@ strong.sunBrief { display: none; }
 }
 @media (prefers-reduced-motion: no-preference) {
   /* 记录密集时直接高亮，避免鼠标划过卡片就生成几百个透明度动画。 */
-  :root:not([data-motion='reduce']) .sunFlow .rail:not(:has(> i:nth-child(151))) i {
+  :root:not([data-motion='reduce']) .sunFlow .rail:not([data-dense]) i {
     transition: opacity 135ms ease-out, background-color 135ms ease-out;
+  }
+  :root[data-recolor]:not([data-motion='reduce']) .sunFlow .rail:not([data-dense]) i {
+    transition-property: opacity;
   }
 }
 .sunFlow[data-active] .rail i { opacity: 0.13; }
-.sunFlow[data-active] .rail i.sunMatch { background: var(--sunHighlight); opacity: 1; }
+.sunFlow[data-active] .rail i.sunMatch { background: var(--sunHighlight, var(--pigment)); opacity: 1; }
 .sunPhases {
   container: sunPhases / inline-size;
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));

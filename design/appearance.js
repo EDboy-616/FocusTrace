@@ -28,12 +28,24 @@ const appearance = (() => {
     prefs[key] = values.includes(saved) ? saved : values[0];
   }
 
+  let restore;
   function apply() {
-    html.dataset.theme = prefs.theme === 'system' ? (colorScheme.matches ? 'dark' : 'light') : prefs.theme;
-    html.dataset.skin = prefs.skin;
-    html.dataset.font = prefs.font;
-    html.dataset.motion = reduced.matches ? 'reduce' : prefs.motion;
-    if (html.dataset.motion === 'reduce') {
+    const theme = prefs.theme === 'system' ? (colorScheme.matches ? 'dark' : 'light') : prefs.theme;
+    const motion = reduced.matches ? 'reduce' : prefs.motion;
+    const current = html.dataset;
+    // 仅换色的这一帧跳过逐个控件的颜色插值，图表动效和交互反馈照常。
+    if (current.theme && (theme !== current.theme || current.skin !== prefs.skin)) {
+      current.recolor = '';
+      cancelAnimationFrame(restore);
+      restore = requestAnimationFrame(() => {
+        restore = requestAnimationFrame(() => { delete current.recolor; });
+      });
+    }
+    const finish = motion === 'reduce' && motion !== current.motion;
+    const next = { theme, skin:prefs.skin, font:prefs.font, motion, scheme:prefs.theme };
+    for (const [key,value] of Object.entries(next))
+      if (current[key] !== value) current[key] = value;
+    if (finish) {
       document.getElementById('settings')?.classList.remove('opening');
       document.getAnimations().forEach((a) => a.finish());
     }

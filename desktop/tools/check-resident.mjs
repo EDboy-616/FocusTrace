@@ -112,7 +112,7 @@ try {
   p.setDefaultTimeout(6500);
   await p.waitForSelector('#screen .big');
   await p.click('#settingsButton');
-  await p.click('#runtimeTab');
+  await p.click('#backgroundTab');
   await p.waitForSelector('#desktopBattery:enabled');
   assert.ok(await p.isChecked('#background'));
   assert.deepEqual(await p.evaluate(()=>timeTrace.desktop.startup('bad')),{ok:false,error:{code:'INVALID_ARGUMENT'}});
@@ -126,7 +126,7 @@ try {
   await p.waitForSelector('#desktopStartup:not(:checked):enabled');
   await p.click('#desktopBattery');
   await p.waitForSelector('#desktopBattery:enabled');
-  assert.equal(await p.textContent('#serviceMessage'),'同步设置已保存。');
+  assert.equal(await p.textContent('#powerMessage'),'同步设置已保存。');
   await a.evaluate(({powerMonitor})=>powerMonitor.emit('on-battery'));
   await p.waitForFunction(()=>document.querySelector('#nextSync').textContent.includes('电池'));
   await a.evaluate(({powerMonitor})=>powerMonitor.emit('on-ac'));

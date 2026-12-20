@@ -56,7 +56,7 @@
   async function publish(write = false) {
     const token = ++seq;
     const { view, theme, motion, skin, font } = root.dataset;
-    const result = await api.update({ view, theme, motion, skin, font, system: read('theme') === 'system',
+    const result = await api.update({ view, theme, motion, skin, font, system: root.dataset.scheme === 'system',
       estimates: estimateSwitch.checked, ...(write ? { retain:retain.checked, memory:memory.value, saver:saver.checked } : {}) });
     if (seq !== token || !result.ok) return;
     retain.disabled = false;
@@ -71,14 +71,16 @@
   }
   panel.onchange = () => { reflect(); publish(true); };
   new MutationObserver(() => publish()).observe(root, { attributes:true,
-    attributeFilter:['data-view','data-theme','data-skin','data-font','data-motion'] });
+    attributeFilter:['data-view','data-theme','data-scheme','data-skin','data-font','data-motion'] });
   for (const el of [estimateSwitch,$('#source')]) el.addEventListener('change',() => publish());
   window.addEventListener('popstate', () => publish());
   const stop = api.listen(({page,key}) => {
-    if (page === 'settings') {
+    if (page === 'moving' || page === 'settled') {
+      setWindowMoving(page === 'moving');
+    } else if (page === 'settings') {
       for (const d of document.querySelectorAll('dialog[open]')) d.close();
       $('#settingsButton').click();
-      $('#runtimeTab').click();
+      $('#backgroundTab').click();
     } else if (page === 'sync') {
       window.dispatchEvent(new Event('timetrace-sync'));
       refresh();

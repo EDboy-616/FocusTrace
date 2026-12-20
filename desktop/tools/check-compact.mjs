@@ -74,7 +74,7 @@ try {
   await system('light');
   await page.evaluate(()=>document.querySelector('input[name="theme"][value="system"]').click());
   await page.click('#settingsButton');
-  await page.click('#runtimeTab');
+  await page.click('#backgroundTab');
   await page.click('#trayMemoryTrigger');
   await page.locator('#trayMemoryTriggerPanel [role=option]').nth(0).click();
   await wait(140);

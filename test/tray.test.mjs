@@ -85,3 +85,14 @@ test('23/25 小时日按照当地时钟分桶，回拨小时计两次，空白�
   }
   assert.equal(summary.summarize({events:[]},{events:[]}).total,0);
 });
+
+test('角落速览以任务栏方向为准，失效的图标坐标回退到指针所在屏幕',()=>{
+  const left={bounds:{x:-1707,y:-343,width:1707,height:1067},workArea:{x:-1707,y:-343,width:1707,height:1019}};
+  const primary={bounds:{x:0,y:0,width:1920,height:1080},workArea:{x:48,y:0,width:1872,height:1080}};
+  const screen={getDisplayMatching:()=>left,getDisplayNearestPoint:()=>primary};
+  const cursor={x:50,y:1078};
+  assert.deepEqual(bounds.placement(screen,{x:-18,y:690,width:16,height:24},cursor),
+    {x:-346,y:370,width:336,height:296});
+  assert.deepEqual(bounds.placement(screen,{x:-5180,y:800,width:20,height:20},cursor),
+    {x:58,y:774,width:336,height:296});
+});

@@ -3,8 +3,8 @@
 const { join } = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { appendFileSync, readFileSync, renameSync, writeFileSync, existsSync } = require('node:fs');
-const { databaseFile } = require('./storage.cjs');
-const start=Date.now();
+const { acquireWriter } = require('./storage.cjs');
+let start=Date.now();
 const id=process.env.TIMETRACE_QA;
 const qa=/^[a-f0-9]{32}$/.test(id || '');
 const profile=join(process.env.LOCALAPPDATA,qa ? 'TimeTrace-QA-'+id : 'TimeTrace-Prototype041');
@@ -18,13 +18,27 @@ const log=event=>{
 async function run(){
   if (!process.versions.electron || process.env.ELECTRON_RUN_AS_NODE!=='1' ||
       (qa && process.env.TIMETRACE_QA_DATA!=='1')) return;
-  const dbFile=databaseFile(profile,true);
-  const prefs=JSON.parse(readFileSync(settings,'utf8'));
+  const writer = acquireWriter(profile, true);
+  let clean = false;
+  try {
+    start = Date.now();
+    await runLocked(writer.file);
+    clean = true;
+  } finally { writer.release(clean); }
+}
+
+async function runLocked(dbFile) {
+  const manual = process.argv[2] === '--manual';
+  const prefs=existsSync(settings) ? JSON.parse(readFileSync(settings,'utf8')) :
+    {automatic:false,background:false,battery:false,minutes:5};
   const file=join(profile,'tray.json');
   const tray=existsSync(file)?JSON.parse(readFileSync(file,'utf8')):{};
-  if (prefs.automatic!==true || prefs.background!==true || tray.paused || tray.sample ||
-      ![1,5,15,30].includes(prefs.minutes)) return;
-  if (Number.isSafeInteger(prefs.lastStart) && start>=prefs.lastStart &&
+  const flag=join(profile,'paused.json');
+  const paused=existsSync(flag) ? JSON.parse(readFileSync(flag,'utf8')) !== false : tray.paused;
+  if (paused || tray.sample) return;
+  if (!manual && (prefs.automatic!==true || prefs.background!==true ||
+      ![1,5,15,30].includes(prefs.minutes))) return;
+  if (!manual && Number.isSafeInteger(prefs.lastStart) && start>=prefs.lastStart &&
       start-prefs.lastStart<prefs.minutes*60000) return;
   log('start');
   if (qa) process.env.AW_BASE=process.env.TIMETRACE_QA_AW || 'http://127.0.0.1:0';
@@ -41,7 +55,13 @@ async function run(){
     const service=createDataService(db,{read});
     const lastSync=await service.sync({warmIcons:false});
     await service.drain();
-    writeFileSync(settings+'.tmp',JSON.stringify({...prefs,lastStart:start,lastSync}));
+    const { localDate } = await load('aw-importer/calendar.mjs');
+    const { summarize } = require('../shared/contracts/summary.cjs');
+    require('./summary-cache.cjs').warmSummary(profile, service, localDate, summarize, tray.appearance?.estimates === true);
+    // A read spanning a long sleep or a backward clock change already counts
+    // as the wake-up job. Keep the original cadence on ordinary completion.
+    const lastStart = require('../main/window-plan.cjs').anchor(start, Date.now(), prefs.minutes);
+    writeFileSync(settings+'.tmp',JSON.stringify({...prefs,lastStart,lastSync}));
     renameSync(settings+'.tmp',settings);
   } finally { db.close(); }
   log('finish');

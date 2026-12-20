@@ -1,10 +1,10 @@
 const { utilityProcess } = require('electron');
 const { join } = require('node:path');
 const { writeFileSync, renameSync } = require('node:fs');
+const { readSummary } = require('../workers/summary-cache.cjs');
 const { read } = require('./layout.cjs');
 
 module.exports = function createDesktopData({ profile, root, helper, contract, testing, visible, completed, powerMonitor, resident }) {
-  const { createPlan } = require(join(root, 'src/schedule.cjs'));
   const { ok, error } = contract;
   let draining, paused = false;
   let child, serial = 0, closing = false;
@@ -37,7 +37,7 @@ module.exports = function createDesktopData({ profile, root, helper, contract, t
         requests.delete(id);
         resolve(result);
       };
-      const timer = setTimeout(() => finish(error('TIMEOUT')), method === 'sync.run' ? 90000 : 20000);
+      const timer = setTimeout(() => finish(error('TIMEOUT')), method === 'sync.run' || method === 'storage.backup' ? 90000 : 20000);
       requests.set(id, finish);
       try { child.postMessage({ id, method, input }); }
       catch { finish(error('DATA_UNAVAILABLE')); }
@@ -46,23 +46,20 @@ module.exports = function createDesktopData({ profile, root, helper, contract, t
 
   const path = join(profile, 'sync.json');
   const prefs = read(path);
-  let lastStart = resident ? prefs?.lastStart : undefined;
   let battery = prefs?.battery === true, onBattery = powerMonitor.isOnBatteryPower();
   let demo = true, sleeping = false, notifying = false;
   let last = resident ? prefs?.lastSync : undefined;
   function persist(next, allow = battery) {
+    const lastStart = resident ? plan.lastStart() : undefined;
     writeFileSync(path + '.tmp', JSON.stringify({...next,battery:allow,lastStart,lastSync:resident ? last : undefined}));
     renameSync(path + '.tmp', path);
   }
-  const plan = createPlan({
-    automatic: prefs?.automatic === true, minutes: prefs?.minutes, background: prefs?.background === true,
-  }, persist, async () => {
-    if (resident) lastStart = plan.lastStart();
-    const result = await call('sync.run', { silent: !visible() });
+  async function sync() {
+    const summaryEstimates = resident ? read(join(profile,'tray.json'))?.appearance?.estimates === true : undefined;
+    const result = await call('sync.run', { silent: !visible(), summaryEstimates });
     if (result.ok) last = result.data;
     else if (last) last = { at:last.at, ok:false };
     if (resident) {
-      lastStart = plan.lastStart();
       // 交还托盘前只保存调度时间和同步状态，不保存标题或查询结果。
       const {automatic,background,minutes}=plan.status();
       try { persist({automatic,background,minutes}); } catch { /* 本轮写库已完成 */ }
@@ -76,25 +73,29 @@ module.exports = function createDesktopData({ profile, root, helper, contract, t
       release();
     });
     return result;
-  }, Date.now, lastStart);
+  }
+  const plan = resident
+    ? resident.createPlan({prefs, persist, sync, visible, battery:()=>battery, error})
+    : require(join(root, 'src/schedule.cjs')).createPlan({
+      automatic: prefs?.automatic === true, minutes: prefs?.minutes, background: prefs?.background === true,
+    }, persist, sync);
   function applyPolicy() {
     plan.gate(paused || demo || sleeping, onBattery && !battery);
   }
   applyPolicy();
-  function power(event) {
+  function power(event, source) {
     if (event === 'suspend') sleeping = true;
-    if (event === 'resume') {
-      sleeping = false;
-      onBattery = powerMonitor.isOnBatteryPower();
-    }
+    if (event === 'resume') sleeping = false;
+    if (typeof source === 'boolean') onBattery = source;
+    else if (event === 'resume') onBattery = powerMonitor.isOnBatteryPower();
     if (event === 'on-ac' || event === 'on-battery') onBattery = event === 'on-battery';
     applyPolicy();
-    if (!sleeping) plan.start();
+    if (!resident && !sleeping) plan.start();
   }
   function status(sync) {
     const { syncing, next, ...preferences } = plan.status();
     return { mode:'local', ...preferences, battery, onBattery, syncing, paused, next,
-      confirmedThroughMs: sync.at ? Date.parse(sync.at) : null, sync: { ...sync, ...preferences } };
+      confirmedThroughMs: sync.at ? Date.parse(sync.at) : null, sync: { ...sync, ...preferences, paused } };
   }
   function release() {
     if (!notifying && !visible() && !requests.size && !plan.status().syncing) return retire();
@@ -113,12 +114,8 @@ module.exports = function createDesktopData({ profile, root, helper, contract, t
   }
   return {
     power, release,
-    refreshOnOpen() {
-      const { automatic, background, minutes, syncing }=plan.status();
-      // 一分钟档在主动查看时顺便追上新心跳，连续点击合并，不延迟首屏。
-      if (resident && automatic && background && minutes===1 && !syncing && !demo && !paused &&
-          !sleeping && (!lastStart || Date.now()-lastStart>=15000 || Date.now()<lastStart)) plan.run();
-    },
+    refreshOnOpen() { if (resident) plan.opened(); },
+    visibilityChanged() { if (resident) plan.publish(); },
     busy: () => !!(notifying || requests.size || draining || plan.status().syncing),
     pause(value) { paused = value; applyPolicy(); },
     sample(value) {
@@ -129,6 +126,7 @@ module.exports = function createDesktopData({ profile, root, helper, contract, t
     },
     async request(method, input) {
       if (closing) return error('UNAVAILABLE');
+      if (demo && method.startsWith('storage.')) return error('FORBIDDEN');
       if (method === 'sync.run' && (paused || sleeping || demo)) return error('PAUSED');
       if (method.startsWith('sync.')) {
         if (method === 'sync.setPreferences') {
@@ -140,10 +138,17 @@ module.exports = function createDesktopData({ profile, root, helper, contract, t
           } else plan.set(input.key, input.value);
         }
         const job = method === 'sync.run' ? plan.run() :
-          method === 'sync.visible' ? plan.foreground() : null;
+          method === 'sync.visible' && !resident ? plan.foreground() : null;
         const response = await (job ?? (last && !resident ? ok(last) : call('sync.getStatus')));
         if (!response.ok) return response;
         return ok(status(last?.at === response.data.at ? last : response.data));
+      }
+      if (resident && method === 'records.getSummary' && !demo && !child) {
+        const cached = readSummary(profile, input.timeZone, input.estimates, last);
+        if (cached) {
+          resident.cached();
+          return { ...ok(cached.data), cachedAt:cached.created };
+        }
       }
       const response = await call(method, input);
       if (response.ok && response.data.sync)

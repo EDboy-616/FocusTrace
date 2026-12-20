@@ -1,6 +1,6 @@
 {
   "name": "timetrace-preview",
-  "version": "0.4.1",
+  "version": "0.5.1",
   "description": "时迹 Windows 桌面测试版（独立数据库）",
   "private": true,
   "license": "MIT",
@@ -13,6 +13,9 @@
     "check:fresh": "node tools/check-fresh.mjs",
     "check:handoff": "node tools/check-handoff.mjs",
     "check:visual": "node tools/check-native-visual.mjs",
+    "check:settings": "node tools/check-settings.mjs",
+    "check:displays": "node tools/check-displays.mjs",
+    "check:dpi": "node tools/check-dpi.mjs",
     "check:window": "node tools/window.mjs",
     "check:material": "node tools/check-material.mjs",
     "check:compact": "node tools/check-compact.mjs",

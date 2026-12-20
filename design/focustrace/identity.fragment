@@ -1,0 +1,26 @@
+<div id="ft-stage" hidden>
+  <svg id="paths" viewBox="0 0 1440 860" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="fg1"><stop stop-color="#58caff" stop-opacity="0"/><stop offset=".68" stop-color="#58caff" stop-opacity=".7"/><stop offset="1" stop-color="#1be5b0"/></linearGradient>
+    </defs>
+    <g id="threads"></g>
+  </svg>
+  <div id="ft-center">
+    <div id="ft-lockup">
+      <div id="ft-figure">%%SIGN%%</div>
+      <div id="ft-name">%%WORD%%</div>
+    </div>
+    <p id="ft-motto">See where your attention goes.</p>
+  </div>
+  <button id="ft-skip">跳过　Esc</button>
+</div>
+<svg id="ft-path" aria-hidden="true"><path id="ft-thread" stroke-linecap="round" fill="none"/><circle id="ft-glint" r="4"/></svg>
+<div id="ft-quick" hidden><iframe width="336" height="296" title="模拟托盘速览"></iframe></div>
+<div id="ft-guide">
+  <i></i><strong>动效预览</strong><span>示例数据</span><em></em>
+  <button data-play="intro">重播开场</button><button data-play="page">切页</button>
+  <button data-play="theme">换主题</button><button data-play="sync">同步</button>
+  <button data-play="quick">速览</button><em></em><button data-play="hide" title="收起预览栏" aria-label="收起预览栏">⌄</button>
+</div>
+<button id="ft-show" title="展开预览栏" hidden>动效预览 ↑</button>
+<div id="ft-notice" role="status"></div>

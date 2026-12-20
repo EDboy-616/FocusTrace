@@ -75,3 +75,50 @@ test('v1 示例状态与唤醒只接受空参数，拒绝额外指令', () => {
   assert.deepEqual(dispatch('window.openMain', {}), { ok: true, data: { visible: true } });
   assert.equal(calls, 1);
 });
+
+test('屏幕原点、工作区和 DPI 改变后保留相对位置与逻辑尺寸，不累计放大',()=>{
+  const secondary={ id:2, workArea:{x:-1707,y:-343,width:1707,height:1019} };
+  const old={ displayId:2, bounds:{ x:960,y:250,width:960,height:540 }, workArea:normal.workArea };
+  const result=layout(old,[normal,secondary],normal);
+  assert.deepEqual(result.bounds,{x:-960,y:-103,width:960,height:540});
+  assert.deepEqual(layout({...old,bounds:result.bounds,workArea:secondary.workArea},[normal,secondary],normal),result);
+  for (const factor of [1,1.25,1.5,1.75,2]) for (const [w,h] of [[1920,1080],[2560,1440],[3840,2160],[1080,1920]]) {
+    const area={x:-Math.floor(w/factor),y:-123,width:Math.floor(w/factor),height:Math.floor(h/factor)-48};
+    const display={id:2,scaleFactor:factor,workArea:area};
+    const {bounds:b}=layout(old,[display],display);
+    assert.equal(b.width,Math.min(960,area.width));
+    assert.equal(b.x+b.width,0);
+    assert.ok(b.y>=area.y && b.y+b.height<=area.y+area.height);
+  }
+});
+
+test('可跨屏放置，丢失系统按钮或标题栏时需要救回',()=>{
+  const displays=[normal,{id:2,workArea:{x:-1707,y:-343,width:1707,height:1019}}];
+  const rect={x:-500,y:120,width:1000,height:650};
+  assert.ok(layoutModule.reachable(rect,displays));
+  assert.equal(layoutModule.reachable({...rect,x:1300},displays),false);
+  assert.equal(layoutModule.reachable({...rect,y:-180},displays),false);
+  assert.ok(layoutModule.reachable({...rect,x:-1600,y:-180},displays));
+});
+
+test('窗口最小化、吸附或移动期间延迟校正，拔屏后恢复到可见位置',{skip:process.platform!=='win32'},async t=>{
+  const {EventEmitter}=await import('node:events');
+  const win=new EventEmitter(), hooks=new Map(), changes=[];
+  let minimized=true,snapped=false,rect={x:-1600,y:-80,width:900,height:600};
+  Object.assign(win,{
+    isMinimized:()=>minimized,isSnapped:()=>snapped,isMaximized:()=>false,isFullScreen:()=>false,isDestroyed:()=>false,
+    getNormalBounds:()=>rect,getBounds:()=>rect,getMinimumSize:()=>[760,520],
+    setBounds:b=>{rect=b;changes.push(b);},webContents:{send(){}},hookWindowMessage:(k,fn)=>hooks.set(k,fn),
+  });
+  const screen={getAllDisplays:()=>[normal],getDisplayMatching:()=>normal,getPrimaryDisplay:()=>normal};
+  t.mock.timers.enable({apis:['setTimeout']});
+  const changed=layoutModule.trackWindow(win,screen,'',false);
+  changed();t.mock.timers.tick(300);
+  minimized=false;snapped=true;win.emit('restore');t.mock.timers.tick(300);
+  snapped=false;hooks.get(0x231)();changed();hooks.get(0x2e0)();t.mock.timers.tick(500);
+  assert.equal(changes.length,0);
+  hooks.get(0x232)();t.mock.timers.tick(300);
+  assert.equal(changes.length,1);
+  assert.ok(layoutModule.reachable(rect,[normal]));
+  win.emit('closed');
+});

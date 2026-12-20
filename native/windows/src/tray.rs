@@ -83,6 +83,7 @@ thread_local! {
     static TASKBAR: Cell<u32> = const { Cell::new(0) };
     static EVENTS: RefCell<VecDeque<(u32, WPARAM, LPARAM)>> = const { RefCell::new(VecDeque::new()) };
     static TICKING: Cell<bool> = const { Cell::new(false) };
+    static MENU: Cell<MenuState> = Cell::new(MenuState::default());
 }
 
 // No polling while idle. Recheck the policy on wake and on any power-source change.
@@ -126,7 +127,7 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) 
         // GetMessage 期间也可能收到同步消息。投递空消息，确保外层循环被唤醒。
         EVENTS.with_borrow_mut(|q| q.push_back((msg, w, l)));
         unsafe { PostMessageW(hwnd, WM_NULL, 0, 0) };
-        return 0;
+        return if msg == WM_POWERBROADCAST { 1 } else { 0 };
     }
     unsafe { DefWindowProcW(hwnd, msg, w, l) }
 }
@@ -153,16 +154,65 @@ fn quick(hwnd: HWND) -> String {
     "quick".into()
 }
 
-fn popup(hwnd: HWND) -> Option<&'static str> {
+#[derive(Clone, Copy, Default)]
+pub struct MenuState {
+    pub local: bool,
+    pub paused: bool,
+    pub busy: bool,
+}
+
+pub fn menu_state(state: MenuState) {
+    MENU.set(state);
+}
+
+fn sync_command(id: usize) -> Option<&'static str> {
+    match id {
+        16 => Some("tray-sync"),
+        17 => Some("pause"),
+        18 => Some("resume"),
+        _ => None,
+    }
+}
+
+fn make_menu(state: MenuState) -> HMENU {
     unsafe {
         let menu = CreatePopupMenu();
         if menu.is_null() {
+            return menu;
+        }
+        let enabled = |ok| if ok { MF_STRING } else { MF_STRING | MF_GRAYED };
+        AppendMenuW(menu, MF_STRING, 7, wide("打开时迹").as_ptr());
+        AppendMenuW(menu, MF_SEPARATOR, 0, null());
+        let sync = if state.busy {
+            "正在同步…"
+        } else {
+            "立即同步"
+        };
+        AppendMenuW(
+            menu,
+            enabled(state.local && !state.paused && !state.busy),
+            16,
+            wide(sync).as_ptr(),
+        );
+        let (id, text) = if state.paused {
+            (18, "恢复同步")
+        } else {
+            (17, "暂停同步")
+        };
+        AppendMenuW(menu, enabled(state.local), id, wide(text).as_ptr());
+        AppendMenuW(menu, MF_SEPARATOR, 0, null());
+        AppendMenuW(menu, MF_STRING, 6, wide("设置").as_ptr());
+        AppendMenuW(menu, MF_STRING, 5, wide("退出").as_ptr());
+        menu
+    }
+}
+
+fn popup(hwnd: HWND) -> Option<&'static str> {
+    unsafe {
+        let menu = make_menu(MENU.get());
+        if menu.is_null() {
             return None;
         }
-        AppendMenuW(menu, MF_STRING, 7, wide("打开时迹").as_ptr());
-        AppendMenuW(menu, MF_STRING, 6, wide("设置").as_ptr());
-        AppendMenuW(menu, MF_SEPARATOR, 0, null());
-        AppendMenuW(menu, MF_STRING, 5, wide("退出").as_ptr());
         let mut point = POINT::default();
         GetCursorPos(&mut point);
         SetForegroundWindow(hwnd);
@@ -181,7 +231,7 @@ fn popup(hwnd: HWND) -> Option<&'static str> {
             5 => Some("quit"),
             6 => Some("settings"),
             7 => Some("main"),
-            _ => None,
+            id => sync_command(id as usize),
         }
     }
 }
@@ -201,6 +251,13 @@ fn command(id: usize, qa: bool) -> Option<&'static str> {
         10 => Some("total"),
         11 => Some("app"),
         12 => Some("crash"),
+        13 => Some("minimize"),
+        14 => Some("sync-now"),
+        15 => Some("background-on"),
+        16..=18 => sync_command(id),
+        19 => Some("qa-battery"),
+        20 => Some("qa-ac"),
+        21 => Some("qa-system"),
         _ => None,
     }
 }
@@ -257,12 +314,13 @@ fn pump(
                     schedule(None);
                     Some("check")
                 }
-                WM_TIMECHANGE => Some("check"),
-                WM_POWERBROADCAST
-                    if matches!(w as u32, PBT_APMRESUMEAUTOMATIC | PBT_APMPOWERSTATUSCHANGE) =>
-                {
-                    Some("check")
-                }
+                WM_TIMECHANGE => Some("clock"),
+                WM_POWERBROADCAST => match w as u32 {
+                    PBT_APMSUSPEND => Some("suspend"),
+                    PBT_APMRESUMEAUTOMATIC | PBT_APMRESUMESUSPEND => Some("wake"),
+                    PBT_APMPOWERSTATUSCHANGE => Some("source"),
+                    _ => None,
+                },
                 WM_TIMER if w == RESTORE => {
                     add_icon(icon);
                     None
@@ -397,12 +455,63 @@ mod tests {
 
     #[test]
     fn secondary_launch_has_no_test_or_exit_privileges() {
-        for id in 0..=13 {
+        for id in 0..=21 {
             assert_eq!(command(id, false).is_some(), matches!(id, 1 | 6 | 7));
         }
         assert_eq!(command(1, true), Some("quick"));
         assert_eq!(command(2, true), Some("main"));
         assert_eq!(command(5, true), Some("quit"));
         assert_eq!(command(12, true), Some("crash"));
+    }
+
+    #[test]
+    fn native_sync_menu_exposes_only_available_actions() {
+        for (local, paused, busy) in [
+            (false, false, false),
+            (true, false, false),
+            (true, true, false),
+            (true, false, true),
+        ] {
+            let menu = make_menu(MenuState {
+                local,
+                paused,
+                busy,
+            });
+            unsafe {
+                assert!(!menu.is_null());
+                assert_eq!(GetMenuItemCount(menu), 7);
+                assert_eq!(GetMenuItemID(menu, 2), 16);
+                assert_eq!(GetMenuItemID(menu, 3), if paused { 18 } else { 17 });
+                for (pos, enabled, label) in [
+                    (
+                        2,
+                        local && !busy && !paused,
+                        if busy {
+                            "正在同步…"
+                        } else {
+                            "立即同步"
+                        },
+                    ),
+                    (
+                        3,
+                        local,
+                        if paused {
+                            "恢复同步"
+                        } else {
+                            "暂停同步"
+                        },
+                    ),
+                ] {
+                    let mut buf = [0u16; 40];
+                    let len = GetMenuStringW(menu, pos, buf.as_mut_ptr(), 40, MF_BYPOSITION);
+                    assert_eq!(String::from_utf16_lossy(&buf[..len as usize]), label);
+                    assert_eq!(
+                        GetMenuState(menu, pos, MF_BYPOSITION) & MF_GRAYED == 0,
+                        enabled
+                    );
+                }
+                DestroyMenu(menu);
+            }
+        }
     }
 }
