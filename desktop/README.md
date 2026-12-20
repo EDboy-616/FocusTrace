@@ -1,8 +1,8 @@
-# FocusTrace Windows 桌面隔离原型 v0.5.2（开发中）
+# FocusTrace Windows 桌面隔离原型 v0.5.3（开发中）
 
-本轮试用包入口为 [TimeTrace.exe](dist/candidate/v0.5.2/TimeTrace.exe)。移动或解压时保留整个 v0.5.2 目录，包括 `win-unpacked`。这是未签名的 Windows x64 原型，使用本机隔离库。首次使用默认日轮，之后沿用你选择的主题。也能打开[独立网页](../design/today-v4.html)预览前端。
+本轮试用包入口为 [TimeTrace.exe](dist/candidate/v0.5.3/TimeTrace.exe)。移动或解压时保留整个 v0.5.3 目录，包括 `win-unpacked`。这是未签名的 Windows x64 原型，使用本机隔离库。首次使用默认日轮，之后沿用你选择的主题。也能打开[独立网页](../design/today-v4.html)预览前端。
 
-**从 v0.5.1 切换时，先在旧版托盘右键选择退出。** 两版共用原型目录 `TimeTrace-Prototype041` 和单实例标识，旧版仍在运行时双击新版会唤醒旧版。无需重新建立快照。回退时同样先退出，再打开[上一版候选包](dist/candidate/v0.5.1/TimeTrace.exe)。
+**从 v0.5.2 切换时，先在旧版托盘右键选择退出。** 两版共用原型目录 `TimeTrace-Prototype041` 和单实例标识，旧版仍在运行时双击新版会唤醒旧版。无需重新建立快照。回退时同样先退出，再打开[上一版候选包](dist/candidate/v0.5.2/TimeTrace.exe)。
 
 ## 日常使用
 
@@ -58,6 +58,11 @@ node scripts/check-window.mjs
 - `check:native`、`check:fresh`、`check:handoff` 走顶层 Rust 程序。`-LocalData` 为合成库。内存采样使用 Windows 11 x64 的私有工作集计数器。运行界面测试时尽量避免其他窗口抢焦点。
 - `check:visual` 需要保留 v0.4.0 的对照包，检查两版界面和动效（v0.5.2 起在 150% 屏上旧版速览尺寸为 340 × 302 DIP，脚本改为核对新版速览为 336 × 296 DIP，并忽略速览左上角新增的 C2 标识区域）。其他窗口脚本使用隔离的 Electron 入口核对现有功能。`npm --prefix desktop start` 只用于单独调试 Electron。网页布局脚本依赖 Playwright，缺少 Chromium 时可用 `desktop/node_modules/.bin/playwright.cmd install chromium`。
 - 开发、原型、自动化测试分别使用 `%LOCALAPPDATA%` 下的 `TimeTrace-Dev041`、`TimeTrace-Prototype041`、`TimeTrace-QA-<32位随机十六进制标识>`。包内[资源清单](main/assets.cjs)和[构建配置](tools/pack.cjs)不包含数据库、个人设置、截图、报告或 AW。
+
+## v0.5.3 仓库更名与发布准备
+
+- 界面、采集与同步逻辑与 v0.5.2 相同，仍为中文界面；本版只做仓库更名后的收尾：GitHub 仓库由 `TimeTrace` 更名为 `FocusTrace`，README、小白指南、关于页的发布页链接和克隆地址同步改为 `EDboy-616/FocusTrace`，版本号升至 0.5.3，便于以 `FocusTrace-0.5.3-win-x64.zip` 发布首个 GitHub Release。
+- 内部标识（`TimeTrace-Prototype041`、`TimeTrace.Resident.041.*`、管道、`TimeTrace.exe`、`TimeTrace-live` 任务、`appId`）保持不变，历史数据、偏好和登录任务不受影响。
 
 ## v0.5.2 FocusTrace 品牌接入
 

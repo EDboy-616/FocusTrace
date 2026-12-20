@@ -26,19 +26,19 @@ Windows 本地时间追踪工具，基于 [ActivityWatch](https://github.com/Act
 
 ### 先用示例体验
 
-[下载源码 ZIP](https://github.com/EDboy-616/TimeTrace/archive/refs/heads/main.zip)，解压后用浏览器打开 `design/today-v4.html`。无需安装 Node.js 或 ActivityWatch。
+[下载源码 ZIP](https://github.com/EDboy-616/FocusTrace/archive/refs/heads/main.zip)，解压后用浏览器打开 `design/today-v4.html`。无需安装 Node.js 或 ActivityWatch。
 
 在 12 月 19 日的总览选「上午」，进入「趋势」查看 13 日至 19 日的七个上午。切到「应用」，选择 Microsoft Edge，19 日上午共有两段，合计 22 分钟。点第一段的「回看」，可以看到 10:24 到 10:40 的原记录，以及之后 20 分钟的空档。浏览器后退可回到原来的筛选和位置。
 
 ### 查看自己的记录
 
-当前版本以本地网页运行，Windows 桌面安装包仍在规划中。准备好 [Node.js 24](https://nodejs.org/)、[Git](https://git-scm.com/) 和 [ActivityWatch](https://activitywatch.net/)，启动 ActivityWatch 后确认能打开[它的本机页面](http://localhost:5600/)。
+Windows 桌面候选版可在 [Releases](https://github.com/EDboy-616/FocusTrace/releases) 下载（`FocusTrace-*-win-x64.zip`，解压后运行 `TimeTrace.exe`，自带托盘与速览，无需另装 Node.js）。也可以继续以本地网页运行：准备好 [Node.js 24](https://nodejs.org/)、[Git](https://git-scm.com/) 和 [ActivityWatch](https://activitywatch.net/)，启动 ActivityWatch 后确认能打开[它的本机页面](http://localhost:5600/)。
 
 在 PowerShell 中运行以下命令。已解压源码的用户可直接在项目目录执行最后两行。
 
 ```powershell
-git clone https://github.com/EDboy-616/TimeTrace.git
-Set-Location TimeTrace
+git clone https://github.com/EDboy-616/FocusTrace.git
+Set-Location FocusTrace
 npm install
 node src/aw-importer/live.mjs
 ```
@@ -82,4 +82,4 @@ node scripts/check-day.mjs 2026-12-19 18:00 --tz=Asia/Shanghai
 
 最后一条命令只读核对指定日期从零点到 18:00 前的记录。请换成有本机数据的日期，并保持两个服务运行。省略时刻可核对完整的一天。
 
-[安装与排障](docs/小白指南.md) · [统计口径与开发路线](docs/技术实现.md) · [ActivityWatch 集成边界](docs/边界与溯源.md) · [贡献约定](AGENTS.md) · [MIT 许可证](LICENSE)
+[安装与排障](docs/小白指南.md) · [统计口径与开发路线](docs/技术实现.md) · [Windows 桌面版开发计划](docs/Windows桌面版开发计划.md) · [桌面版说明](desktop/README.md) · [ActivityWatch 集成边界](docs/边界与溯源.md) · [贡献约定](AGENTS.md) · [MIT 许可证](LICENSE)

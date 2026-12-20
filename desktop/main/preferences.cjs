@@ -34,7 +34,7 @@ module.exports = function preferences({ profile, data, contract, testing }) {
         if (!testing) clipboard.writeText(diagnostics);
         return ok({});
       case 'updates':
-        if (!testing) await shell.openExternal('https://github.com/EDboy-616/TimeTrace/releases');
+        if (!testing) await shell.openExternal('https://github.com/EDboy-616/FocusTrace/releases');
         return ok({});
       case 'reset-window': {
         if (win.isFullScreen()) return error('UNAVAILABLE');

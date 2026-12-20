@@ -1,6 +1,6 @@
 {
   "name": "timetrace-preview",
-  "version": "0.5.2",
+  "version": "0.5.3",
   "description": "FocusTrace Windows 桌面测试版（独立数据库）",
   "private": true,
   "license": "MIT",
