@@ -28,7 +28,7 @@ build({
     files: [
       'main/index.cjs', 'main/layout.cjs', 'main/assets.cjs', 'main/bench.cjs', 'main/resident.cjs', 'main/window-plan.cjs', 'main/native-qa.cjs',
       'ipc/index.cjs', 'preload/index.cjs',
-      'main/data.cjs', 'main/tray.cjs', 'main/position.cjs', 'main/material.cjs', 'main/startup.cjs', 'main/preferences.cjs', 'preload/quick.cjs', 'workers/data.cjs', 'workers/storage.cjs', 'workers/summary-cache.cjs', 'workers/pulse.cjs',
+      'main/data.cjs', 'main/tray.cjs', 'main/position.cjs', 'main/material.cjs', 'main/startup.cjs', 'main/preferences.cjs', 'preload/quick.cjs', 'workers/data.cjs', 'workers/storage.cjs', 'workers/protect.cjs', 'workers/summary-cache.cjs', 'workers/pulse.cjs',
       '!node_modules/better-sqlite3/{build,deps,src}/**/*',
       '!node_modules/better-sqlite3/prebuilds/!(win32-x64.node)',
       { from: '../src', to: 'src', filter: [

@@ -100,7 +100,8 @@ function openMain(blank = false) {
   const web = win.webContents;
   displayChanged = trackWindow(win, screen, stateFile, testing && !benchmark);
   web.setWindowOpenHandler(() => ({ action: 'deny' }));
-  web.on('will-navigate', event => event.preventDefault());
+  // 只允许重新载入当前页面本身（恢复备份后刷新记录）；其他跳转一律拒绝。
+  web.on('will-navigate', (event, url) => { if (url !== web.getURL()) event.preventDefault(); });
   web.on('will-attach-webview', event => event.preventDefault());
   win.on('close', event => {
     if (!quitting && tray?.park(win)) event.preventDefault();
@@ -174,7 +175,8 @@ if (!pipe && app.isPackaged && !testing) {
       }
     }
     const startup = resident ? () => contract.error('UNAVAILABLE') : require('./startup.cjs')(app, testing, contract);
-    const preferences = require('./preferences.cjs')({profile, data, contract, testing});
+    const preferences = require('./preferences.cjs')({profile, data, contract, testing,
+      restored: () => tray?.refreshDay() });
     require('../ipc/index.cjs')(contract, () => main, openMain, data, tray, startup, preferences);
     app.on('before-quit', event => {
       if (quitting) return;

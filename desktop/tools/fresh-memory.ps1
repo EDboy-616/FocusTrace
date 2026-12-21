@@ -1,4 +1,4 @@
-﻿#Requires -Version 7.4
+#Requires -Version 7.4
 # 由 check-fresh.mjs 准备独立 QA 目录和回环地址。只记录数值，不读取窗口标题。
 param([Parameter(Mandatory)][ValidatePattern('^[a-f0-9]{32}$')][string]$Identity,
       [Parameter(Mandatory)][ValidateRange(1,30)][int]$Rounds,
@@ -6,7 +6,7 @@ param([Parameter(Mandatory)][ValidatePattern('^[a-f0-9]{32}$')][string]$Identity
 $ErrorActionPreference = 'Stop'
 $directory = Join-Path $env:LOCALAPPDATA "TimeTrace-QA-$Identity"
 $stop = Join-Path $directory 'fresh.stop'
-$relative = if ($env:TIMETRACE_STAGE -eq '1') { '../dist/candidate/v0.5.3/TimeTrace.exe' } else { '../dist/v0.5.3/TimeTrace.exe' }
+$relative = if ($env:TIMETRACE_STAGE -eq '1') { '../dist/candidate/v0.6.0/TimeTrace.exe' } else { '../dist/v0.6.0/TimeTrace.exe' }
 $program = (Resolve-Path (Join-Path $PSScriptRoot $relative)).Path
 if ($env:TIMETRACE_QA -cne $Identity -or $env:TIMETRACE_QA_DATA -ne '1' -or
     $env:TIMETRACE_QA_AW -cnotmatch '^http://127\.0\.0\.1:[0-9]{1,5}$' -or

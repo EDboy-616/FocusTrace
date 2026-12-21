@@ -1,8 +1,8 @@
-# FocusTrace Windows 桌面隔离原型 v0.5.3（开发中）
+# FocusTrace Windows 桌面隔离原型 v0.6.0（开发中）
 
-本轮试用包入口为 [TimeTrace.exe](dist/candidate/v0.5.3/TimeTrace.exe)。移动或解压时保留整个 v0.5.3 目录，包括 `win-unpacked`。这是未签名的 Windows x64 原型，使用本机隔离库。首次使用默认日轮，之后沿用你选择的主题。也能打开[独立网页](../design/today-v4.html)预览前端。
+本轮试用包入口为 [TimeTrace.exe](dist/candidate/v0.6.0/TimeTrace.exe)。移动或解压时保留整个 v0.6.0 目录，包括 `win-unpacked`。这是未签名的 Windows x64 原型，使用本机隔离库。首次使用默认日轮，之后沿用你选择的主题。也能打开[独立网页](../design/today-v4.html)预览前端。
 
-**从 v0.5.2 切换时，先在旧版托盘右键选择退出。** 两版共用原型目录 `TimeTrace-Prototype041` 和单实例标识，旧版仍在运行时双击新版会唤醒旧版。无需重新建立快照。回退时同样先退出，再打开[上一版候选包](dist/candidate/v0.5.2/TimeTrace.exe)。
+**从 v0.5.3 切换时，先在旧版托盘右键选择退出。** 两版共用原型目录 `TimeTrace-Prototype041` 和单实例标识，旧版仍在运行时双击新版会唤醒旧版。无需重新建立快照。回退时同样先退出，再打开已安装的 v0.5.3（`%LOCALAPPDATA%\Programs\TimeTrace\`）或保留的旧候选包。
 
 ## 日常使用
 
@@ -41,6 +41,7 @@ npm --prefix desktop run check:handoff -- --restart
 npm --prefix desktop run check:handoff -- --power
 npm --prefix desktop run check:visual
 npm --prefix desktop run check:data
+npm --prefix desktop run check:protect
 npm --prefix desktop run check:displays
 npm --prefix desktop run check:dpi
 npm --prefix desktop run check:window
@@ -58,6 +59,14 @@ node scripts/check-window.mjs
 - `check:native`、`check:fresh`、`check:handoff` 走顶层 Rust 程序。`-LocalData` 为合成库。内存采样使用 Windows 11 x64 的私有工作集计数器。运行界面测试时尽量避免其他窗口抢焦点。
 - `check:visual` 需要保留 v0.4.0 的对照包，检查两版界面和动效（v0.5.2 起在 150% 屏上旧版速览尺寸为 340 × 302 DIP，脚本改为核对新版速览为 336 × 296 DIP，并忽略速览左上角新增的 C2 标识区域）。v0.5.3 起截图前会临时关闭速览页的指针事件并合成移动一次鼠标，清掉真实系统光标停在卡片上产生的悬停底色，避免与旧版逐像素对照时误报。其他窗口脚本使用隔离的 Electron 入口核对现有功能。`npm --prefix desktop start` 只用于单独调试 Electron。网页布局脚本依赖 Playwright，缺少 Chromium 时可用 `desktop/node_modules/.bin/playwright.cmd install chromium`。
 - 开发、原型、自动化测试分别使用 `%LOCALAPPDATA%` 下的 `TimeTrace-Dev041`、`TimeTrace-Prototype041`、`TimeTrace-QA-<32位随机十六进制标识>`。包内[资源清单](main/assets.cjs)和[构建配置](tools/pack.cjs)不包含数据库、个人设置、截图、报告或 AW。
+
+## v0.6.0 数据保护：备份、恢复与迁移
+
+- **备份清单**：桌面试用库生成备份时，每个备份目录改为 `<manual|before-restore>-<UTC时间>-<6位随机>`，除 `events.db` 外还有 `backup.json` 清单，记录版本、类型、创建时间、完整性、记录数、采样数、确认截止和逐行内容指纹，不含窗口标题、应用名或路径。设置「隐私与存储」按时间倒序列出备份，显示大小、记录数，创建时校验的标为「创建时已校验」，没有清单的旧目录标为「旧版备份」。旧备份目录仍可校验和恢复。
+- **校验**：每份备份可单独点「校验」，按实际文件重跑 `integrity_check` 与逐行指纹，结果回执在按钮下方。
+- **覆盖恢复**：点「恢复…」在同一条目内展开确认，再点「确认恢复」才会执行。流程为：校验备份名字与目录、完整校验快照 → 自动生成一份 `before-restore` 恢复前备份 → 用 SQLite 在线备份把备份库复制到暂存文件并再次核对指纹 → 关闭当前数据库、清掉 WAL/SHM → 原子替换 `data/events.db` → 核对新库指纹 → 清理暂存与旧摘要缓存。任一步失败都会回退到恢复前的数据库，并清理本次暂存文件与本次自动备份，原有备份不受影响；恢复成功的自动备份会留在列表中，再次选择它恢复即可回到恢复前的状态。恢复成功后界面自动重载，顶部提示「已从备份恢复 N 条记录」。恢复和备份期间拒绝并发请求；数据进程若被强制中断，下次启动会清理残留的 `restore-staging.db` 与 `restore-previous.db`。
+- **迁移工具**：`node desktop/tools/migrate.mjs --source <profile目录> --target <profile目录> [--time-zone Asia/Shanghai]`。只用只读事务固定来源视图，再通过 SQLite 在线备份生成目标库，不直接复制运行中的数据库文件；校验完整性、记录/采样数量、确认截止与逐行指纹；按每个本地日期重算单日统计（含标题口径）逐段对照；复制 `window.json`、`tray.json`、`sync.json`、`paused.json` 四项偏好（缓存、日志、备份不随迁）。全部在目标目录内的暂存位置完成并通过后才发布 `data/` 与 `migration-report.json`。目标已有任何内容时拒绝覆盖；失败时清理暂存、不留下半成品、不改动来源；回退即删除目标目录，来源不变、可重新迁移。
+- **验证**：`npm --prefix desktop run check:protect` 用临时目录和合成记录演练 7 项：备份清单与校验、覆盖恢复并留存恢复前备份、用恢复前备份回退、异常输入与损坏备份被拒绝且原库不变、换入后失败的注入演练自动回退、迁移逐段对照、迁移拒绝覆盖/损坏来源不留半成品/删除目标回退。`test/protect.test.mjs` 覆盖同样口径。`check:settings` 增加了备份列表、单项校验、恢复确认与取消、恢复后重载提示、再次打开列表见恢复前自动备份及示例模式禁止备份/恢复的断言。睡眠、唤醒、拔插电源与时间变化用 `check:handoff --power` 的模拟消息复核，未真实休眠。
 
 ## v0.5.3 仓库更名、发布准备与动效补齐
 

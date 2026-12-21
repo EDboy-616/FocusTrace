@@ -1,6 +1,6 @@
 {
   "name": "timetrace-preview",
-  "version": "0.5.3",
+  "version": "0.6.0",
   "description": "FocusTrace Windows 桌面测试版（独立数据库）",
   "private": true,
   "license": "MIT",
@@ -25,6 +25,7 @@
     "check:pop": "node tools/check-pop.mjs",
     "check:tray": "node tools/check-tray.mjs",
     "check:data": "node tools/check-data.mjs",
+    "check:protect": "node tools/check-protect.mjs",
     "seed:copy": "node tools/seed.mjs",
     "bench": "pwsh -NoProfile -File tools/bench.ps1"
   },

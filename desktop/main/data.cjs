@@ -37,7 +37,7 @@ module.exports = function createDesktopData({ profile, root, helper, contract, t
         requests.delete(id);
         resolve(result);
       };
-      const timer = setTimeout(() => finish(error('TIMEOUT')), method === 'sync.run' || method === 'storage.backup' ? 90000 : 20000);
+      const timer = setTimeout(() => finish(error('TIMEOUT')), method === 'sync.run' || method === 'storage.backup' || method === 'storage.restore' ? 90000 : 20000);
       requests.set(id, finish);
       try { child.postMessage({ id, method, input }); }
       catch { finish(error('DATA_UNAVAILABLE')); }
@@ -151,6 +151,8 @@ module.exports = function createDesktopData({ profile, root, helper, contract, t
         }
       }
       const response = await call(method, input);
+      // 恢复后的同步进度以恢复进来的数据库为准，不再沿用旧进程里的最近结果。
+      if (response.ok && method === 'storage.restore') last = undefined;
       if (response.ok && response.data.sync)
         response.data.sync = status(last?.at === response.data.sync.at ? last : response.data.sync).sync;
       if (response.ok && method === 'records.getSummary' && last && last.at === response.data.through) {

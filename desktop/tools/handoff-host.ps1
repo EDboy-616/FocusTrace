@@ -1,10 +1,10 @@
-﻿#Requires -Version 7.4
+#Requires -Version 7.4
 # 只有 check-handoff.mjs 能配置本次随机测试实例。标准输入关闭时一并退出托盘。
 param([Parameter(Mandatory)][ValidatePattern('^[a-f0-9]{32}$')][string]$Identity)
 $ErrorActionPreference = 'Stop'
 $class = "TimeTrace.Resident.041.$Identity"
 $directory = Join-Path $env:LOCALAPPDATA "TimeTrace-QA-$Identity"
-$entry = if ($env:TIMETRACE_STAGE -eq '1') { '../dist/candidate/v0.5.3/TimeTrace.exe' } else { '../dist/v0.5.3/TimeTrace.exe' }
+$entry = if ($env:TIMETRACE_STAGE -eq '1') { '../dist/candidate/v0.6.0/TimeTrace.exe' } else { '../dist/v0.6.0/TimeTrace.exe' }
 $program = (Resolve-Path (Join-Path $PSScriptRoot $entry)).Path
 $ui = (Resolve-Path (Join-Path (Split-Path $program) 'win-unpacked/TimeTrace.exe')).Path
 if ($Identity -cnotmatch '^[a-f0-9]{32}$' -or $env:TIMETRACE_QA -cne $Identity -or

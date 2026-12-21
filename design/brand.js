@@ -276,6 +276,6 @@ window.focusBrand = (() => {
   const firstForeground = desktop && (!api?.qa || api.intro === true) && !seen();
   if (firstForeground && active()) intro();
 
-  return { active, intro, replay: intro, finish, spark, stroke, arrow, openQuick, syncStart, syncDone,
+  return { active, intro, replay: intro, finish, spark, stroke, arrow, openQuick, syncStart, syncDone, notice,
     get playing() { return !stage.hidden; } };
 })();

@@ -182,3 +182,22 @@ html { scroll-padding-top: 64px; }
   .schemeSettings button { font-size:var(--caption); }
   .schemeSettings svg { display:none; }
 }
+
+/* v0.6 备份列表与内联恢复确认。 */
+#settings .backupList { display:flex; flex-direction:column; gap:0.45rem; margin:0.2rem 0 0.4rem; }
+#settings .backupEmpty { margin:0; font-size:var(--caption); color:var(--muted); }
+#settings .backupItem {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:0.4rem 0.7rem;
+  border:1px solid var(--line); border-radius:var(--field-radius); padding:0.55rem 0.7rem;
+  background:var(--bg);
+}
+#settings .backupInfo { display:flex; flex-direction:column; gap:0.12rem; min-width:0; }
+#settings .backupInfo strong { font-size:var(--small); font-weight:600; }
+#settings .backupInfo small { font-size:var(--caption); color:var(--muted); overflow-wrap:anywhere; }
+#settings .backupActions { display:flex; flex-wrap:wrap; gap:0.4rem; }
+#settings .backupActions .settingAction { padding:0.36rem 0.62rem; }
+#settings .backupConfirm {
+  flex-basis:100%; display:flex; flex-direction:column; gap:0.4rem;
+  border-top:1px solid var(--line); padding-top:0.5rem; font-size:var(--small);
+}
+#settings .backupConfirm span { line-height:1.55; }

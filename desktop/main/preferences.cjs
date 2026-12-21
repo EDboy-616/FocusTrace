@@ -3,8 +3,9 @@ const { join } = require('node:path');
 const fs = require('node:fs/promises');
 const { layout, place } = require('./layout.cjs');
 const { databaseFile } = require('../workers/storage.cjs');
+const { isBackupName } = require('../workers/protect.cjs');
 
-module.exports = function preferences({ profile, data, contract, testing }) {
+module.exports = function preferences({ profile, data, contract, testing, restored }) {
   const { ok, error } = contract;
   const backups = join(profile,'backups');
   async function directory(path) {
@@ -22,7 +23,7 @@ module.exports = function preferences({ profile, data, contract, testing }) {
     }
   }
   // No arbitrary paths, commands, URLs or clipboard content from the renderer.
-  return async (win, action, demo) => {
+  return async (win, action, arg, demo) => {
     const display = screen.getDisplayMatching(win.getBounds());
     const version = app.getVersion();
     const diagnostics = ['FocusTrace '+version, 'Windows '+require('node:os').release()+' '+process.arch,
@@ -44,12 +45,24 @@ module.exports = function preferences({ profile, data, contract, testing }) {
         place(win,next);
         return ok({});
       }
-      case 'storage': case 'backup': case 'open-data': case 'open-backups': break;
+      case 'storage': case 'backup': case 'open-data': case 'open-backups':
+      case 'backups': case 'verify-backup': case 'restore': break;
       default: return error('INVALID_ARGUMENT');
     }
     if (!data || demo) return error('FORBIDDEN');
     const file = databaseFile(profile,true);
     if (action === 'backup') return data.request('storage.backup',{});
+    if (action === 'backups') return data.request('storage.backups',{});
+    if (action === 'verify-backup') {
+      if (!isBackupName(arg)) return error('INVALID_ARGUMENT');
+      return data.request('storage.verifyBackup',{name:arg});
+    }
+    if (action === 'restore') {
+      if (!isBackupName(arg)) return error('INVALID_ARGUMENT');
+      const result = await data.request('storage.restore',{name:arg});
+      if (result.ok) restored?.();
+      return result;
+    }
     if (action === 'storage') {
       const sizes = await Promise.all(['','-wal','-shm','-journal'].map(suffix=>bytes(file+suffix)));
       const result = await data.request('storage.inspect',{});

@@ -16,12 +16,12 @@ module.exports = function register(contract, current, openMain, data, tray, star
         asset(event.senderFrame.url) !== asset(entry) || !tray) return contract.error('FORBIDDEN');
     return startup(value);
   });
-  ipcMain.handle('window.preferences', async (event, action) => {
+  ipcMain.handle('window.preferences', async (event, action, arg) => {
     const win = current(), frame = event.senderFrame;
     if (!win || !tray || event.sender !== win.webContents || !frame || frame !== win.webContents.mainFrame ||
         asset(frame.url) !== asset(entry)) return contract.error('FORBIDDEN');
     try {
-      return await preferences(win, action, new URL(frame.url).searchParams.has('demo') || tray.demo());
+      return await preferences(win, action, arg, new URL(frame.url).searchParams.has('demo') || tray.demo());
     } catch {
       return contract.error('DATA_UNAVAILABLE');
     } finally {
