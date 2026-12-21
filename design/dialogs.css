@@ -71,7 +71,9 @@ dialog.withDetail > #detailPane {
 #analysis.withDetail > :is(.reportHead,#analysisBody) { display: none; }
 #analysis.withDetail > #detailPane { padding: 1.15rem var(--panel-pad); }
 #analysis.withDetail { width: min(44rem,94vw); }
-#applications.withDetail > :not(#detailPane) { display: none; }
+@media (width < 62rem), (height < 521px) {
+  #applications.withDetail > :not(#detailPane) { display: none; }
+}
 dialog.withDetail #close { width: auto; padding: 0 .45rem; color: var(--accent); }
 dialog.withDetail #close::before { content: '← 返回'; width: auto; height: auto; background: none; mask: none; }
 dialog.withDetail #close::after { display: none; }
@@ -87,8 +89,6 @@ dialog.withDetail #close::after { display: none; }
     column-gap: 1.35rem;
     height: min(87dvh,47rem);
   }
-  #applications.withDetail > :is(.row,.searchField) { display: flex; }
-  #applications.withDetail > :is(#appResults,#appMatches) { display: block; }
   #applications.withDetail > #detailPane { grid-column: 2; border-left: 1px solid var(--line); padding-left: 1.25rem; }
   #applications.withDetail .appLine {
     --row: 2.8rem; --icon: 1.45rem;
@@ -149,7 +149,7 @@ dialog.withDetail #close::after { display: none; }
 #entries [data-chunk] { height: calc(var(--count) * var(--row)); }
 #entries.sameApp [data-chunk] { --row: 2.9rem; }
 #appResults .appLine:focus-visible { outline-offset: -2px; }
-#entries .empty, #appResults .empty { padding: 2rem 0; }
+#entries .empty, #appResults .empty { padding: 0.65rem 0; }
 #entries .line:last-child { border: 0; }
 #entries .line:first-child, #appResults .appLine:first-child { border-top: 1px solid var(--line); }
 #appResults .appLine {
@@ -220,9 +220,9 @@ dialog.withDetail #close::after { display: none; }
 }
 
 @media (max-height: 520px) {
-  #details, #applications { overflow: auto; }
-  #details[open], #applications[open] { display: block; }
-  dialog.withDetail > #detailPane { display: block; overflow: auto; }
+  /* 矮窗口仍让列表独立滚动，只有工具区和一行记录都放不下时才允许外层滚动。 */
+  #details, #applications, dialog.withDetail > #detailPane { overflow: auto; }
+  #entries, #appResults { min-height: min(4rem, 20dvh); }
 }
 @media (max-width: 420px) {
   #matches, #privacy, #appMatches { font-size: var(--caption); }

@@ -4,7 +4,6 @@
 const dayMotion = (() => {
   const enabled = () => document.documentElement.dataset.motion !== 'reduce' && !!Element.prototype.animate;
   const easing = 'cubic-bezier(.2,.78,.2,1)';
-  const rise = { opacity: [0.12, 1], translate: ['0 10px', '0 0'] };
   const fade = { opacity: [0.74, 1] };
   const reveal = { clipPath: ['inset(0 100% 0 0)', 'inset(0 0% 0 0)'] };
   const lift = { clipPath: ['inset(100% 0 0)', 'inset(0% 0 0)'] };
@@ -412,7 +411,8 @@ const dayMotion = (() => {
     if (view === 'b') stagger(dialog, rows + ' > :first-child', reveal, 250, 18, 10);
     else if (view === 'c') stagger(dialog, rows + ' .icon', pop, 275, 20, 10);
     else if (view === 'd') stagger(dialog, rows + ' .icon', stamp, 260, 18, 10);
-    else stagger(dialog, rows, rise, 285, 20, 10);
+    // 潮汐短列表贴着容器底边，平移整行会在入场时临时撑出滚动条。
+    else stagger(dialog, rows, { opacity: [0.12, 1] }, 285, 20, 10);
   }
   function list(dialog) {
     if (!enabled()) return;

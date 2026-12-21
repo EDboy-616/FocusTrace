@@ -399,6 +399,11 @@ function drawApps(keepPosition = false) {
     (query || other ? ' · 占' + (fullDay() ? '全天 ' : '所选时段 ') + ratio.replace('&lt;', '<') : '');
   result.innerHTML = list.map(appLine).join('') || '<div class="empty">没有匹配的应用</div>';
   restoreScroll(result, top);
+  if (detailOrigin?.host.id === 'applications') {
+    // 分栏内重新筛选会替换原按钮。返回时优先定位同一应用，已被过滤则留在搜索框。
+    detailOrigin.focus = result.querySelector('[aria-current]') || $('#appSearch');
+    if (!keepPosition) detailOrigin.top = 0;
+  }
 }
 function openApps(other = false) {
   $('#applications').dataset.group = other ? 'other' : 'all';
@@ -814,6 +819,12 @@ let detailOrigin;
 function detailVisible() {
   return $('#details').open || !!detailOrigin?.host.open;
 }
+function revealCurrentApp() {
+  if (detailOrigin?.host.id !== 'applications') return;
+  const row = $('#appResults .appLine[aria-current]');
+  if (row?.offsetWidth) row.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+window.addEventListener('resize', revealCurrentApp);
 function clearDetails() {
   titleRequest++;
   detailsObserver?.disconnect();
@@ -836,9 +847,23 @@ function returnToList(restore = true) {
   clearDetails();
   if (restore && host.open) {
     restoreScroll(scroll, top);
-    if (focus?.isConnected) focus.focus({ preventScroll: true });
-    else host.querySelector('input[type=search],button')?.focus({ preventScroll: true });
+    if (focus?.isConnected && focus.getClientRects().length) {
+      focus.focus({ preventScroll: true });
+      // 分栏切换应用或调整窗口后，原来的滚动坐标可能已看不到当前行。
+      focus.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    } else {
+      (host.querySelector('input[type=search]') || host.querySelector('button'))?.focus({ preventScroll: true });
+    }
   }
+}
+// 原生搜索框会先消费 Esc 清空文字。这里和关闭按钮一样只返回一级。
+for (const input of [$('#search'), $('#appSearch')]) {
+  input.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || event.isComposing || event.defaultPrevented) return;
+    event.preventDefault();
+    if (detailOrigin) returnToList();
+    else input.closest('dialog').close();
+  });
 }
 for (const host of [$('#applications'), $('#analysis')]) {
   host.addEventListener('cancel', (event) => {
@@ -860,10 +885,7 @@ function openDetails(rows, title, source = data) {
     detailOrigin = { host, focus, scroll, top: detailOrigin?.top ?? scroll.scrollTop };
     host.classList.add('withDetail');
     host.querySelector('.appLine[aria-current]')?.removeAttribute('aria-current');
-    if (focus?.matches('.appLine')) {
-      focus.setAttribute('aria-current', 'true');
-      if (focus.offsetWidth) focus.scrollIntoView({ block:'nearest' });
-    }
+    if (focus?.matches('.appLine')) focus.setAttribute('aria-current', 'true');
     host.append($('#detailPane'));
     $('#close').setAttribute('aria-label', host.id === 'applications' ? '返回应用列表' : '返回用时分析');
   }
@@ -885,6 +907,8 @@ function openDetails(rows, title, source = data) {
   $('#search').oninput = () => drawPopup();
   drawPopup();
   if (!host) return showList($('#details'));
+  // 详情插入后才有最终列宽和可用高度。
+  revealCurrentApp();
   $('#close').focus({ preventScroll: true });
   dayMotion.list($('#detailPane'));
 }
