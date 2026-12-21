@@ -208,7 +208,7 @@ const sunAtlas = (() => {
     const color = getComputedStyle(trigger.querySelector('.sunSurface')).backgroundColor;
     const base = frame.querySelector('.sunMap');
     const timing = {
-      id: 'timetrace', duration: opening ? 440 : 360, easing: 'cubic-bezier(.32,.06,.18,1)',
+      id: 'timetrace', duration: opening ? 235 : 190, easing: 'cubic-bezier(.32,.06,.18,1)',
       direction: opening ? 'normal' : 'reverse',
     };
     const print = trigger.querySelector('.sunArt').cloneNode(true);
@@ -330,7 +330,6 @@ const distribution = (() => {
   function changes() {
     if (!comparison.minutes) return '';
     const items = overviewDeltas.byApp().filter(({ key, delta }) => key !== '其他' && delta);
-    if (!items.length) return '';
     items.sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
     const up = items.find((item) => item.delta > 0);
     const down = items.find((item) => item.delta < 0);
@@ -340,12 +339,11 @@ const distribution = (() => {
       const value = (delta > 0 ? '+' : '−') + duration(Math.abs(delta));
       return `<span class="sunDelta" title="${label} ${value}">${icon(key)}<span>${label}</span><strong>${value}</strong></span>`;
     });
-    return `<button class="sunChanges" data-analysis aria-haspopup="dialog">
-      <span>${comparison.cutoff || !fullDay() ? '较前一天同期' : '较前一天'}</span>${entries.join('')}<span class="forward">全部变化</span></button>`;
+    return `<button class="sunCompare" data-analysis aria-haspopup="dialog" title="查看用时分析">
+      <span class="forward">${compareLabel(true)}</span>${entries.join('')}</button>`;
   }
   return function distribution() {
     const [start, end] = extent();
-    const compare = compareLabel();
     const first = events[0].s,
       last = events.at(-1).e;
     const short = last - first < 2;
@@ -353,18 +351,17 @@ const distribution = (() => {
     return `<section class="sunOverview">
       <div class="sunSummary">
         <div class="sunScope">${scopeLabel()}${comparison.cutoff ? ' · 同步至 ' + comparison.cutoff : ''}</div>
-        <button class="big" data-total title="查看使用明细 · ${exactDuration(minutes)}">${duration(minutes, true)}</button>
-        ${compare ? '<span class="sunCompare">' + compare + '</span>' : ''}
-        <div class="sunSpan">
-          <div><span>首次记录</span><strong>${stamp(first)}</strong></div>
-          <div><span>最后记录</span><strong>${stamp(last)}</strong></div>
-        </div>
+        <button class="big" data-total aria-haspopup="dialog" title="查看使用明细 · ${exactDuration(minutes)}">${duration(minutes, true)}</button>
+        ${changes()}
         <button class="sunAll" data-more aria-haspopup="dialog">全部 ${apps.length} 个应用 <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 10h13M10 4l6 6-6 6"/></svg></button>
       </div>${sunAtlas.map()}
     </section>
-    <section class="sunFlow timeline">
-      ${changes()}
-      <div class="row"><h2>${fullDay() ? '使用时间线' : (partNames[$('#part').selectedIndex] || '所选时段') + '时间线'}</h2><button data-total class="link forward">逐条查看</button></div>
+    <section class="sunFlow timeline" aria-label="使用时间线">
+      <div class="sunSpan">
+        <div><span>首次记录</span><strong>${stamp(first)}</strong></div>
+        ${overviewDeltas.peakButton()}
+        <div><span>最后记录</span><strong>${stamp(last)}</strong></div>
+      </div>
       ${rail(start, end)}${ticks(start, end)}
       ${phases()}
     </section>`;

@@ -98,7 +98,7 @@ try {
   await page.click('#trayMemoryTrigger');
   await page.locator('#trayMemoryTriggerPanel [role=option]').nth(0).click();
   await wait(150);
-  await page.click('#doneSettings');
+  await page.click('#closeSettings');
   await a.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].close());
   await wait(300);
   assert.deepEqual(await windows(),[]);
@@ -137,7 +137,7 @@ try {
     await page.click('#trayMemoryTrigger');
     await page.locator('#trayMemoryTriggerPanel [role=option]').nth(1).click();
     await wait(180);
-    await page.click('#doneSettings');
+    await page.click('#closeSettings');
     await a.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].close());
     await wait(59000);
     assert.equal((await windows())[0].visible,false);

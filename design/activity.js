@@ -20,7 +20,6 @@
       <button class="settingAction" id="awPause">暂停同步</button></div>
     <details class="subSettings" id="awAdvanced"><summary>读取权限与连接详情</summary>
       <p class="settingNote" id="awInfo"></p>
-      <p class="settingNote" id="awState"></p>
       <div class="settingActions">
         <button class="settingAction" id="awCheck">重新检测</button>
         <button class="settingAction" id="awInstall" hidden>安装 ActivityWatch</button>
@@ -33,6 +32,7 @@
       </details>
     </details>`;
   const advanced = $('#awAdvanced');
+  message.insertAdjacentHTML('beforebegin','<p class="settingNote" id="awState" role="status"></p>');
   options.prepend($('#serviceOptions'));
   advanced.before($('#source').closest('.option'),$('#includeEstimates').closest('.option'));
   const frequency = $('#automatic').closest('label').firstElementChild;
@@ -115,6 +115,8 @@
     button.hidden = false;
     button.disabled = busy || !!pending || key==='wait' || (key==='sync' && s?.syncing);
     button.dataset.actionLabel = title;
+    // 只有正常的同步动作可以短暂显示回执。异常、暂停和授权动作立即恢复真实文案。
+    if (title !== '立即同步') delete button.dataset.receipt;
     if (!button.dataset.receipt && pending !== 'sync') label.textContent = busy ? '请稍候' : title;
     button.setAttribute('aria-label',label.textContent);
     $('#pauseRow').hidden = !s?.authorized || s.paused;

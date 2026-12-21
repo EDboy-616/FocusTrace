@@ -206,7 +206,7 @@ try {
       await timeTrace.sync.setPreferences({key:'automatic',value:false});
       await timeTrace.sync.control({action:'grant'});
     });
-    await page.click('#doneSettings');
+    await page.click('#closeSettings');
     await page.waitForFunction(() => !sample && !!data);
     const both = await Promise.all([api('sync.run'), api('sync.run')]);
     assert.ok(both.every(r => r.ok && r.data.sync.at));
@@ -251,7 +251,7 @@ try {
     await page.click('#automatic');
     await page.waitForFunction(() => !document.querySelector('#automatic').disabled);
     assert.ok(await page.isHidden('#syncMinutes'));
-    await page.click('#doneSettings');
+    await page.click('#closeSettings');
     await app.evaluate(({app})=>app.timeTraceQA.pause());
     assert.equal((await api('sync.run')).error.code,'PAUSED');
     assert.equal((await api('sync.getStatus')).data.paused,true);
@@ -293,7 +293,7 @@ try {
     if (await page.getAttribute('#awToggle','aria-expanded') === 'false') await page.click('#awToggle');
     await page.click('#sourceTrigger');
     await page.locator('.pickList [role=option]').last().click();
-    await page.click('#doneSettings');
+    await page.click('#closeSettings');
     await page.waitForFunction(() => sample && minutes === 276);
     assert.equal((await api('sync.run')).error.code, 'FORBIDDEN');
     assert.ok((await app.evaluate(({app})=>app.timeTraceQA.summary())).sample);
@@ -304,7 +304,7 @@ try {
     await page.click('#trayMemoryTrigger');
     await page.locator('#trayMemoryTriggerPanel [role=option]').nth(0).click();
     await page.waitForTimeout(150);
-    await page.click('#doneSettings');
+    await page.click('#closeSettings');
     await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].close());
     await new Promise(resolve=>setTimeout(resolve,500));
     assert.equal(await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().length),0);

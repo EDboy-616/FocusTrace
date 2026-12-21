@@ -18,14 +18,28 @@ const appearance = (() => {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const choices = {
     theme: ['light', 'dark', 'system'],
-    skin: ['auto', 'jade', 'blue', 'amber', 'violet'],
+    skin: ['jade', 'blue', 'amber', 'violet'],
     font: ['normal', 'small', 'large', 'xl'],
     motion: ['normal', 'reduce'],
   };
+  // 一轮内只取未出现过的颜色。换轮后也不连续抽到相同的颜色。
+  let remaining = [];
+  function draw(current) {
+    if (!remaining.length) remaining = choices.skin.filter(value => value !== current);
+    return remaining.splice(Math.floor(Math.random() * remaining.length), 1)[0];
+  }
   const prefs = {};
   for (const [key, values] of Object.entries(choices)) {
     const saved = read(key);
-    prefs[key] = values.includes(saved) ? saved : values[0];
+    if (key === 'skin' && !values.includes(saved)) {
+      // 早期版本未必保存过「随主题」。先沿用当时可见的色系，再与布局解绑。
+      const legacy = { a:'blue', b:'amber', c:'violet', d:'jade' };
+      const existing = ['skin','view','startup','theme','font','motion','includeEstimates','intro','guide']
+        .some(name => read(name) != null);
+      const start = read('startup');
+      const view = Object.hasOwn(legacy, start) ? start : read('view');
+      set('skin', existing ? (Object.hasOwn(legacy, view) ? legacy[view] : 'jade') : draw());
+    } else prefs[key] = values.includes(saved) ? saved : values[0];
   }
 
   let restore;
@@ -65,9 +79,24 @@ const appearance = (() => {
   function init() {
     const sheet = document.getElementById('settings');
     const motion = sheet.querySelector('#reduceMotion');
+    // 与顶栏使用相同的输入源，同时让键盘焦点留在设置内。
+    const modes = sheet.querySelector('.schemeSettings > div');
+    for (const input of document.querySelectorAll('#lightList input')) {
+      const button = document.createElement('button');
+      button.innerHTML = input.nextElementSibling.innerHTML;
+      button.dataset.scheme = input.value;
+      button.onclick = () => {
+        if (input.checked) return;
+        input.checked = true;
+        input.dispatchEvent(new Event('change', { bubbles:true }));
+      };
+      modes.append(button);
+    }
     function sync() {
       for (const radio of document.querySelectorAll('.choices input[type=radio]'))
         radio.checked = prefs[radio.name] === radio.value;
+      for (const button of modes.children)
+        button.setAttribute('aria-pressed', button.dataset.scheme === prefs.theme);
 
       motion.checked = html.dataset.motion === 'reduce';
       motion.disabled = reduced.matches;
@@ -81,23 +110,58 @@ const appearance = (() => {
     }
     reduced.addEventListener('change', update);
     sync();
-    document.getElementById('settingsButton').onclick = () => {
+    const trigger = document.getElementById('settingsButton');
+    const main = document.querySelector('main');
+    let top, inner;
+    function back() {
+      if (!sheet.open) return;
+      sheet.close();
+      main.scrollTop = inner;
+      window.scrollTo(0, top);
+      trigger.focus({ preventScroll: true });
+      if (html.dataset.motion !== 'reduce')
+        main.animate({ opacity: [.6, 1] }, { duration: 200, easing: 'ease-out' });
+    }
+    trigger.onclick = () => {
+      if (sheet.open) return back();
+      top = window.scrollY;
+      inner = main.scrollTop;
       sheet.classList.toggle('opening', html.dataset.motion !== 'reduce');
-      sheet.showModal();
+      sheet.show();
+      trigger.setAttribute('aria-expanded','true');
       sheet.querySelector('.sheetBody').scrollTop = 0;
     };
+    sheet.addEventListener('close', () => {
+      if (!sheet.open) trigger.setAttribute('aria-expanded','false');
+    });
+    document.getElementById('pages').addEventListener('click', e => {
+      if (sheet.open && e.target.closest('button')) sheet.close();
+    }, true);
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && sheet.open && !e.defaultPrevented && !e.isComposing &&
+          !document.querySelector('.toolPanel:not([hidden]), dialog:modal')) {
+        e.preventDefault();
+        back();
+      }
+    });
     sheet.addEventListener('animationend', (e) => {
       if (e.target === sheet) sheet.classList.remove('opening');
     });
-    sheet.querySelector('#closeSettings').onclick = sheet.querySelector('#doneSettings').onclick = () =>
-      sheet.close();
+    sheet.querySelector('#closeSettings').onclick = back;
     document.addEventListener('change', ({ target }) => {
       if (!Object.hasOwn(choices, target.name)) return;
+      if (target.name === 'skin') remaining = [];
       set(target.name, target === motion ? (target.checked ? 'reduce' : 'normal') : target.value);
       update();
     });
+    sheet.querySelector('#randomSkin').onclick = () => {
+      set('skin', draw(prefs.skin));
+      update();
+    };
     sheet.querySelector('#resetSettings').onclick = () => {
-      for (const [key, values] of Object.entries(choices)) set(key, values[0]);
+      remaining = [];
+      for (const [key, values] of Object.entries(choices))
+        set(key, key === 'skin' ? draw(prefs.skin) : values[0]);
       update();
     };
   }

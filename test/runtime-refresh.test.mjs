@@ -39,7 +39,7 @@ function fixture(initial, ready = Promise.resolve()) {
     async fetch(url, { body }) {
       const { key } = JSON.parse(body);
       requests.push(key);
-      const result = key === 'task' ? { task: { exists: false } } : await ui.response;
+      const result = key === 'task' ? { task: await (ui.task ?? { exists: false }) } : await ui.response;
       return { ok: !!result, json: () => structuredClone(result) };
     },
   };
@@ -55,6 +55,33 @@ function fixture(initial, ready = Promise.resolve()) {
   }
   return { ui, $, requests, delay, tick, changes: () => changes };
 }
+
+test('网页启动项未知时隐藏开关，失败后重试读取，写入失败保留已确认状态', async () => {
+  const f = fixture(state());
+  await flush();
+  let finish;
+  f.ui.task = new Promise(resolve => { finish = resolve; });
+  const reading = f.$('#reloadService').onclick();
+  await flush();
+  assert.match(f.$('#taskState').textContent, /正在读取/);
+  assert.ok(f.$('#startup').hidden);
+  finish({ error:'permission' });
+  await reading;
+  assert.ok(f.$('#startup').hidden);
+  assert.equal(f.$('#reloadService').textContent, '重试');
+  f.ui.task = { exists:true, startup:true };
+  await f.$('#reloadService').onclick();
+  const toggle = f.$('#startup');
+  assert.ok(!toggle.hidden && !toggle.disabled && toggle.checked);
+  f.ui.response = { task:{ error:'unavailable' } };
+  toggle.checked = false;
+  const saving = toggle.onchange({ target:toggle });
+  assert.ok(toggle.checked && toggle.disabled);
+  await saving;
+  assert.ok(toggle.checked);
+  assert.match(f.$('#startupNote').textContent, /上次确认已开启/);
+  assert.equal(f.$('#reloadService').textContent, '重试');
+});
 
 test('首屏等待数据后再核对确认时间，初次读取期间完成的同步只补刷一次', async () => {
   let release;

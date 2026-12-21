@@ -16,6 +16,7 @@
     "check:handoff": "node tools/check-handoff.mjs",
     "check:visual": "node tools/check-native-visual.mjs",
     "check:settings": "node tools/check-settings.mjs",
+    "check:motion": "node tools/check-motion.mjs",
     "check:hover": "node tools/check-hover.mjs",
     "check:activity": "node tools/check-activity.mjs",
     "check:onboarding": "node tools/check-onboarding.mjs",

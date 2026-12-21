@@ -1,6 +1,6 @@
 'use strict';
 
-// FocusTrace 品牌动效：首次前台打开的开场、点击标识重播，以及切页、换主题、同步和速览的短反馈。
+// FocusTrace 品牌动效：首次前台打开的开场、点击标识重播，以及换主题、同步和速览的短反馈。
 // 开场只在桌面端首次前台打开或主动重播时出现；静默启动、后台同步和恢复窗口都不会重新加载页面。
 window.focusBrand = (() => {
   const stage = $('#ft-stage');
@@ -25,7 +25,6 @@ window.focusBrand = (() => {
     for (const k in attrs) n.setAttribute(k, attrs[k]);
     return n;
   };
-  const accent = () => getComputedStyle(root).getPropertyValue('--accent').trim();
   const notice = (msg) => {
     const n = $('#ft-notice');
     if (!n) return;
@@ -34,7 +33,7 @@ window.focusBrand = (() => {
     play(n, [{ opacity: 0 }, { opacity: 1, offset: .13 }, { opacity: 1, offset: .8 }, { opacity: 0 }], 1700, 0, 'linear');
   };
 
-  // 沿一条路径掠过的光点，用于切页和打开速览。
+  // 打开速览时的光点。
   function spark(d, color, ms = 500) {
     if (!active() || !stage.hidden) return;
     const holder = $('#ft-path'), dot = $('#ft-glint'), line = $('#ft-thread');
@@ -62,7 +61,7 @@ window.focusBrand = (() => {
     a.onfinish = () => { holder.style.visibility = 'hidden'; stop(holder); };
   }
 
-  // 换主题时 C2 按各主题的个性轻微形变；切页只用短促的一闪。
+  // 换主题时 C2 按各主题的个性轻微形变。
   function stroke(at, mode) {
     if (!active() || !at) return;
     stop(at);
@@ -176,33 +175,17 @@ window.focusBrand = (() => {
     }, true);
   }
 
-  // 切页时从 C2 掠向当前页签的光点。
-  function arrow() {
-    const b = $('#pages [aria-current]');
-    if (!b || !symbol) return;
-    const [x, y] = center(symbol), [tx, ty] = center(b);
-    const yy = ty + b.getBoundingClientRect().height / 2 - 1;
-    spark('M' + x + ' ' + y + ' Q' + (x + 31) + ' ' + yy + ' ' + (x + 63) + ' ' + yy + ' T' + tx + ' ' + yy, accent(), 430);
-  }
-
-  let lastView = root.dataset.view, lastPage = root.dataset.page;
+  let lastView = root.dataset.view;
   new MutationObserver(() => {
     if (!active() && !stage.hidden) finish();
     if (lastView !== root.dataset.view) {
       const first = lastView === undefined;
       lastView = root.dataset.view;
-      lastPage = root.dataset.page;
       if (first) return;
       stroke(symbol, lastView);
       if (active() && word) play(word, [{ opacity: .25, clipPath: 'inset(0 95% 0 0)' }, { opacity: 1, clipPath: 'inset(0 -1% 0 0)' }], 430);
-    } else if (lastPage !== root.dataset.page) {
-      const first = lastPage === undefined;
-      lastPage = root.dataset.page;
-      if (first) return;
-      stroke(symbol, 'flick');
-      arrow();
     }
-  }).observe(root, { attributes: true, attributeFilter: ['data-page', 'data-view', 'data-motion'] });
+  }).observe(root, { attributes: true, attributeFilter: ['data-view', 'data-motion'] });
 
   // 手动同步：点击设置面板里的按钮后，图标随真实同步旋转、回执，并让标题栏的 C2 轻点一下。
   // 只响应按钮操作，自动同步、后台同步和唤醒补查保持安静。
@@ -255,12 +238,12 @@ window.focusBrand = (() => {
     }
     tx = Math.min(innerWidth - 24, Math.max(24, tx));
     ty = Math.min(innerHeight - 24, Math.max(24, ty));
-    spark('M' + x + ' ' + y + ' C' + (x + 240) + ' ' + y + ' ' + (tx - 155) + ' ' + ty + ' ' + tx + ' ' + ty, '#09c4a1', 580);
+    spark('M' + x + ' ' + y + ' C' + (x + 240) + ' ' + y + ' ' + (tx - 155) + ' ' + ty + ' ' + tx + ' ' + ty, getComputedStyle(symbol).color, 580);
   }
 
   const firstForeground = desktop && (!api?.qa || api.intro === true) && !read('intro');
   if (firstForeground && active()) intro();
 
-  return { active, intro, replay: intro, finish, spark, stroke, arrow, openQuick, syncStart, syncDone, notice,
+  return { active, intro, replay: intro, finish, spark, stroke, openQuick, syncStart, syncDone, notice,
     get playing() { return !stage.hidden; } };
 })();

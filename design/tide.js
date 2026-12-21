@@ -64,7 +64,7 @@ const overview = (() => {
     </g>
   </svg>`;
 
-  function chart(items) {
+  function chart(items, hour) {
     const sections = step === 5 ? 5 : step === 60 ? 4 : 3;
     const yGrid = Array.from({ length: sections + 1 }, (_, i) => {
       const tick = (step * (sections - i)) / sections;
@@ -100,7 +100,11 @@ const overview = (() => {
       aria-label="${label(bin)} · ${exactDuration(bin.value)}" style="--level:${(bin.value * 100) / step}%">${i === current ? '<span class="tideMarker" aria-hidden="true"><i></i></span>' : ''}</button>`,
       )
       .join('');
-    return `<div class="tideChart"><div class="tideInner">${yGrid}${waves(items)}
+    const position = (minute) => (minute - bins[0].from) * 100 / (step * bins.length);
+    const start = Math.max(0, position(hour.s)), end = Math.min(100, position(hour.e));
+    return `<div class="tideChart"><div class="tideInner">${yGrid}
+      <span class="tidePeakBand" style="left:${start}%;width:${end - start}%" aria-hidden="true"></span>
+      ${waves(items)}
       <div class="tideCursor" role="group" aria-label="用时起伏，用左右键切换时段">${buttons}</div>
       <div class="tideX">${xLabels}</div></div></div>`;
   }
@@ -109,7 +113,7 @@ const overview = (() => {
     const list = rank(bin.rows);
     const live = liveMinute != null;
     const heading = current === home ? (live ? '当前时段' : '最新记录')
-      : current === latest ? '最新记录' : current === peak ? '使用高峰' : '所选时段';
+      : current === latest ? '最新记录' : current === peak ? '用时最多的格' : '所选时段';
     const until = dayCompare.confirmedEnd(data);
     const waiting = live && current === home && (until == null || until <= bin.from);
     const amount = bin.value ? exactDuration(bin.value) : waiting ? '等待同步' : '暂无记录';
@@ -131,23 +135,23 @@ const overview = (() => {
       <div class="tideList">${rows || recent}</div>
       <div class="tideActions">${home !== current
         ? `<button class="link" data-tide-reset>${live ? '回到现在' : '回到最新'}</button>`
-        : peak !== home ? '<button class="link" data-tide-peak>查看高峰</button>' : ''}
+        : peak !== home ? `<button class="link" data-tide-peak title="定位用时最多的 ${step} 分钟格">查看高峰格</button>` : ''}
       ${bin.value ? '<button class="link forward" data-tide-open>时段明细</button>' : ''}</div>`;
   }
 
   function legend(items) {
     const cells = items
       .map((app) => {
-        const title = app.more ? '其他 ' + (apps.length - 4) + ' 个应用' : name(app.key);
+        const title = app.more ? '其余 ' + app.count + ' 个应用' : name(app.key);
         const action = app.more ? 'data-others' : 'data-app="' + app.index + '"';
-        return `<button class="tideKey" data-tint="${app.index}" ${action} style="--tone:${color(app.index)}"
+        return `<button class="tideKey" data-tint="${app.index}" ${action} aria-haspopup="dialog" style="--tone:${color(app.index)}"
         title="${esc(title)} · ${exactDuration(app.m)} · ${app.pct}"><span class="tideKeyTitle">${icon(app.key)}
         <span>${esc(title)}</span></span><span class="tideKeySum"><i></i><strong>${duration(app.m)}</strong><em>${app.pct}</em></span></button>`;
       })
       .join('');
-    return `<section class="tideLegend"><div class="row"><h2>用时分布</h2>
-      <button class="link forward" data-more>全部 ${apps.length} 个应用</button></div>
-      <div class="tideKeys" style="--count:${items.length}">${cells}</div></section>`;
+    return `<section class="tideLegend" aria-label="其他应用用时">
+      <div class="tideKeys" style="--count:${items.length}">${cells}</div>
+      <button class="link forward" data-more aria-haspopup="dialog">全部 ${apps.length} 个应用</button></section>`;
   }
 
   function inspect(index, { focus = false, animate = true } = {}) {
@@ -247,8 +251,9 @@ const overview = (() => {
   });
 
   return function overview() {
-    const items = aggregate(),
-      compare = compareLabel();
+    const [lead, ...others] = aggregate();
+    const hour = overviewDeltas.peakHour();
+    const compare = compareLabel(true);
     // 只保留正在用键盘查看的时段，鼠标滑过的旧列不应阻止新记录跟进。
     const pinned = !previewing && current !== home && screen.querySelector('.tideCursor:focus-within, .tideDetail:focus-within');
     previewing = false;
@@ -275,14 +280,20 @@ const overview = (() => {
       <section class="tidePanel">
         <div class="tideMain">
           <div class="tideHeader"><div><span class="tideScope">${scopeLabel()}${comparison.cutoff ? ' · 同步至 ' + comparison.cutoff : ''}</span>
-            <div class="tideMetric"><button class="big" data-total title="全部明细 · ${exactDuration(minutes)}">${duration(minutes, true)}</button>
+            <div class="tideMetric"><button class="big" data-total aria-haspopup="dialog" title="全部明细 · ${exactDuration(minutes)}">${duration(minutes, true)}</button>
             ${compare ? '<span>' + compare + '</span>' : ''}</div>
           </div>${picker}</div>
-          ${chart(items)}
+          <div class="tideHighlights">
+            <button class="tideLeader" data-app="0" title="最常用 · ${esc(name(lead.key))} · ${exactDuration(lead.m)}" aria-haspopup="dialog">
+              ${icon(lead.key)}<strong>${esc(name(lead.key))}</strong><span>${duration(lead.m)}</span><em>${lead.pct}</em>
+            </button>
+            ${overviewDeltas.peakButton(hour)}
+          </div>
+          ${chart([lead, ...others], hour)}
         </div>
         <aside class="tideDetail" aria-label="分时用量">${detail(bins[current])}</aside>
         ${currents}
-      </section>${legend(items)}
+      </section>${others.length ? legend(others) : ''}
     </div>`;
   };
 })();

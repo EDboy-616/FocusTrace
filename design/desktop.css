@@ -32,17 +32,24 @@ body:has(dialog:modal) { scrollbar-gutter: auto; }
 main {
   flex: 1 1 auto; min-height: 0;
   width: 100%; max-width: none; margin: 0;
-  padding-left: calc(var(--space) + 10px); padding-right: var(--space); padding-bottom: 6px;
+  padding-inline: var(--space); padding-bottom: 0;
   overflow-x: hidden; overflow-y: auto;
-  scrollbar-gutter: stable;
+  scrollbar-gutter: stable both-edges;
   overscroll-behavior: contain;
 }
 .bar {
   --caption-space: max(152px, calc(100vw - env(titlebar-area-width, 100vw) + 16px));
   width: 100%; max-width: none; margin: 0;
   min-height: 56px; padding-block: 0;
-  padding-left: calc(var(--space) + 10px);
-  padding-right: max(var(--space), var(--caption-space));
+  padding-inline: var(--space);
+}
+html:has(dialog:modal) body { scrollbar-gutter: auto; }
+@media (min-width: 1041px) {
+  .bar .tools { margin-right: max(0px, calc(var(--caption-space) - var(--space))); }
+}
+@media (min-width: 1041px) and (max-width: 1180px) {
+  .bar #themeToggle svg { display: none; }
+  .bar #sourceLabel { padding-inline: .2rem; }
 }
 .bar :is(button, input, label, .toolPanel) { app-region: no-drag; }
 @media (max-width: 1350px) {
@@ -53,7 +60,7 @@ main {
   :root:is([data-font=large],[data-font=xl]) #sourceLabel { display: none; }
 }
 @media (max-width: 1040px) {
-  .bar { flex-wrap: wrap; gap: 0; padding-right: var(--space); }
+  body > header .bar { display: flex; flex-wrap: wrap; gap: 0; padding-block: 0; }
   #pages { order: 3; width: 100%; padding: 0; margin: 0; }
   #pages::before { display: none; }
   #pages button { width: auto; flex: 1; min-height: 2.25rem; }
@@ -129,58 +136,9 @@ main {
   .bar #themeToggle svg { display:none; }
 }
 
-/* 设置始终避开系统标题按钮，仅当前页滚动。 */
-#settings {
-  inset: 56px 0 0; margin:auto;
-  width:min(54rem,100vw - 2rem); height:min(44rem,100dvh - 80px);
-  border:1px solid var(--line); border-radius:var(--menu-radius);
-  box-shadow:0 20px 75px rgb(10 23 38 / 0.22); app-region:no-drag;
-  grid-template-columns: 12rem minmax(0,1fr);
-  grid-template-rows:auto minmax(0,1fr) auto;
-}
-:root:not([data-motion='reduce']) #settings[open].opening { animation:settingsIn 160ms var(--ease); }
+#settings { app-region:no-drag; }
 @keyframes settingsIn { from { opacity:0; transform:translateY(5px); } }
-#settings .sheetHead, #settings .sheetFoot { grid-column:1/-1; padding-block:0.68rem; }
-#settings .sheetHead { border-bottom:1px solid var(--line); }
-#settingsTitle { font-size:1.22rem; margin:0; }
-#settings .settingsPages {
-  display:flex; flex-direction:column; gap:0.28rem;
-  overflow:auto; scrollbar-gutter:auto;
-  border:0; border-right:1px solid var(--line);
-  background:var(--canvas); padding:1rem 0.7rem;
-}
-#settings .settingsPages::after { display:none; }
-#settings .settingsPages button {
-  display:flex; align-items:center; flex:none; gap:0.72rem;
-  min-height:2.8rem; padding-inline:0.85rem; white-space:nowrap;
-}
-#settings .settingsPages button[aria-pressed=true] { background:var(--wash); font-weight:650; }
-#settings .settingsPages svg, .schemeSettings svg { width:1.12rem; height:1.12rem; }
-#settings .sheetBody { padding-block:0.18rem 0.4rem; min-height:0; }
-#settings .sheetBody .serviceGroup { margin:1.25rem 0 0.6rem; }
-#settings .sheetBody .serviceGroup + .option, #settings .sheetBody > .option:first-child {
-  border-top:none;
-}
-#settings .sheetBody fieldset { margin:0.75rem 0; }
-#settings .sheetBody legend { margin-bottom:0.45rem; }
-#settings .schemeSettings > div {
-  display:flex; border-radius:var(--field-radius); padding:4px; background:var(--soft);
-}
-.schemeSettings button {
-  display:flex; align-items:center; justify-content:center; flex:1; gap:0.45rem;
-  font-size:var(--small); border-radius:var(--item-radius); min-height:var(--control);
-}
-.schemeSettings [aria-pressed=true] {
-  color:var(--accent); background:var(--bg); font-weight:600; box-shadow:0 1px 4px #10192312;
-}
-@container settings (min-width:30rem) {
-  #displaySettings .viewChoices { grid-template-columns:repeat(4,minmax(0,1fr)); }
-  #displaySettings .viewChoices button {
-    grid-template-columns:1fr; justify-items:center; padding:0.62rem 0.25rem;
-  }
-  #displaySettings .viewChoices button svg { width:4rem; grid-row:auto; margin:0.1rem 0 0.35rem; }
-  #displaySettings .viewChoices button :is(strong,small) { justify-self:center; }
-}
+#settings .loginControls { display:flex; align-items:center; gap:0.75rem; }
 #settings .settingNote, #settings .sheetBody small { font-size:var(--caption); color:var(--muted); line-height:1.6; }
 #settings .settingNote { margin:0.5rem 0 0.8rem; }
 #settings .option:has(.settingAction), #settings div.option { cursor:default; }
@@ -191,43 +149,38 @@ main {
 }
 #settings .settingAction:enabled:hover { background:var(--wash); }
 #settings .settingActions, #settings .product { display:flex; flex-wrap:wrap; gap:0.65rem; align-items:center; }
-#settings .product { padding-block:1.3rem; font-size:var(--small); color:var(--muted); align-items:flex-start; flex-direction:column; gap:0.55rem; }
+#settings .product { padding-block:1.3rem; font-size:var(--small); color:var(--muted); justify-content:center; flex-direction:column; gap:0.55rem; }
 #settings .product .lockup { display:flex; align-items:center; gap:0.55rem; color:var(--ink); }
-#settings .product .sign { width:2.4rem; height:auto; display:block; color:var(--mint); flex:none; }
+#settings .product .sign { width:2.4rem; height:auto; display:block; color:var(--accent); flex:none; }
 #settings .product .word { width:9.2rem; height:auto; display:block; flex:none; }
-#settings .product .tagline { display:flex; flex-wrap:wrap; gap:0.15rem 0.65rem; align-items:baseline; }
+#settings .productName { display:flex; flex-wrap:wrap; gap:0.35rem 0.65rem; align-items:center; justify-content:center; }
 #settings .product #version { font-size:var(--caption); }
 #settings :is(#dbPath,#diagnostics,.option > span) { overflow-wrap:anywhere; }
 #settings #diagnostics { white-space:pre-line; }
 #settings .serviceMessage { padding-top:0.3rem; }
+#settings :is(#aboutMessage, #copyMessage, #storageMessage):empty { display:none; }
 #settings #awState:empty { display:none; }
 #settings #awState:not(:empty) + #serviceMessage:empty { min-height:0; padding:0; }
-@media(max-width:760px) {
-  #settings { width:calc(100vw - 16px); height:min(44rem,100dvh - 68px); --panel-pad:0.9rem; }
-  #settings { grid-template-columns:minmax(0,1fr); grid-template-rows:auto auto minmax(0,1fr) auto; }
-  #settings .settingsPages {
-    flex-direction:row; padding:0.3rem 0.5rem; border-right:0; border-bottom:1px solid var(--line);
-  }
-  #settings .settingsPages button {
-    flex:1 0 auto; justify-content:center; padding-inline:0.4rem; font-size:var(--small); min-height:2.25rem;
-  }
-  #settings .settingsPages svg { display:none; }
-}
-@media(max-height:620px) {
-  #settings .sheetHead, #settings .sheetFoot { padding-block:0.32rem; }
-  #settings #doneSettings { padding-block:0.4rem; }
-}
 @container settings (max-width:21rem) {
-  #settings .option:has(.settingAction) { grid-template-columns:1fr; }
-  .schemeSettings button { font-size:var(--caption); }
-  .schemeSettings svg { display:none; }
+  #settings .option:has(> .settingAction) { grid-template-columns:1fr; }
+  #settings .loginControls { flex-direction:column; gap:0.4rem; }
 }
 
 /* v0.6 备份列表与内联恢复确认。 */
-#settings .backupList { display:flex; flex-direction:column; gap:0.45rem; margin:0.2rem 0 0.4rem; }
+#dbLocation summary { font-size:var(--small); color:var(--accent); cursor:pointer; width:fit-content; }
+#settings #privacySettings:not([hidden]) { display:flex; flex-direction:column; }
+#settings #privacySettings > :not(.backupList) { flex:none; }
+#settings .backupList {
+  display:flex; flex-direction:column; gap:0.45rem; margin:0.2rem 0 0.4rem;
+  overflow:auto; scrollbar-width:thin;
+}
+#settings .backupList:has(.backupItem) { min-height:min(8rem, 18dvh); }
+@media (max-height:680px), (max-width:760px) {
+  #settings .backupList { overflow:visible; flex:none; }
+}
 #settings .backupEmpty { margin:0; font-size:var(--caption); color:var(--muted); }
 #settings .backupItem {
-  display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:0.4rem 0.7rem;
+  display:flex; flex:none; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:0.4rem 0.7rem;
   border:1px solid var(--line); border-radius:var(--field-radius); padding:0.55rem 0.7rem;
   background:var(--bg);
 }
@@ -279,8 +232,8 @@ main {
 }
 
 /* 本机连接状态 */
-#runtimeSettings { container: activity / inline-size; }
-#awToggle { display:flex; gap:.5rem; align-items:center; width:100%; min-height:3.4rem; }
+#runtimeSettings { container-name: settings activity; }
+#awToggle { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; width:100%; min-height:3.4rem; }
 #awToggle > span { width:.45rem; height:.45rem; border:solid var(--muted); border-width:0 1.5px 1.5px 0; rotate:45deg; }
 #settings .subSettings { border-top:1px solid var(--line); margin:0; }
 #settings .subSettings summary { display:flex; align-items:center; gap:.65rem; padding-block:1rem; cursor:pointer; }
@@ -296,7 +249,7 @@ main {
 .serviceHead { gap:.65rem; padding:.85rem; white-space:nowrap; font-size:var(--small); }
 .serviceHead canvas { color:var(--accent); height:32px; width:1px; flex:auto; min-width:0; }
 .serviceHead:has([data-offline]) canvas { color:var(--muted); }
-#serviceState { font-size:var(--small); display:inline-block; text-align:center; width:6em; }
+#serviceState { font-size:var(--small); display:inline-block; text-align:center; min-width:6em; }
 #serviceState::before { display:none; }
 #syncNow { justify-content:center; width:8em; padding-inline:.3rem; }
 #awInfo { white-space:pre-line; font-variant-numeric:tabular-nums; }
@@ -308,9 +261,13 @@ main {
 #sourceLabel[data-health=live]::before { background:var(--accent); }
 #sourceLabel[data-health=idle]::before { background:var(--muted); }
 @container activity (max-width:27rem) {
-  #syncNow { width:2.55rem; height:2.55rem; }
-  #syncNow span { display:none; }
-  .serviceHead { gap:.3rem; padding:.5rem; }
+  .serviceHead { flex-wrap:wrap; gap:.45rem; padding:.5rem; }
+  .serviceHead canvas { display:none; }
+  #syncNow { width:auto; padding-inline:.55rem; }
+}
+@container activity (max-width:20rem) {
+  #syncNow { width:100%; }
+  #serviceState { text-align:right; }
 }
 
 /* 首次使用和主动重看共用一个轻提示。 */

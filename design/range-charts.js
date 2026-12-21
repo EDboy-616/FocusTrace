@@ -34,7 +34,7 @@ function rangeNotice({ days, estimated }, style, extra) {
 }
 
 // 潮汐和星轨共用趋势与应用图。日轮只在应用页使用份额图，手札由页面直接排版。
-function rangeCharts({ view, days, date, period, key = '', hour, trend = false }) {
+function rangeCharts({ view, days, date, period, key = '', hour, trend = false, dayContent = '', inspect = false }) {
   const month = period === 'month';
   const label = (day) => day.stamp + ' ' + day.weekday;
   const md = (iso) => +iso.slice(5, 7) + '/' + +iso.slice(8);
@@ -229,7 +229,7 @@ function rangeCharts({ view, days, date, period, key = '', hour, trend = false }
           if (n === h)
             ring += `<path class="rcSelectedHour" pathLength="1" stroke="var(--accent)" stroke-width="3" d="${arc(a / len, b / len, 131)}"/>`;
           ticks += `M${xy(a / len, 134)}L${xy(a / len, n % 3 ? 137 : 141)}`;
-          if (n % 3 === 0) {
+          if (n % (trend || inspect ? 3 : 6) === 0) {
             const [x, y] = xy(a / len, 151).split(' ');
             numbers += `<text x="${x}" y="${y}" dy=".36em" text-anchor="middle">${pad(n)}</text>`;
           }
@@ -256,12 +256,35 @@ function rangeCharts({ view, days, date, period, key = '', hour, trend = false }
         aria-label="${hint}" title="${hint}">${pad(n)}</button>`;
     }).join('');
     const hours = `<div class="rcHours" role="group" aria-label="按小时查看${single ? '用时' : '出现天数'}">${controls}</div>`;
+    // 应用页在同一列切换当天记录与小时格。日期、星盘及应用索引保持原位。
+    function inspector(legend, detail, dates = '') {
+      const title = inspect ? '返回当天记录' : '按小时查看';
+      const toggle = `data-dial aria-expanded="${inspect}" aria-controls="apHourPanel"`;
+      const reading = active.volume ? duration(active.volume) : esc(amount(active));
+      return `${dates}<div class="apOrbit">
+        <div class="apOrbitMap">
+          <button type="button" class="rcFace apDialToggle" ${toggle} aria-label="${title}，${label(active)}，${reading}"
+            title="点击圆弧查看对应钟点">${dial()}
+            <span class="apDialValue"><span>${active.stamp}</span><span class="rcValue">${reading}</span></span>
+          </button>
+          <div class="apRingKey">${legend}</div>
+          <button type="button" class="apDialLink" ${toggle}>${title}</button>
+        </div>
+        <div class="apOrbitBody">
+          <div id="apHourPanel" class="rcFreq apHourPanel" ${inspect ? '' : 'hidden'}>${detail}</div>
+          ${dayContent}
+        </div>
+      </div>`;
+    }
     if (single) {
       const { m, at } = active.hours[h];
       const legend = '<span class="rcOuterKey">外圈 · 全部应用</span><span class="rcInnerKey">内圈 · 所选应用</span>';
       const action = at != null
         ? `<button type="button" class="rcSpot forward" ${spot(active, at)}>回看该时段</button>`
         : m ? '<span>估算</span>' : '';
+      if (!trend) return inspector(legend,
+        section(hourLabel(h), m ? exactDuration(m) : '无记录') + hours +
+        `<div class="rcHourNote">颜色越深，用时越长${action}</div>`);
       return section('每小时用时', legend) + `<div class="rcPlanet">
         <div class="rcFace">${dial()}<div>
           <span>${hourLabel(h)}</span>
@@ -273,8 +296,6 @@ function rangeCharts({ view, days, date, period, key = '', hour, trend = false }
     }
     const reading =
       key && !active.empty ? (active.volume ? duration(active.volume) : '未出现') : esc(amount(active));
-    const face = `<div class="rcFace">${dial()}<div><span>${label(active)}</span>
-      <span class="rcValue">${reading}</span>${key ? '<span>应用用时</span>' : ''}</div></div>`;
     const dates = month
       ? `<div class="rcDateStrip">${items.map((d) => `<button type="button" data-strip ${mark(d)}>${+d.date.slice(8)}</button>`).join('')}</div>`
       : `<div class="rcSatellites" role="group" aria-label="每日合计用时">${items
@@ -298,6 +319,8 @@ function rangeCharts({ view, days, date, period, key = '', hour, trend = false }
     const matches = `<div class="rcHits" data-scroll-id="hour-${h}" role="group" aria-label="${pad(h)} 点有记录的日期">
       ${hits || '<span class="rcNoHits">这个钟点未见记录</span>'}</div>`;
     if (trend) {
+      const face = `<div class="rcFace">${dial()}<div><span>${label(active)}</span>
+        <span class="rcValue">${reading}</span>${key ? '<span>应用用时</span>' : ''}</div></div>`;
       const peakHour = levels.indexOf(peak);
       const frequent = peak
         ? `${pad(peakHour)} 点 · ${peak} 天有记录${levels.filter((n) => n === peak).length > 1 ? '（并列最多）' : '（最多）'}`
@@ -312,10 +335,7 @@ function rangeCharts({ view, days, date, period, key = '', hour, trend = false }
         <div class="trOccurrences">${hourHeading}${matches}</div></div>${dates}`
       );
     }
-    return section('各时段使用天数', ringKey) +
-      `<div class="rcPlanet">${face}<div class="rcFreq">${hourHeading}
-        ${hours}</div></div>` +
-      matches + dates;
+    return inspector(ringKey, hourHeading + hours + matches, dates);
   }
 
   function mosaic() {
@@ -374,19 +394,18 @@ function rangeCharts({ view, days, date, period, key = '', hour, trend = false }
       }));
       return head + tiles(phases, true);
     }
-    return (
-      section(chosen + ' · 每日份额', month ? '每周独立显示' : '按所选应用用时') +
-      (month
-        ? rangeWeeks(items, true)
-            .map((week) => {
-              const end = week.length === 1 ? '' : ' – ' + week.at(-1).stamp;
-              const sum = week.reduce((ms, d) => ms + Math.round(d.m * 60000), 0) / 60000;
-              return `<details class="rcWeek" ${week.includes(active) ? 'open' : ''}><summary>${week[0].stamp}${end}
-          <span>${sum ? duration(sum) : '—'}</span></summary>${tiles(week)}</details>`;
-            })
-            .join('')
-        : tiles(items))
-    );
+    if (!month) return section('每日份额', '按所选应用用时') + tiles(items);
+    const weeks = rangeWeeks(items, true);
+    const strip = weeks.map((week) => {
+      const sum = week.reduce((ms, d) => ms + Math.round(d.m * 60000), 0) / 60000;
+      const first = week[0], last = week.at(-1);
+      const span = +first.date.slice(8) + (first === last ? '' : '–' + +last.date.slice(8)) + '日';
+      const target = week.includes(active) ? active : week.find((d) => d.m) || first;
+      return `<button type="button" data-day="${target.date}" aria-pressed="${target === active}">
+        ${span}<span>${sum ? duration(sum) : '—'}</span></button>`;
+    }).join('');
+    return `<div class="apWeeks" role="group" aria-label="选择周，按周显示用时份额">${strip}</div>` +
+      tiles(weeks.find((week) => week.includes(active)) || weeks[0] || []);
   }
   const content = { a: tide, c: orbit, d: mosaic }[view]();
   return `<section class="rangeCharts${view === 'a' ? ' tide' : ''}" data-chart="${view}">${content}</section>`;
@@ -403,7 +422,7 @@ function bindRangeCharts(panel, { go, change }, onAction) {
     if ('spot' in d) return go('review', { date: d.spot, focus: { date: d.spot, at: +d.minute } });
     if ('day' in d) return change({ date: d.day, focus: null });
     if ('hour' in d) return change({ hour: +d.hour });
-    return onAction(d);
+    return onAction(d, event);
   };
   const host = panel.querySelector('.rcWaves');
   if (!host) return;

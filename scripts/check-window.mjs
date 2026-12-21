@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
-const browser = await chromium.launch({ ignoreDefaultArgs: ['--hide-scrollbars'] });
+const browser = await chromium.launch({ executablePath: process.env.PREVIEW_BROWSER || undefined, ignoreDefaultArgs: ['--hide-scrollbars'] });
 const sizes = [[1440, 900], [920, 620], [640, 480], [340, 560], [560, 390], [1600, 850], [1280, 850]];
 const pages = { overview: '#screen', trends: '.trends', apps: '#findProgram', review: '#reviewMatches' };
 
@@ -28,7 +28,7 @@ async function check(font, scale) {
   }
   await click('#settingsButton');
   await click(`input[name=font][value=${font}] + span`);
-  await click('#doneSettings');
+  await click('#closeSettings');
 
   async function resize(label, panel) {
     for (const [width, height] of sizes) {
@@ -78,7 +78,7 @@ async function check(font, scale) {
   await resize('外观设置', '#settings');
   await click('#runtimeTab');
   await resize('启动设置', '#settings');
-  await click('#doneSettings');
+  await click('#closeSettings');
 
   // 动画过程中立即搜索，输入框不能跟着弹窗移动或随结果收缩。
   await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -97,9 +97,11 @@ async function check(font, scale) {
   await page.emulateMedia({ reducedMotion: 'reduce' });
 
   for (const view of 'abcd') {
+    const before = await page.getAttribute('#pages [aria-current]', 'data-page');
     await click('#themeToggle');
     await click(`#themeList [data-view=${view}]`);
-    assert.equal(await page.getAttribute('#pages [aria-current]', 'data-page'), 'overview');
+    assert.equal(await page.getAttribute('#pages [aria-current]', 'data-page'), before);
+    await click('#pages [data-page=overview]');
     for (const [key, content] of Object.entries(pages)) {
       if (key !== 'overview') await click(`#pages [data-page=${key}]`);
       await page.locator(content).waitFor();

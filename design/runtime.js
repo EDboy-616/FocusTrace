@@ -33,7 +33,7 @@
     pwsh: '需要在本机安装 PowerShell 7。',
     unavailable: '暂时读不到自动启动设置，请检查权限后刷新。',
   };
-  let status, task, observed, timer, pending;
+  let status, task, taskError, observed, timer, pending;
   let checking = false;
   const paused = () => sample || document.hidden || !!pending;
 
@@ -96,6 +96,7 @@
     if (window.activityPanel) window.activityPanel.render(available || null,pending);
     else {
       $('#reloadService').disabled = !!pending;
+      $('#reloadService').textContent = !loading && (taskError || !available) ? '重试' : '刷新状态';
       $('#chooseSource').hidden = sampleOnly || !sample;
       $('#syncNow').hidden = sample;
       $('#syncNow').disabled = locked || status.syncing || status.paused;
@@ -136,31 +137,42 @@
       button.disabled = locked || !status.automatic;
     }
     if (local) return;
-    $('#taskState').textContent = !task ? '正在读取…' : task.error ? '不可用' :
-      !task.exists ? '未创建' : task.running ? '运行中' : task.startup ? '已就绪' : '已停用';
-    $('#startupNote').textContent = task?.error ? errors[task.error] :
+    $('#taskState').textContent = loading ? '正在读取…' : taskKeys.includes(pending) ? '正在保存…' :
+      taskError ? '待确认' : !task ? '未读取' : !task.exists ? '未创建' :
+      task.running ? '运行中' : task.startup ? '已就绪' : '已停用';
+    $('#startupNote').textContent = loading ? '正在读取 Windows 启动设置…' :
+      taskError ? (errors[taskError] || errors.unavailable) +
+        (task ? '上次确认' + (task.startup ? '已开启。' : '已关闭。') : '') :
       task?.exists === false ? '开启后，登录此账户就会自动启动 FocusTrace。' :
       '关闭后下次登录不再自动启动，FocusTrace 现在仍会运行。';
+    $('#startup').hidden = !task;
     $('#taskOptions').hidden = !task?.exists;
     $('#limitNote').textContent = task?.unlimited ? '关闭后，连续运行 72 小时会停止。' :
       '当前最多连续运行 ' + (task?.hours ?? 72) + ' 小时。';
-    for (const key of taskKeys) setSwitch(key, task?.[key], locked || !task || !!task.error);
+    for (const key of taskKeys) setSwitch(key, task?.[key], locked || !task || !!taskError);
+  }
+
+  function confirmTask(result) {
+    const state = result?.task;
+    taskError = state?.error || (!state || (state.exists !== false && typeof state.startup !== 'boolean')
+      ? 'unavailable' : null);
+    if (!taskError) task = state;
   }
 
   async function reload() {
     try {
       observe(await request('status'));
     } catch {
-      status = task = null;
+      status = null;
       message.textContent = '暂时读不到设置，请稍后刷新。';
       return;
     }
     show();
     if (local) return;
     try {
-      task = (await request('task')).task;
+      confirmTask(await request('task'));
     } catch {
-      task = { error: 'unavailable' };
+      taskError = 'unavailable';
     }
   }
 
@@ -178,8 +190,8 @@
       if (key === 'sync') window.focusBrand?.syncDone(local ? !!result.sync.successAt && !result.sync.failure : !!result.sync.ok, result.sync.changed);
       if (local && result.authorized === false && key === 'sync') return;
       if (!local && taskKeys.includes(key)) {
-        task = result.task;
-        message.textContent = task.error ? '没能保存自动启动设置。' : task[key] !== value ?
+        confirmTask(result);
+        message.textContent = taskError ? '没能确认自动启动设置，请重试。' : task[key] !== value ?
           '设置未生效，请刷新后再试。' : '自动启动设置已保存。';
       } else {
         observe(result, true);
@@ -191,6 +203,7 @@
           status.sync.pending ? '已同步，最近几条记录还在核对。' : '同步完成。';
       }
     } catch {
+      if (!local && taskKeys.includes(key)) taskError = 'unavailable';
       if (key === 'sync') window.focusBrand?.syncDone(false);
       message.textContent = status?.authorized === false ? '已停止读取，已存记录保留。' : '暂时无法确认是否成功，请刷新查看。';
     } finally {
@@ -224,7 +237,9 @@
     $('#reloadService').hidden = local || !service || sample;
     if (service) change('status');
   }
-  $('#settingsButton').addEventListener('click', () => switchPage($('#appearanceTab')));
+  $('#settingsButton').addEventListener('click', () => {
+    if (sheet.open) switchPage($('#appearanceTab'));
+  });
   $('.settingsPages').addEventListener('click', event => {
     const tab = event.target.closest('button');
     if (tab) switchPage(tab);

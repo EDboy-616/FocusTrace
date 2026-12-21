@@ -258,7 +258,7 @@ async function loadAppIcons(id, checkOnly = false, attempt = 0) {
     render('silent');
     if ($('#analysis').open) $('#reportSort')?.onchange();
     if ($('#applications').open) drawApps(true);
-    if ($('#details').open) drawPopup(true);
+    if (detailVisible()) drawPopup(true);
   } catch {
     // 本机服务或图标助手暂不可用时保留首字。
   }
@@ -369,7 +369,8 @@ function scopeLabel() {
 const aggregate = () => sunAtlas.group(apps, 5);
 function appLine({ key, index, m, pct }) {
   const title = `${esc(name(key))} · ${exactDuration(m)} · ${pct}`;
-  return `<button class="appLine" style="--tone:${color(index)}" data-app="${index}" aria-haspopup="dialog" title="${title}">
+  const current = detailOrigin?.host.id === 'applications' && popup[0]?.key === key;
+  return `<button class="appLine" style="--tone:${color(index)}" data-app="${index}" aria-controls="detailPane" ${current ? 'aria-current="true"' : ''} title="${title}">
     ${appLabel(key)}<i class="meter"><i style="width:${100 * m / minutes}%"></i></i>
     <span class="duration">${duration(m)}</span><span class="pct">${pct}</span></button>`;
 }
@@ -555,22 +556,29 @@ function setWindowMoving(moving) {
   if (read) refresh();
 }
 function render(reason = 'load', action) {
+  if (calendarRead === request && workspace.overview) {
+    if (['part','start','end','estimates'].includes(reason)) workspace.filterChanged();
+    return;
+  }
   if (reason === 'silent' && windowMoving) {
     redrawAfterMove = true;
     return;
   }
   if (['part','start','end','estimates'].includes(reason)) workspace.filterChanged();
   workspace.frame();
-  dayMotion.update(reason, () => drawScreen(reason, action));
+  return dayMotion.update(reason, () => drawScreen(reason, action));
 }
 function drawScreen(reason, action) {
   if (!workspace.overview) return workspace.draw(reason, action);
+  $('#analyze').inert = false;
   $('#analyze').disabled = true;
   const active = document.activeElement;
   const atlas = reason === 'silent' && view === 'd' && sunAtlas.capture(active);
   const focusId = $('#screen').contains(active) ? active.id : '';
   updateStatus();
   const screen = $('#screen');
+  screen.inert = false;
+  screen.removeAttribute('aria-busy');
   if (!data) {
     screen.innerHTML = invalidDate
       ? '<div class="empty">日期或时区无效，请选择其他日期或检查系统时区</div>'
@@ -599,7 +607,7 @@ function drawScreen(reason, action) {
     screen.querySelector('[data-move="' + active.dataset.move + '"]')?.focus({ preventScroll: true });
   else if (active.matches('.parts button'))
     screen.querySelector('.parts [data-part="' + active.dataset.part + '"]')?.focus({ preventScroll: true });
-  dayMotion.screen(screen, reason, view);
+  dayMotion.screen(screen, reason, view, 'overview', action);
 }
 function apiDayUrl(titles = false, date = currentDate) {
   const query = new URLSearchParams({ date, tz: zone });
@@ -619,6 +627,7 @@ function sameSnapshot(a, b) {
   return !Array.isArray(b) && keys.length === Object.keys(b).length &&
     keys.every(k => Object.hasOwn(b, k) && sameSnapshot(a[k], b[k]));
 }
+let calendarRead;
 async function loadDay(reason = 'load') {
   const silent = reason === 'silent';
   // 检查到相同快照时，让上一轮仍在下载的图标继续生效。
@@ -627,18 +636,35 @@ async function loadDay(reason = 'load') {
   invalidDate = false;
   if (!silent) offline = false;
   currentDate = day;
+  const hold = reason === 'calendar' && data && $('#screen').childElementCount;
+  const direction = data?.date > day ? 'backward' : 'forward';
+  calendarRead = hold && !sample ? id : null;
+  if (hold) {
+    // 连续换日时，上一轮尚未执行的绘图回调不能在新请求中途把图表清空。
+    dayMotion.cancelTransition();
+    $('#screen').inert = true;
+    $('#screen').setAttribute('aria-busy', 'true');
+    $('#analyze').inert = true;
+  }
   if (sample) {
     data = periodData.example(day);
     const previous = periodData.example(periodData.shift(day, -1));
     previousDay = previous.events.length ? previous : null;
     previousUnavailable = false;
     timeline = dayClock(data);
-    render(reason);
-    return;
+    return render(reason, direction);
   }
+  let loading;
   if (!silent) {
-    data = null;
-    render();
+    if (hold) {
+      // 标题与图形一起保留，慢请求也只在页脚提示，不清空旧内容。
+      loading = setTimeout(() => {
+        if (id === request && calendarRead === id) $('#status').textContent = '正在读取 ' + day + ' 的记录…';
+      }, 220);
+    } else {
+      data = null;
+      render();
+    }
   }
   try {
     const res = await requestData(apiDayUrl(), {
@@ -647,6 +673,7 @@ async function loadDay(reason = 'load') {
     });
     if (id !== request) return;
     if (res.status === 400) {
+      if (hold) throw Error('date');
       data = null;
       offline = false;
       invalidDate = true;
@@ -657,6 +684,7 @@ async function loadDay(reason = 'load') {
     const next = await res.json();
     if (id !== request) return;
     next.date ??= currentDate;
+    if (next.date !== currentDate) throw Error('date');
     if (silent && !offline && !previousUnavailable && data?.sync?.at === next.sync?.at && sameSnapshot(data, next)) return;
     // 仅在前日有记录时，读取同一时区下不含窗口标题的前日明细。
     let prior = null,
@@ -690,12 +718,28 @@ async function loadDay(reason = 'load') {
     timeline = dayClock(next);
   } catch {
     if (id !== request) return;
+    if (hold) {
+      const retry = $('#retryDate');
+      const attempted = day;
+      day = currentDate = data.date;
+      workspace.follow(day);
+      calendarRead = null;
+      render('silent');
+      retry.dataset.date = attempted;
+      retry.hidden = false;
+      $('#status').textContent = '未能读取 ' + attempted + '，仍显示 ' + day + '。';
+      return;
+    }
     offline = true;
     if (data) updateStatus();
     else render('silent');
     return;
+  } finally {
+    clearTimeout(loading);
+    if (calendarRead === id) calendarRead = null;
   }
-  render(reason);
+  await render(reason, direction);
+  if (id !== request) return;
   if (silent) ++request;
   if (data.appIcons && data.events.length) void loadAppIcons(request);
 }
@@ -764,7 +808,64 @@ function drawPopup(keepPosition = false) {
   const next = anchor && container.querySelector('[data-at="' + at + '"]');
   restoreScroll(container, next ? next.offsetTop + delta : position);
 }
+// 同一个明细区在独立打开、应用列表分栏、分析下钻之间复用。始终只保留一层模态。
+let detailOrigin;
+function detailVisible() {
+  return $('#details').open || !!detailOrigin?.host.open;
+}
+function clearDetails() {
+  titleRequest++;
+  detailsObserver?.disconnect();
+  detailsObserver = null;
+  popup = [];
+  popupDay = popupClock = null;
+  $('#detailApp').onclick = $('#detailReview').onclick = null;
+  $('#entries').replaceChildren();
+  $('#search').value = '';
+  $('#titles').checked = false;
+}
+function returnToList(restore = true) {
+  if (!detailOrigin) return;
+  const { host, focus, scroll, top } = detailOrigin;
+  detailOrigin = null;
+  $('#details').append($('#detailPane'));
+  host.classList.remove('withDetail');
+  host.querySelector('.appLine[aria-current]')?.removeAttribute('aria-current');
+  $('#close').setAttribute('aria-label', '关闭明细');
+  clearDetails();
+  if (restore && host.open) {
+    restoreScroll(scroll, top);
+    if (focus?.isConnected) focus.focus({ preventScroll: true });
+    else host.querySelector('input[type=search],button')?.focus({ preventScroll: true });
+  }
+}
+for (const host of [$('#applications'), $('#analysis')]) {
+  host.addEventListener('cancel', (event) => {
+    if (event.defaultPrevented || detailOrigin?.host !== host) return;
+    event.preventDefault();
+    returnToList();
+  });
+  host.addEventListener('close', () => {
+    if (!host.open && detailOrigin?.host === host) returnToList(false);
+  });
+}
 function openDetails(rows, title, source = data) {
+  const host = [$('#applications'), $('#analysis')].find(d => d.open);
+  if (detailOrigin && host !== detailOrigin.host) returnToList(false);
+  if (host) {
+    const scroll = host.id === 'applications' ? $('#appResults') :
+      ($('#reportTable').scrollTop ? $('#reportTable') : $('#analysisBody'));
+    const focus = document.activeElement;
+    detailOrigin = { host, focus, scroll, top: detailOrigin?.top ?? scroll.scrollTop };
+    host.classList.add('withDetail');
+    host.querySelector('.appLine[aria-current]')?.removeAttribute('aria-current');
+    if (focus?.matches('.appLine')) {
+      focus.setAttribute('aria-current', 'true');
+      if (focus.offsetWidth) focus.scrollIntoView({ block:'nearest' });
+    }
+    host.append($('#detailPane'));
+    $('#close').setAttribute('aria-label', host.id === 'applications' ? '返回应用列表' : '返回用时分析');
+  }
   popupDay = source;
   popupClock = source === data ? timeline : dayClock(source);
   popup = rows.map((r) => ({ ...r }));
@@ -779,10 +880,12 @@ function openDetails(rows, title, source = data) {
     rows.length > 1 && rows.every((row) => row.key === rows[0].key) && title.includes(name(rows[0].key));
   $('#entries').classList.toggle('sameApp', single);
   $('#search').placeholder = single ? '查找时刻，如 10:30' : '查找应用或时刻，如 10:30';
-  $('#details .searchField').hidden = rows.length === 1;
+  $('#detailPane .searchField').hidden = rows.length === 1;
   $('#search').oninput = () => drawPopup();
   drawPopup();
-  showList($('#details'));
+  if (!host) return showList($('#details'));
+  $('#close').focus({ preventScroll: true });
+  dayMotion.list($('#detailPane'));
 }
 let titleRequest = 0;
 $('#titles').onchange = async () => {
@@ -790,7 +893,7 @@ $('#titles').onchange = async () => {
   if (sample) return;
   if (zone !== browserZone() || lastToday !== today()) {
     refresh();
-    if (!$('#details').open) return;
+    if (!detailVisible()) return;
   }
   const rows = popup;
   if ($('#titles').checked) {
@@ -801,13 +904,13 @@ $('#titles').onchange = async () => {
       });
       if (!res.ok) throw Error();
       const full = await res.json();
-      if (id !== titleRequest || popup !== rows || !$('#details').open) return;
+      if (id !== titleRequest || popup !== rows || !detailVisible()) return;
       if (full.startMs !== popupDay.startMs || full.timeZone !== popupDay.timeZone) throw Error();
       if (full.date && full.date !== popupDay.date) throw Error();
       const titles = dayCompare.titlesFor(rows, popupDay.events, full.events);
       rows.forEach((r, i) => (r.title = titles[i]));
     } catch {
-      if (id !== titleRequest || popup !== rows || !$('#details').open) return;
+      if (id !== titleRequest || popup !== rows || !detailVisible()) return;
       $('#titles').checked = false;
       $('#matches').textContent = '标题加载失败，请重新打开明细后再试';
       return;
@@ -815,17 +918,10 @@ $('#titles').onchange = async () => {
   } else for (const r of rows) delete r.title;
   drawPopup(true);
 };
-$('#close').onclick = () => $('#details').close();
+$('#close').onclick = () => detailOrigin ? returnToList() : $('#details').close();
 $('#details').onclose = () => {
   dayMotion.closed($('#details'), () => {
-    detailsObserver?.disconnect();
-    detailsObserver = null;
-    popup = [];
-    popupDay = popupClock = null;
-    $('#detailApp').onclick = $('#detailReview').onclick = null;
-    $('#entries').replaceChildren();
-    $('#search').value = '';
-    $('#titles').checked = false;
+    if (!detailOrigin) clearDetails();
   });
 };
 estimateSwitch.onchange = () => {
@@ -858,10 +954,8 @@ document.addEventListener('click', (e) => {
   const d = b.dataset;
   if ('analysis' in d) return openAnalysis();
   if ('total' in d) return openDetails(events, '使用明细');
-  if (d.view) {
-    $('#settings').close();
-    return workspace.changeTheme(d.view);
-  } else if ('more' in d || 'others' in d) return openApps('others' in d);
+  if (d.view) return workspace.changeTheme(d.view);
+  if ('more' in d || 'others' in d) return openApps('others' in d);
   else if ('previous' in d) {
     $('#part').selectedIndex = 0;
     return $('#prev').click();

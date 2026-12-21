@@ -1,14 +1,4 @@
 /* 潮汐 · 四层应用和长尾共用同一用时标尺。 */
-[data-view='a'][data-skin='auto'] .tide {
-  --c0: #275fec; --c1: #54bee4;
-  --c2: #80dcc6; --c3: #9785ea;
-  --c4: #b9cbee;
-}
-[data-theme='dark'][data-skin='auto'] .tide {
-  --c0: #416fe4; --c1: #3796c7;
-  --c2: #58b6a7; --c3: #907ddb;
-  --c4: #526589;
-}
 .tidePanel {
   display: grid;
   position: relative;
@@ -30,7 +20,7 @@
   display: flex; flex-direction: column;
   justify-content: space-between;
   min-width: 0;
-  padding: clamp(1.25rem, 2.4vw, 2.6rem);
+  padding: clamp(1.1rem, 2.2vw, 2.4rem);
 }
 .tideHeader, .tideHeading, .tideActions, .tideKeyTitle, .tideKeySum {
   display: flex; align-items: center;
@@ -39,17 +29,37 @@
 .tideHeader { align-items: flex-start; }
 .tideHeader > div { flex: 1; min-width: 0; container: tideReadout / inline-size; }
 .tideMetric {
-  display: grid; grid-template-columns: calc(var(--figure) * 3.85) minmax(0, 1fr);
+  display: flex; flex-wrap: wrap;
   align-items: baseline; justify-content: flex-start;
   gap: 0.5rem 1.2rem;
 }
-@container tideReadout (max-width: 26rem) {
-  .tideMetric { grid-template-columns: minmax(0, 1fr); }
+.tideHighlights, .tideLeader { display: flex; align-items: center; }
+.tideHighlights {
+  flex-wrap: wrap; gap: 0.3rem 1.5rem;
+  justify-content: space-between; margin-top: 0.8rem;
+}
+.tideLeader {
+  --icon: 1.55rem;
+  position: relative; max-width: 100%;
+  gap: 0.5rem; padding: 0.3rem 0.2rem 0.3rem 0.75rem;
+  white-space: nowrap;
+}
+.tideLeader::before {
+  content: ''; position: absolute; left: 0; top: 0.38rem; bottom: 0.38rem;
+  width: 0.22rem; border-radius: 1rem; background: var(--c0);
+}
+.tideLeader strong { max-width: 12em; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.tideLeader > span:not(.icon) { font-weight: 600; }
+.tideLeader em { color: var(--muted); font-size: var(--small); }
+.tidePeakBand {
+  position: absolute; top: -0.5rem; bottom: 0; pointer-events: none;
+  border-top: 2px solid var(--accent); border-radius: 3px;
+  background: linear-gradient(color-mix(in srgb, var(--accent) 11%, transparent), transparent);
 }
 .tideMetric > span { font-size: var(--small); color: var(--muted); }
 .tideScope { display: block; color: var(--muted); margin-bottom: 0.25rem; }
-.tideChart { container-type: inline-size; margin: 2.6rem 0.25rem 0.15rem 0; padding: 0 0 2rem 3.15rem; }
-.tideInner { position: relative; height: clamp(12rem, 26vh, 19rem); isolation: isolate; }
+.tideChart { container-type: inline-size; margin: 1.9rem 0.25rem 0.15rem 0; padding: 0 0 2rem 3.15rem; }
+.tideInner { position: relative; height: clamp(9rem, var(--stage-space, 100dvh - 12rem) - 24rem, 19rem); isolation: isolate; }
 .tideY {
   position: absolute;
   border-top: 1px dashed var(--line);
@@ -124,7 +134,7 @@
 .tideCompare button { display: block; color: var(--accent); padding-top: 0.2em; }
 .tideCompare + .tideList { margin-top: 0.7rem; }
 .tideList {
-  min-height: 10.1rem;
+  min-height: 8.8rem;
   margin-top: 1.4rem;
   border-top: 1px solid var(--line);
   padding-top: 0.5rem;
@@ -132,7 +142,7 @@
 .tideApp {
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto;
   gap: 0.7rem; align-items: center;
-  width: 100%; height: 3.2rem;
+  width: 100%; min-height: 2.75rem;
   --icon: 1.6rem;
   font-size: var(--small);
 }
@@ -155,17 +165,22 @@
 .tideApp:hover:not(:disabled) { background: var(--bg); }
 .tideActions { margin-top: auto; padding-top: 1.35rem; }
 .tideActions button:last-child { margin-left: auto; }
-.tideLegend { container: tideLegend / inline-size; margin-top: clamp(1.4rem, 3.8vh, 2.6rem); }
+.tideLegend {
+  container: tideLegend / inline-size;
+  display: flex; align-items: center; gap: 1.5rem;
+  margin-top: clamp(1rem, 2.8vh, 2rem);
+  border-block: 1px solid var(--line);
+}
+.tideLegend > .link { white-space: nowrap; }
 .tideKeys {
-  display: grid; grid-template-columns: repeat(var(--count), minmax(0, 1fr));
-  margin-top: 1.1rem;
-  border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
-  padding-block: 1.25rem;
+  flex: 1; min-width: 0; display: grid;
+  grid-template-columns: repeat(var(--count), minmax(0, 1fr));
+  padding-block: 1.15rem;
 }
 .tideKey {
   container: tideKey / inline-size;
   display: flex; flex-direction: column;
-  justify-content: center; gap: 0.92rem;
+  justify-content: center; gap: 0.52rem;
   border-radius: 0;
   padding: 0.1rem clamp(0.6rem, 1.9vw, 1.95rem);
   min-width: 0;
@@ -185,11 +200,11 @@
 .tideKeySum strong { white-space: nowrap; font-size: 1.12rem; font-weight: 600; }
 .tideKeySum em { color: var(--muted); font-size: var(--small); }
 @media (min-width: 901px) and (max-height: 820px) {
-  .tideMain, .tideDetail { padding-block: 1.25rem; }
-  .tideChart { margin-top: 2rem; }
+  .tideMain, .tideDetail { padding-block: 1rem; }
+  .tideChart { margin-top: 1.5rem; }
   .tideActions { padding-top: 0.65rem; }
   .tideLegend { margin-top: 1.15rem; }
-  .tideKeys { padding-block: 1rem; margin-top: 0.85rem; }
+  .tideKeys { padding-block: 0.9rem; }
 }
 @container (max-width:33rem) {
   .tideX span:nth-child(even):not(:last-child), .tideX span:nth-last-child(2):not(:first-child) {
@@ -209,8 +224,11 @@
   .tideKey { padding-inline: 0.7rem; }
 }
 @media (max-width: 1060px) {
-  .tideMain, .tideDetail { padding: 1.25rem; }
-  .tideKeys { padding-block: 1rem; }
+  .tideMain, .tideDetail { padding: 1rem; }
+  .tideKeys { padding-block: 0.8rem; }
+  .tideHighlights { column-gap: 0.7rem; }
+  .tideLeader { font-size: var(--small); }
+  .tideLeader strong { max-width: 9em; }
 }
 @media (max-width: 960px) {
   .tidePanel { grid-template-columns: minmax(0, 1fr); }
@@ -234,6 +252,13 @@
   }
   .tideActions { padding-top: 0.35rem; }
   .tideActions button:last-child { margin: 0; }
+  .tideLegend { gap: 0.85rem; }
+  .tideKey { padding-inline: 0.55rem; }
+  .tideKeyTitle { font-size: var(--small); }
+}
+@media (max-width: 790px) {
+  .tideLegend { display: block; }
+  .tideLegend > .link { display: block; margin-left: auto; }
   .tideKeys { grid-template-columns: 1fr; padding: 0; gap: 0; }
   .tideKeySum strong { font-size: var(--size); }
   .tideKeySum em { font-size: var(--small); }
@@ -275,7 +300,7 @@
     gap: 0.5rem; align-items: center;
   }
   .tideHeader > div { display: contents; }
-  .tideMetric { grid-column: 1/-1; grid-row: 2; grid-template-columns: minmax(0, 1fr); }
+  .tideMetric { grid-column: 1/-1; grid-row: 2; }
   .tideScope { font-size: min(var(--caption), 4.5vw); line-height: 1.25; }
   .tideKeySum i { display: none; }
   .tideKeySum { grid-template-columns: auto 2.7em; }

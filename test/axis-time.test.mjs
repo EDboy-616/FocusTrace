@@ -142,3 +142,48 @@ test('确认截止不变的补录仍刷新，同一快照不重复绘制，离�
   assert.equal(run('offline'), false);
   assert.equal(run('paints'), 2);
 });
+
+test('日历连续换日保留原图，慢请求才给提示，过期请求不覆盖新日期', async () => {
+  const run = timeline();
+  run(`
+    const workspace = {frame() {}}, AbortSignal = {timeout() {}};
+    const pending = [], timers = [], paints = [];
+    const fetch = () => new Promise(resolve => pending.push(date =>
+      resolve({ok:true, json:async () => ({date, startMs, events:[]})})));
+    setTimeout = callback => timers.push(callback);
+    clearTimeout = token => { if (token) timers[token-1] = null; };
+    Object.assign($('#screen'), {childElementCount:1, setAttribute() {}});
+    render = () => paints.push(data?.date ?? '加载');
+    const first = loadDay('calendar');
+    day = '2026-12-17';
+    const second = loadDay('calendar');
+    timers[0]();
+  `);
+  assert.equal(run('paints.length'), 0);
+  assert.equal(run("$('#screen').inert && $('#analyze').inert"), true);
+  await run("pending[1]('2026-12-17'); second");
+  assert.equal(run('timers[1]'), null);
+  await run("pending[0]('2026-12-18'); first");
+  assert.deepEqual([...run('paints')], ['2026-12-17']);
+  await run("day = '2026-12-16'; const third = loadDay('calendar'); timers[2](); pending[2](day); third");
+  assert.deepEqual([...run('paints')], ['2026-12-17', '2026-12-16']);
+  assert.match(run("$('#status').textContent"), /正在读取 2026-12-16/);
+});
+
+test('换日读取失败后保留原日期与记录并可重试', async () => {
+  const run = timeline();
+  await run(`
+    const workspace = {follow(date) { this.date = date }};
+    const AbortSignal = { timeout() {} };
+    const fetch = async () => ({ok:false,status:503});
+    Object.assign($('#screen'), {childElementCount:1, setAttribute() {}});
+    $('#retryDate').dataset = {};
+    const before = data;
+    render = () => {};
+    day = '2026-12-17';
+    loadDay('calendar');
+  `);
+  assert.equal(run('data === before && currentDate === before.date && workspace.date === before.date'), true);
+  assert.equal(run("$('#retryDate').dataset.date"), '2026-12-17');
+  assert.equal(run("$('#retryDate').hidden"), false);
+});

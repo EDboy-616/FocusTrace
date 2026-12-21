@@ -26,8 +26,6 @@ const workspace = (() => {
   let localDay = day;
   if (sample) day = validDate(requestedDay) && requestedDay <= sampleDate ? requestedDay : sampleDate;
   let state = { page, period, date: day, anchor: day, key: '', hour: null, focus: null };
-  // 换回同名主题时也不要从更早的浏览历史恢复旧筛选。
-  let themeRevision = history.state?.themeRevision ?? 0;
   let raw, model, controller, problem, sync, pendingScroll;
   const range = () => limits(state.anchor, state.period);
   const overview = () => state.page === 'overview';
@@ -61,7 +59,6 @@ const workspace = (() => {
     const info = {
       timeTrace: true,
       view,
-      themeRevision,
       ...state,
       sample,
       part: $('#part').selectedIndex,
@@ -125,22 +122,10 @@ const workspace = (() => {
     else restoreScroll(scroller, 0, 0);
   }
   function startPage(page) {
+    // 包括从设置点回正在看的页面，不重置正在读的记录。
+    if (page === state.page) return;
     resetSelection();
-    if (page !== state.page) return go(page);
-    remember();
-    render('view');
-  }
-  function resetTheme() {
-    // 保留数据源和外观偏好，日期、时段及所有页内选择恢复初始值。
-    localDay = lastToday = today();
-    const date = sample ? sampleDate : lastToday;
-    const reuse = overview() && state.date === date && data && zone === browserZone();
-    $('#part').selectedIndex = 0;
-    for (const field of [$('#start'), $('#end')]) field.value = field.defaultValue;
-    resetSelection({ page: 'overview', period: 'day', anchor: date });
-    remember();
-    if (reuse) return render('view');
-    return load(null, 'view');
+    return go(page);
   }
   function go(page, changes = {}) {
     if (page === state.page) return;
@@ -153,16 +138,17 @@ const workspace = (() => {
     remember(true);
     load({ scroll: 0 });
   }
-  function setDate(date, period = state.period) {
+  function setDate(date, period = state.period, user = false) {
     if (date > maxDay() || !/^\d{4}-\d\d-\d\d$/.test(date) || date.startsWith('0000')) {
       $('#date').value = state.date;
       return;
     }
+    if (user && date === state.date && date === state.anchor && period === state.period) return;
     state = { ...state, date, period, anchor: date, focus: null };
     lastToday = today();
     offset = null;
     remember();
-    return load();
+    return load(null, user && overview() ? 'calendar' : 'load');
   }
   function source(useSample) {
     if (!sample) localDay = day;
@@ -277,7 +263,7 @@ const workspace = (() => {
     };
     $('#period').onclick = (event) => {
       const next = event.target.closest('button')?.dataset.period;
-      if (next && next !== state.period) setDate(state.date, next);
+      if (next && next !== state.period) setDate(state.date, next, true);
     };
     for (const [id, n] of [
       ['#prev', -1],
@@ -288,10 +274,11 @@ const workspace = (() => {
           state.period === 'month'
             ? month(state.date, n)
             : shift(state.anchor, n * (state.period === 'day' ? 1 : 7));
-        setDate(date > maxDay() ? maxDay() : date);
+        setDate(date > maxDay() ? maxDay() : date, state.period, true);
       };
-    $('#today').onclick = () => setDate(maxDay());
-    $('#date').onchange = (e) => setDate(e.target.value || state.date);
+    $('#today').onclick = () => setDate(maxDay(), state.period, true);
+    $('#date').onchange = (e) => setDate(e.target.value || state.date, state.period, true);
+    $('#retryDate').onclick = () => setDate($('#retryDate').dataset.date, 'day', true);
     $('#source').onchange = (e) => source(e.target.value === 'sample');
   }
 
@@ -368,6 +355,7 @@ const workspace = (() => {
   }
   async function loadPage(back, reason) {
     const silent = reason === 'silent';
+    if (!silent) $('#retryDate').hidden = true;
     pendingScroll = back;
     controller?.abort();
     if (!silent && chartsReady) reviewPage.clear();
@@ -553,7 +541,7 @@ const workspace = (() => {
     pickers.close();
     for (const d of document.querySelectorAll('dialog[open]')) d.close();
     closeMenus();
-    if (info.view !== view || (info.themeRevision ?? 0) !== themeRevision) return resetTheme();
+    // 浏览历史恢复查询条件，界面始终使用最近一次选择的主题。
     sample = sampleOnly || info.sample;
     $('#part').selectedIndex = info.part;
     $('#start').value = info.start;
@@ -567,6 +555,19 @@ const workspace = (() => {
     appearance.init();
     pickers.init();
     initTools();
+    // 窗口贴边、字号或筛选项导致换行时，以实际可见的头尾高度计算图表空间。
+    const sheet = $('main > .page');
+    if (sheet.style) {
+      const top = $('body > header'), tools = $('.toolbar'), foot = $('main footer');
+      const measure = () => {
+        if (!tools.offsetHeight) return;
+        sheet.style.setProperty('--header-height', Math.ceil(top.getBoundingClientRect().height) + 'px');
+        const trim = tools.getBoundingClientRect().height + foot.getBoundingClientRect().height;
+        sheet.style.setProperty('--page-trim', Math.ceil(trim) + 'px');
+      };
+      const sizes = new ResizeObserver(measure);
+      for (const el of [top, tools, foot]) sizes.observe(el, { box: 'border-box' });
+    }
     history.scrollRestoration = 'manual';
     window.addEventListener('popstate', (e) => {
       clearTimeout(pendingHistory);
@@ -594,10 +595,12 @@ const workspace = (() => {
     },
     changeTheme(next) {
       if (view === next) return;
+      pickers.close();
       view = next;
       save('view', view);
-      themeRevision++;
-      return resetTheme();
+      // 换肤不改变范围、选中项或搜索，不重取数据，也不把窗口标题写入历史。
+      remember();
+      return render('view');
     },
     range,
     source,

@@ -153,7 +153,7 @@ const pickers = (() => {
     // 在一周里点选某天不会移动整周的起止点。
     const [from, to] = workspace.range();
     function choose(value) {
-      close(true);
+      close(true, true);
       date.value = value;
       date.dispatchEvent(new Event('change', { bubbles: true }));
     }

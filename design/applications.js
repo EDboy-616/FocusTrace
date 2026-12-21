@@ -18,6 +18,7 @@ function showApplications(panel, { state, model, selectedDay: day, scope, go, ch
   const used = amount(model);
   const usedDays = model.days.filter((d) => amount(d));
   const single = period === 'day';
+  let inspect = view === 'c' && panel.querySelector('.ap-c [data-dial]')?.ariaExpanded === 'true';
   const rows = day.rows.filter((r) => r.key === key);
   const totalDay = total(rows);
   const dayValue = totalDay ? duration(totalDay) : day.status || '未见该应用';
@@ -31,7 +32,7 @@ function showApplications(panel, { state, model, selectedDay: day, scope, go, ch
   const scopeText = [];
   if (!single) scopeText.push(period === 'week' ? '近 7 天累计' : '月内累计', '使用 ' + usedDays.length + ' 天');
   if (scope !== '全天') scopeText.push(esc(scope));
-  if (used) scopeText.push(view === 'd' ? '占全部应用用时' : '占总用时 ' + share);
+  if (used && view !== 'd') scopeText.push('占总用时 ' + share);
   const facts = `<p class="apFacts">${scopeText.map((x) => `<span>${x}</span>`).join('')}</p>`;
   const value = `<div class="big apValue" title="${used ? exactDuration(used) : ''}">${used ? duration(used, true) : '—'}</div>`;
   const heading = `<h2>${icon(key)}<span title="${title}">${title}</span></h2>`;
@@ -92,15 +93,19 @@ function showApplications(panel, { state, model, selectedDay: day, scope, go, ch
 
   function picked(body) {
     const title = single ? '使用记录' : short(day.date) + '　' + weekday(day.date);
+    const heading = view === 'b' ? `<span class="apStamp">${title}</span>　前后应用` : title;
     const count = rows.length + ' 条';
-    const selected = `<div class="apDateTitle"><h3>${title}</h3>
+    const selected = `<div class="apDateTitle"><h3>${heading}</h3>
       ${single ? '' : `<strong>${dayValue}</strong>`}${rows.length ? `<small>${count}</small>` : ''}
       <button class="link forward" data-open-day>当天总览</button></div>`;
-    return `<section class="pickedDay">${selected}${rows.length ? body : ''}</section>`;
+    return `<section class="pickedDay"${inspect ? ' hidden' : ''}>${selected}${rows.length ? body : ''}</section>`;
   }
   // 保持从早到晚的原始顺序，只让今天可滚动的明细默认贴到末条。
   const live = !sample && day.date === today();
-  function records(items = rows, id = 'entries') {
+  function recordList(content, style = 'apRecords') {
+    return `<div class="${style}" data-scroll-id="entries"${live ? ' data-follow-latest' : ''}>${content}</div>`;
+  }
+  function records(items = rows) {
     // 首尾直接排版，保证定位到首条和最新一条。中间分组按需排版，保留全部键盘焦点。
     const size = 32;
     let html = '';
@@ -108,10 +113,10 @@ function showApplications(panel, { state, model, selectedDay: day, scope, go, ch
       const chunk = items.slice(i, i + size).map(record).join('');
       html += i && i + size < items.length ? `<div class="apBatch" style="--count:${size}">${chunk}</div>` : chunk;
     }
-    return `<div class="apRecords" data-scroll-id="${id}"${live ? ' data-follow-latest' : ''}>${html}</div>`;
+    return view === 'a' ? html : recordList(html);
   }
-  const chart = (days = model.days, mode = period) =>
-    rangeCharts({ view, days, date: day.date, period: mode, key, hour: state.hour });
+  const chart = (days = model.days, mode = period, dayContent = '') =>
+    rangeCharts({ view, days, date: day.date, period: mode, key, hour: state.hour, dayContent, inspect });
 
   function tide() {
     // 仅在这个视图按当地时段拆开跨章片段；共同的起止边界保证三段之和等于当日用时。
@@ -119,29 +124,26 @@ function showApplications(panel, { state, model, selectedDay: day, scope, go, ch
       const pieces = byRange(rows, day.clock.period(wall));
       if (!pieces.length) return '';
       return `<section><h4>${partNames[i + 1]}${pieces.length > 1 ? ` <span>${duration(total(pieces))}</span>` : ''}</h4>
-        ${records(pieces, 'phase-' + i)}</section>`;
+        ${records(pieces)}</section>`;
     });
     return `${programs('应用')}
       <div class="apSurf tide"><div class="apCoast">${heading}${value}${facts}${browse}</div>
         ${chart([day], 'day')}</div>${dates()}
-      ${picked(`<div class="apPhases">${parts.join('')}</div>`)}`;
+      ${picked(recordList(parts.join(''), 'apRecords apPhases'))}`;
   }
 
   const mast = `<div class="apMast"><div>${heading}${facts}</div>${value}${browse}</div>`;
   function journal() {
-    return `${mast}
-      ${programs('应用索引')}
+    return `${programs('应用索引')}
       <article class="apArticle">
-        <div class="apMargin"><div class="apStamp"><span>${+day.date.slice(5, 7)} 月</span>
-          <b>${day.date.slice(8)}</b><span>${weekday(day.date)}</span></div><h3>前后应用</h3></div>
-        <div>${dates()}${picked(records())}</div>
+        ${mast}${dates()}${picked(records())}
       </article>`;
   }
 
   function orbit() {
     return `${programs('应用')}<div class="apSky">
       ${mast}
-      ${chart()}${picked(records())}</div>`;
+      ${chart(model.days, period, picked(records()))}</div>`;
   }
 
   function mosaic() {
@@ -152,7 +154,7 @@ function showApplications(panel, { state, model, selectedDay: day, scope, go, ch
         aria-pressed="${key === a.key}" style="width:${(100 * a.m) / model.minutes}%;--tone:${tone(i)}">${key === a.key ? sunPatterns.forApp(a.key) : ''}</button>`;
     });
     return `<div class="apPalette">
-      <div class="apRatio">${heading}<div><strong title="占同期全部应用">${share}</strong>${value}</div>${facts}${browse}</div>
+      <div class="apRatio">${heading}<div><strong title="占同期全部应用" aria-label="占同期全部应用 ${share}">${share}</strong>${value}</div>${facts}${browse}</div>
       <div><div class="apRibbon" role="group" aria-label="各应用用时份额">${band.join('')}</div>
         ${programs('全部应用')}</div></div>
       <div class="apBreakdown">${chart()}${picked(records())}</div>`;
@@ -272,9 +274,50 @@ function showApplications(panel, { state, model, selectedDay: day, scope, go, ch
     if ((patch.date && patch.date !== day.date) || (patch.key && patch.key !== key)) {
       for (const list of panel.querySelectorAll('.apRecords')) list.scrollTop = 0;
     }
+    // 从命中日返回原来的当天记录区。换应用也默认展示使用记录。
+    if (inspect && ('date' in patch || 'key' in patch)) inspectHours(false);
     return change(patch);
   }
-  bindRangeCharts(panel, { go, change: select }, (d) => {
+  function inspectHours(open) {
+    inspect = open;
+    const grid = panel.querySelector('.apHourPanel');
+    const records = panel.querySelector('.pickedDay');
+    const link = panel.querySelector('.apDialLink');
+    grid.hidden = !open;
+    records.hidden = open;
+    for (const button of panel.querySelectorAll('[data-dial]'))
+      button.setAttribute('aria-expanded', open);
+    link.textContent = open ? '返回当天记录' : '按小时查看';
+    if (!open && grid.contains(document.activeElement)) link.focus({ preventScroll: true });
+  }
+  if (view === 'c') {
+    for (const sky of panel.querySelectorAll('.apSky')) {
+      sky.onkeydown = (event) => {
+        if (event.key !== 'Escape' || event.defaultPrevented || sky.querySelector('.apHourPanel').hidden) return;
+        event.preventDefault();
+        inspectHours(false);
+        sky.querySelector('.apDialLink').focus({ preventScroll: true });
+      };
+    }
+  }
+  bindRangeCharts(panel, { go, change: select }, (d, event) => {
+    if ('dial' in d) {
+      const face = event.target.closest('.apDialToggle');
+      // 按实际经过时间确定弧段，跨夏令时日按本地钟点合并，和小时格共用读数。
+      if (face && event.detail) {
+        const { left, top, width, height } = face.getBoundingClientRect();
+        const x = (event.clientX - left) / width - 0.5, y = (event.clientY - top) / height - 0.5;
+        const r = Math.hypot(x, y);
+        if (r >= 0.25 && r <= 0.44) {
+          const ratio = (Math.atan2(x, -y) / (Math.PI * 2) + 1) % 1;
+          const hour = Math.floor(day.clock.wallMinute(ratio * day.clock.dayMinutes) / 60);
+          inspectHours(true);
+          return select({ hour });
+        }
+      }
+      inspectHours(panel.querySelector('.apHourPanel').hidden);
+      return;
+    }
     if ('browse' in d && browseDay) return go('review', { date: browseDay.date, focus: null });
     if ('record' in d)
       return go('review', { focus: { date: day.date, at: +d.at, from: +d.at, to: +d.stop } });

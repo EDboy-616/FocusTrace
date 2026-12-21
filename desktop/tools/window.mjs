@@ -81,17 +81,18 @@ async function matrix() {
   await resize(1280, 820);
   const pages = { overview: '#screen', trends: '.trends', apps: '#findProgram', review: '#reviewMatches' };
   for (const [i, view] of [...'abcd'].entries()) {
+    const prior = await page.evaluate(() => [history.state.page,currentDate,fullDay()]);
     await click('#themeToggle');
     await click('#themeList [data-view=' + view + ']');
-    await page.waitForFunction(() => history.state.page === 'overview');
     assert.deepEqual(await page.evaluate(() => [view, history.state.page, currentDate, fullDay()]),
-      [view, 'overview', '2026-12-19', true]);
+      [view, ...prior]);
+    await click('#pages [data-page=overview]');
     await click('#settingsButton');
     assert.ok(await page.isDisabled('#sourceTrigger'));
     await click('input[name=font][value=' + ['normal', 'large', 'small', 'xl'][i] + '] + span');
     await click('#runtimeTab');
     assert.ok(await page.isHidden('#chooseSource') && await page.isHidden('#serviceOptions'));
-    await click('#doneSettings');
+    await click('#closeSettings');
     await click('#lightToggle');
     await click('#lightList [value=' + (i % 2 ? 'dark' : 'light') + '] + span');
     await click('#calendar');
@@ -150,7 +151,7 @@ async function matrix() {
   assert.deepEqual(errors, []);
   await click('#settingsButton');
   if (!await page.isChecked('#reduceMotion')) await click('#reduceMotion');
-  await click('#doneSettings');
+  await click('#closeSettings');
   const heaps = await page.evaluate(async () => {
     const samples = [];
     for (let i = 0; i < 100; i++) {
@@ -187,7 +188,7 @@ async function lifecycle() {
   await click('#settingsButton');
   await click('#backgroundTab');
   await page.uncheck('#retainTray');
-  await click('#doneSettings');
+  await click('#closeSettings');
   await resize(930, 650);
   const normal = (await state()).bounds;
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].maximize());

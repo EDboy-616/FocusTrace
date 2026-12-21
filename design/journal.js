@@ -7,20 +7,21 @@ function journal() {
     .flatMap((part, i) =>
       timeline.period(part).map(([from, to]) => {
         const rows = clip(events, from, to);
-        return { part: i + 1, minutes: total(rows), entries: sessions(rows, gap), from, to };
+        return { part: i + 1, minutes: total(rows), entries: sessions(rows, gap), lead: rank(rows)[0], from, to };
       }),
     )
-    .filter((chapter) => chapter.minutes > 0)
+    .filter(({ from, to }) => from < hi && to > lo)
     .sort((a, b) => a.from - b.from);
   const portions = shares(chapters.map((chapter) => chapter.minutes));
-  const count = sum(chapters.map((chapter) => chapter.entries.length));
-  const date = new Date(currentDate + 'T00:00:00Z');
-  const day = pad(date.getUTCDate());
-  const month = date.getUTCMonth() + 1;
-  const weekday = '日一二三四五六'[date.getUTCDay()];
-  const compare = compareLabel();
-  const first = events[0].s,
-    last = events.at(-1).e;
+  const context = [currentDate, sample, zone, lo, hi].join('/');
+  const old = $('.bookPage');
+  const previous = old?.dataset.bookContext === context ? old : null;
+  const opened = previous?.querySelector('.bookToggle[aria-expanded=true]')?.dataset.bookChapter;
+  const available = (chapter) => chapter?.minutes > 0;
+  // 今天优先读最近有记录的一章。刷新和更改合并间隔时保留主动选中的章节。
+  const chosen = available(chapters[opened]) ? +opened
+    : liveMinute == null ? chapters.findIndex(available) : chapters.findLastIndex(available);
+  const compare = compareLabel(true);
   const selector = options(
     'gap',
     '手札时段合并间隔',
@@ -74,66 +75,54 @@ function journal() {
     </li>`;
   }
 
-  function chapter({ part, minutes, entries, from, to }, i) {
+  function heading({ part, minutes, lead, entries }, i) {
+    const title = lead ? esc(name(lead.key)) + ' · ' + exactDuration(lead.m) : '';
+    return `<div class="bookChapter">
+      ${mark(part)}
+      <h2 id="bookTitle-${i}">${partNames[part]}</h2>
+      <button type="button" id="bookToggle-${i}" class="bookToggle" data-book-chapter="${i}"
+        aria-controls="bookBody-${i}" aria-expanded="${chosen === i}" ${lead ? '' : 'disabled'}
+        aria-label="${partNames[part]} · ${lead ? duration(minutes) + ' · ' + entries.length + ' 段 · ' + title : '没有记录'}">
+        <strong>${lead ? duration(minutes) : '没有记录'}</strong>
+        ${lead ? `<span class="bookLead" title="${title}">${icon(lead.key)}<span>${esc(name(lead.key))}</span><small>${duration(lead.m)}</small></span>` : ''}
+      </button>
+    </div>`;
+  }
+
+  function body({ part, minutes, entries, from, to }, i) {
+    if (!entries.length) return `<section id="bookBody-${i}" hidden></section>`;
     const list = entries.map((group, j) => entry(group, entries[j - 1]));
-    const remaining = list.length - 4;
-    const more = remaining > 1;
-    // 当天最后一章保留首三段和末段。只把中间记录放进折叠区，展开时仍按原顺序阅读。
-    const keepLast = more && !sample && currentDate === today() && i === chapters.length - 1;
-    const head = keepLast ? 3 : 4;
-    const id = 'bookMore-' + currentDate + '-' + lo + '-' + hi + '-' + gap + '-' + i;
-    const summary =
-      chapters.length === 1 ? apps.length + ' 个应用'
-        : entries.length === 1 ? '占用时 ' + portions[i]
-        : duration(minutes) + ' <span>·</span> ' + portions[i];
-    return `<section class="bookChapter">
-      <div class="bookHeading">
-        ${mark(part)}
-        <h2>${partNames[part]}</h2>
-        <div class="bookShare">${summary}</div>
+    const first = entries[0].s, last = entries.at(-1).e;
+    const format = last - first < 1 ? exactClock : clock;
+    return `<section class="bookBody" id="bookBody-${i}" aria-labelledby="bookTitle-${i}" ${i === chosen ? '' : 'hidden'}>
+      <header class="bookHeading">
+        <strong>${partNames[part]} · ${format(first)} – ${format(last)}</strong>
+        <span>${entries.length} 段 · ${portions[i]}</span>
         ${overviewDeltas.period(minutes, Math.max(from, lo), Math.min(to, hi))}
-      </div>
-      <div class="bookBody${keepLast ? ' bookCurrent' : ''}">
-      <ol class="bookEntries">${(more ? list.slice(0, head) : list).join('')}</ol>
-      ${
-        more
-          ? `<details class="bookMore" id="${id}" ${document.getElementById(id)?.open ? 'open' : ''}>
-        <summary id="${id}-toggle"><span>${keepLast ? '展开中间' : '再看'} ${remaining} 段</span><span>收起</span></summary>
-        <ol class="bookEntries" start="${head + 1}">${list.slice(head, head + remaining).join('')}</ol>
-      </details>`
-          : ''
-      }
-      ${keepLast ? `<ol class="bookEntries" start="${list.length}">${list.at(-1)}</ol>` : ''}
-      </div>
+      </header>
+      <ol class="bookEntries" aria-label="${partNames[part]}记录">${list.join('')}</ol>
     </section>`;
   }
 
-  return `<article class="bookPage" aria-label="时间手札">
+  const lead = apps[0];
+  const previousBody = previous?.querySelector('.bookBody:not([hidden])');
+  const top = previousBody?.querySelector('.bookEntries').scrollTop;
+  // 给今天的首次打开定位到最新段落。重绘时避免在阅读过程中自动滚动。
+  if (top || (!previous && liveMinute != null)) queueMicrotask(() => {
+    const entries = $('.bookBody:not([hidden]) .bookEntries');
+    if (entries) restoreScroll(entries, top ?? entries.scrollHeight);
+  });
+  return `<article class="bookPage" aria-label="时间手札" data-book-context="${esc(context)}">
     <div class="bookMast">
-      <div class="bookDate" aria-hidden="true">
-        <svg class="bookSeal" viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-linecap="round">
-          <circle cx="50" cy="50" r="48.5" stroke-width="1.65" stroke-dasharray="52 2.6 29 2 99 2.8 8 2.4 110"/>
-          <circle cx="50" cy="50" r="45.5" stroke-width="1.15" stroke-dasharray=".3 3.23" opacity=".76"/>
-          <circle cx="50" cy="50" r="42.5" stroke-width="1.2"/>
-          <path d="M14 32h17m38 0h17M14 68h17m38 0h17"/>
-          <path fill="currentColor" stroke="none" d="M18 43q0 7 6 7-6 0-6 7 0-7-6-7 6 0 6-7Zm64 0q0 7 6 7-6 0-6 7 0-7-6-7 6 0 6-7Z"/>
-        </svg>
-        <span>${month} 月</span><b>${day}</b><span>周${weekday}</span>
-      </div>
-      <svg class="bookFleuron" aria-hidden="true" viewBox="0 0 116 20" fill="currentColor">
-        <path d="M0 10 21 9l8 1-8 1Zm116 0L95 9l-8 1 8 1Z"/>
-        <circle cx="33" cy="10" r="1.4"/><circle cx="83" cy="10" r="1.4"/>
-        <path d="M37 10q6 0 12-5l-3 5 3 5q-6-5-12-5Zm42 0q-6 0-12-5l3 5-3 5q6-5 12-5Z"/>
-        <path fill="none" stroke="currentColor" stroke-width="1.3" d="M54 6q0-3 4-5 4 2 4 5 3 0 5 4-2 4-5 4 0 3-4 5-4-2-4-5-3 0-5-4 2-4 5-4Z"/>
-        <path d="M58 5.5 61.5 10 58 14.5 54.5 10Z"/>
-      </svg>
       <div class="bookIntro">
         <button class="bookTotal big" data-total aria-haspopup="dialog" title="查看使用明细 · ${exactDuration(minutes)}">${duration(minutes, true)}</button>
-        <div class="bookCaption">${scopeLabel()}${comparison.cutoff ? ' · 同步至 ' + comparison.cutoff : ''}</div>
+        <div class="bookCaption">${scopeLabel()}${comparison.cutoff ? ' · 同步至 ' + comparison.cutoff : ''}${compare ? ' · ' + compare : ''}</div>
       </div>
       <div class="bookStory">
-        <strong>${last - first < 1 ? exactClock(first) + ' – ' + exactClock(last) : clock(first) + ' – ' + clock(last)}<span>共 ${count} 段</span></strong>
-        ${compare ? '<span>' + compare + '</span>' : ''}
+        <button data-app="0" aria-haspopup="dialog" title="${esc(name(lead.key))} · ${exactDuration(lead.m)}">
+          最常用 <strong>${esc(name(lead.key))}</strong> ${duration(lead.m)}
+        </button>
+        ${overviewDeltas.peakButton()}
       </div>
       <div class="bookTools">
         <button type="button" data-details aria-haspopup="dialog">
@@ -142,13 +131,33 @@ function journal() {
         ${selector}
       </div>
     </div>
-    <div class="bookChapters">${chapters.map(chapter).join('')}</div>
+    <div class="bookChapters">
+      <div class="bookIndex" role="group" aria-label="选择章节">${chapters.map(heading).join('')}</div>
+      ${chapters.map(body).join('')}
+    </div>
   </article>`;
 }
 
-// 明细复用当前筛选和估算口径，保留记录的来源行号；窗口标题只由明细里的开关按需请求。
-document.addEventListener('click', (event) => {
-  const button = event.target.closest('button[data-book-from]');
+// 只切换正文的可见性，来回翻章时列表仍在原来的位置，不重建记录。
+document.addEventListener('click', ({ target }) => {
+  const toggle = target.closest('.bookToggle');
+  if (toggle) {
+    if (toggle.disabled || toggle.getAttribute('aria-expanded') === 'true') return;
+    const previous = $('.bookToggle[aria-expanded=true]');
+    previous.setAttribute('aria-expanded', 'false');
+    const old = document.getElementById(previous.getAttribute('aria-controls'));
+    old.getAnimations().forEach((animation) => animation.cancel());
+    old.hidden = true;
+    toggle.setAttribute('aria-expanded', 'true');
+    const next = document.getElementById(toggle.getAttribute('aria-controls'));
+    next.hidden = false;
+    if (next.animate && root.dataset.motion !== 'reduce') {
+      next.animate({ clipPath: ['inset(0 0 28%)', 'inset(0)'] },
+        { id: 'timetrace', duration: 190, easing: 'ease-out' });
+    }
+    return;
+  }
+  const button = target.closest('button[data-book-from]');
   if (!button) return;
   const from = +button.dataset.bookFrom,
     to = +button.dataset.bookTo;

@@ -35,10 +35,7 @@ var tracks = (() => {
       <div class="orbitPane"><div class="orbitList">${options}
         <span class="orbitNoMatch" role="status">没有匹配的应用</span>
       </div></div>
-      <div class="orbitSum">
-        <span>${scopeLabel()}</span>
-        <button class="big" data-total title="全部应用 · ${exactDuration(minutes)}" aria-haspopup="dialog">${duration(minutes, true)}</button>
-      </div>
+      <div class="orbitSummary">${overviewDeltas.peakButton()}</div>
     </aside>`;
   }
 
@@ -93,9 +90,10 @@ var tracks = (() => {
     const labels = [],
       points = [],
       ticks = [];
-    for (let m = 0; m < length; m += 15) ticks.push(`M${polar(m, 164)} L${polar(m, 168)}`);
+    if (zoom) for (let m = 0; m < length; m += 15) ticks.push(`M${polar(m, 164)} L${polar(m, 168)}`);
     // 半小时夏令时转换后，当地的整点可能落在经过时间的半点。回拨时单独标注两个整点。
     for (let hour = 0; hour < 24; hour++) {
+      if (!zoom && hour % 6 !== 0) continue;
       for (const [m] of timeline.period([hour * 60, hour * 60 + 1 / 60])) {
         const label = timeline.label(m, 'hour');
         if (hour % 6 === 0) {
@@ -118,7 +116,7 @@ var tracks = (() => {
           <g class="orbitNumbers">${labels.join('')}</g>
           <path d="${ticks.join('')}" stroke="var(--muted)" opacity=".62"/>
           <g class="orbitCompass" aria-hidden="true">${points.join('')}</g>
-          ${sky(selected)}
+          ${sky('FocusTrace')}
           <g class="orbitOuter"><circle cx="200" cy="200" r="149"/><path d="${stroke(all, 149)}"/></g>
           <g class="orbitInner"><circle cx="200" cy="200" r="124"/><path d="${stroke(rows, 124)}"/></g>
           ${zoom ? `<path class="orbitWindow" pathLength="1" d="${arc(l, r, 105)}" stroke="var(--accent)" stroke-width="3"/>` : ''}
@@ -128,29 +126,31 @@ var tracks = (() => {
             <circle cx="200" cy="40" r="4.5" fill="var(--ink)" stroke="var(--bg)" stroke-width="2"/></g>`}
           ${targets}
         </svg>
-        <button class="orbitShare" data-app="${rows[0].app.index}" aria-haspopup="dialog" title="查看应用明细">
-          <strong>${rows[0].app.pct.replace('%', '<small>%</small>')}</strong>
-          <span>占${fullDay() ? '全天' : '所选时段'}用时</span>
+        <button class="orbitTotal big" data-total aria-haspopup="dialog" title="全部应用 · ${exactDuration(minutes)}">
+          <strong>${duration(minutes, true)}</strong>
+          <span>${scopeLabel()}</span>
         </button>
       </div>
       <div class="orbitLegend"><span>外圈 · 全天记录</span><span>内圈 · 所选应用</span></div>
     </div>`;
   }
 
-  function stats(app, rows, hours) {
+  function stats(app, rows) {
     const measured = rows.filter((row) => !row.estimated);
     const longest = (measured.length ? measured : rows).reduce((a, b) => (elapsedMs(a) >= elapsedMs(b) ? a : b));
-    const peak = hours.reduce((a, b) => (a.value >= b.value ? a : b));
+    const peak = overviewDeltas.peakHour(rows);
     return `<div class="orbitStats" aria-live="polite">
       <div class="orbitTitle">
         <h2>${icon(app.key)}<span class="orbitName" title="${esc(name(app.key))}">${esc(name(app.key))}</span></h2>
         ${overviewDeltas.application(app)}
       </div>
-      <button class="orbitTime" data-app="${app.index}" title="${exactDuration(app.m)}" aria-haspopup="dialog">${duration(app.m, true)}</button>
+      <button class="orbitTime" data-app="${app.index}" title="查看应用明细 · ${exactDuration(app.m)}" aria-haspopup="dialog">
+        <span>${duration(app.m, true)}</span><span class="forward">${app.pct}</span>
+      </button>
       <dl class="orbitFacts">
-        <div><dt>实测记录</dt><dd><button class="forward" data-app="${app.index}" aria-haspopup="dialog" title="查看应用明细">${measured.length} 条</button></dd></div>
+        <div><dt>实测记录</dt><dd>${measured.length} 条</dd></div>
         <div><dt>${measured.length ? '最长一段' : '最长估算段'}</dt><dd><button class="forward" data-orbit-longest="${events.indexOf(longest)}" aria-haspopup="dialog" title="${range(longest.s, longest.e)} · 查看明细">${exactDuration(longest.e - longest.s)}</button></dd></div>
-        <div><dt>用时高峰</dt><dd><button class="forward" data-orbit-hour="${peak.s}" title="定位高峰时段 · ${exactDuration(peak.value)}">${range(peak.s, peak.e)}</button></dd></div>
+        <div><dt>应用高峰</dt><dd><button class="forward" data-orbit-hour="${peak.s}" title="定位本应用高峰 · ${exactDuration(peak.ms / 60000)}${peak.ties ? ' · 另有 ' + peak.ties + ' 段并列' : ''}">${range(peak.s, peak.e)}</button></dd></div>
       </dl>
     </div>`;
   }
@@ -307,7 +307,7 @@ var tracks = (() => {
     return `<div class="orbit"><div class="orbitShell">
       ${browser(app, term)}
       <section class="orbitPanel" aria-label="应用使用轨迹">
-        <div class="orbitHero">${dial(rows, hours, l, r)}${stats(app, rows, hours)}</div>
+        <div class="orbitHero">${dial(rows, hours, l, r)}${stats(app, rows)}</div>
         ${ruler(rows, l, r, start, end)}
       </section>
     </div></div>`;

@@ -31,27 +31,64 @@
   const retain = $('#retainTray'), memory = $('#trayMemory');
   const saver = $('#memorySaver'), exitMode = $('#exitMode');
   $('#exitOption').hidden = !api.prototype;
-  const login = document.createElement('label');
+  const login = document.createElement('div');
   login.className = 'option';
-  login.innerHTML = '<span>登录 Windows 后启动 FocusTrace<small id="loginHint"></small></span>' +
-    '<input id="desktopStartup" type="checkbox" role="switch" disabled>';
+  login.innerHTML = `<div><label for="desktopStartup">登录 Windows 后启动 FocusTrace</label>
+    <small id="loginHint" role="status">正在读取启动项…</small></div>
+    <div class="loginControls">
+      <button type="button" class="settingAction" id="retryLogin" hidden>重试</button>
+      <input id="desktopStartup" type="checkbox" role="switch" aria-describedby="loginHint" hidden disabled>
+    </div>`;
   panel.after(login);
-  const startup = $('#desktopStartup');
-  async function setLogin(value) {
-    startup.disabled = true;
+  const startup = $('#desktopStartup'), retry = $('#retryLogin'), hint = $('#loginHint');
+  let checkingLogin = false, knownLogin, retryValue;
+  async function inspect(value) {
     const result = await api.startup(value);
-    const state = result.ok ? result : await api.startup();
-    startup.checked = !!state.data?.enabled;
-    startup.disabled = !state.ok;
-    $('#loginHint').textContent = !result.ok ? '无法确认启动设置，请检查 Windows 的启动应用。' :
-      '只在右下角显示图标，不弹出主窗口。';
+    if (!result.ok || typeof result.data?.enabled !== 'boolean') throw Error('startup');
+    return result.data.enabled;
+  }
+  async function setLogin(value) {
+    if (checkingLogin) return;
+    const writing = value !== undefined;
+    checkingLogin = true;
+    startup.disabled = retry.disabled = true;
+    startup.checked = !!knownLogin;
+    hint.textContent = writing ? '正在保存启动设置…' : '正在读取启动项…';
+    try {
+      // 桌面端写入后回读系统启动项。回执丢失时再查询一次，不自动重复写入。
+      try { knownLogin = await inspect(value); }
+      catch (error) {
+        if (!writing) throw error;
+        knownLogin = await inspect();
+      }
+      if (writing && knownLogin !== value) throw Error('startup');
+      retry.hidden = true;
+      hint.textContent = knownLogin ? '已开启。登录后只显示托盘图标。' : '已关闭。可手动打开 FocusTrace。';
+    } catch {
+      retryValue = value;
+      retry.hidden = false;
+      hint.textContent = (writing ? '未能确认保存结果。' : '无法读取启动项。') +
+        (knownLogin === undefined ? '请重试。' : '上次确认' + (knownLogin ? '已开启。' : '已关闭。'));
+    } finally {
+      startup.checked = !!knownLogin;
+      startup.hidden = startup.disabled = knownLogin === undefined;
+      retry.disabled = false;
+      checkingLogin = false;
+    }
   }
   startup.onchange = () => setLogin(startup.checked);
+  retry.onclick = () => setLogin(retryValue);
   if (api.prototype) {
     // 独立原型不接管 Windows 启动项，所有界面沿用硬件加速；安装版只接管登录启动。
-    if (api.installed) setLogin(); else login.hidden = true;
+    if (!api.installed) login.hidden = true;
     saver.closest('label').hidden = memory.closest('.memoryChoice').hidden = true;
-  } else setLogin();
+  }
+  if (!login.hidden) {
+    // 窗口可能长驻，用户也可以从 Windows 任务管理器调整启动项。
+    document.querySelector('.settingsPages').addEventListener('click', e => {
+      if (e.target.closest('#backgroundTab')) setLogin();
+    });
+  }
   const root = document.documentElement;
   let linked = false;
   function reflect() {

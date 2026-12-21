@@ -53,7 +53,7 @@
     if (replay) next.focus();
   }
   $('#replayGuide').onclick = () => {
-    $('#doneSettings').click();
+    $('#closeSettings').click();
     $('#settings').addEventListener('close',()=>guide(true),{once:true});
   };
   if (!api.guide || read('guide')) return;

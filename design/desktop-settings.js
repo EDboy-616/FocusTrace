@@ -25,7 +25,7 @@
     tab.setAttribute('aria-controls',panelId);
     tab.setAttribute('aria-pressed',key === 'appearance');
     nav.append(tab);
-    if (!$('#'+panelId)) sheet.querySelector('.sheetFoot').insertAdjacentHTML('beforebegin',
+    if (!$('#'+panelId)) sheet.insertAdjacentHTML('beforeend',
       '<section class="sheetBody" id="'+panelId+'" hidden></section>');
     $('#'+panelId).setAttribute('aria-label',label);
   }
@@ -39,28 +39,10 @@
     button.click();
   });
 
-  // Reuse the same preferences and theme previews as the title bar.
-  const modes = document.createElement('fieldset');
-  modes.className = 'schemeSettings';
-  modes.innerHTML = '<legend>明暗模式</legend><div role="group" aria-label="明暗模式"></div>';
-  $('#displaySettings .layouts').after(modes);
-  for (const input of document.querySelectorAll('#lightList input')) {
-    const button = document.createElement('button');
-    button.innerHTML = input.nextElementSibling.innerHTML;
-    button.dataset.scheme = input.value;
-    button.onclick = () => input.click();
-    modes.lastElementChild.append(button);
-  }
-  function scheme() {
-    for (const button of modes.querySelectorAll('button'))
-      button.setAttribute('aria-pressed',button.dataset.scheme === root.dataset.scheme);
-  }
-  scheme();
-  new MutationObserver(scheme).observe(root,{attributes:true,attributeFilter:['data-scheme']});
   $('#displaySettings').insertAdjacentHTML('beforeend',`
     <div class="option"><span>窗口位置与大小<small id="windowHint" role="status">在当前屏幕居中，恢复默认大小。</small></span>
     <button class="settingAction" id="resetWindow">重置窗口</button></div>`);
-  const startup = $('#desktopStartup').closest('label');
+  const startup = $('#desktopStartup').closest('.option');
   const background = $('#backgroundSettings');
   background.innerHTML = `<div class="serviceGroup"><h3>启动与退出</h3></div>
     <div id="loginPolicy" class="settingNote">候选版不接管现有登录任务。手动启动会打开主窗口，静默启动只显示托盘图标。</div>
@@ -75,21 +57,26 @@
   $('#runtimeSettings .serviceTip').remove();
   $('#privacySettings').innerHTML = `
     <div class="serviceGroup"><h3>本机存储</h3><span id="dbSize"></span></div>
-    <div class="option"><span>数据位置<small id="dbPath"></small></span>
+    <div class="option"><div><span>数据位置</span><small id="storageHint"></small>
+      <details id="dbLocation" hidden><summary>查看完整路径</summary><small id="dbPath"></small></details></div>
       <button class="settingAction" id="openData">打开目录</button></div>
 
     <div class="serviceGroup"><h3>备份与恢复</h3></div>
-    <p class="settingNote">备份含窗口标题，请妥善保管。</p>
+    <p class="settingNote">备份含窗口标题，请妥善保管。恢复会覆盖当前记录，操作前会自动备份。</p>
     <div class="settingActions"><button class="settingAction" id="createBackup">创建备份</button>
       <button class="settingAction" id="openBackups">打开备份目录</button></div>
     <div class="serviceMessage" role="status" id="storageMessage"></div>
-    <div id="backupList" class="backupList" aria-label="备份列表"></div>
+    <div id="backupList" class="backupList" role="region" aria-label="备份列表"></div>
     <details class="subSettings"><summary>隐私与存储详情</summary>
       <p class="settingNote">标题仅供本机回看，速览不显示标题。备份含记录、标题和图标，不含外观偏好。</p>
-      <p class="settingNote">已缓存 <span id="iconCount"></span>应用图标，计入本机存储。</p>
+      <p class="settingNote" id="iconUsage" hidden>已缓存 <span id="iconCount"></span>应用图标，计入本机存储。</p>
     </details>`;
   $('#aboutSettings').innerHTML = `
-    <div class="product"><div class="lockup" role="img" aria-label="FocusTrace">${$('#identity').innerHTML}</div><div class="tagline"><span>${esc($('#ft-motto').textContent)}</span><span id="version"></span></div></div>
+    <div class="product">
+      <div class="productName"><div class="lockup" role="img" aria-label="FocusTrace">${$('#identity').innerHTML}</div>
+        <span id="version"></span></div>
+      <span>${esc($('#ft-motto').textContent)}</span>
+    </div>
     <div class="option"><span>使用入门</span><button class="settingAction" id="replayGuide">重看引导</button></div>
     <div class="option"><span>版本更新</span>
       <button class="settingAction" id="updates">查看发布页 ↗</button></div>
@@ -100,6 +87,7 @@
       <p class="settingNote">仅含版本、显示环境与连接状态，不含活动记录。不会自动上传。</p>
       <div class="option"><span><small id="diagnostics"></small></span>
         <button class="settingAction" id="copyDiagnostic">复制信息</button></div>
+      <div class="serviceMessage" role="status" id="copyMessage"></div>
     </details>
     <div class="serviceMessage" role="status" id="aboutMessage"></div>`;
 
@@ -167,7 +155,11 @@
     $('#backupList').replaceChildren();
     const actions = [create,$('#openBackups'),$('#openData')];
     for (const button of actions) button.disabled = true;
-    $('#dbPath').textContent = sample ? '切换到本机记录后可管理存储。' : '正在读取…';
+    $('#dbLocation').open = false;
+    $('#dbLocation').hidden = true;
+    $('#iconUsage').hidden = true;
+    $('#dbPath').textContent = '';
+    $('#storageHint').textContent = sample ? '切换到本机记录后可管理存储。' : '正在读取…';
     $('#iconCount').textContent = $('#dbSize').textContent = '';
     if (sample) {
       storageMessage.textContent = '';
@@ -177,21 +169,27 @@
     const result = await request('storage');
     if (sample) return;
     if (!result.ok) {
-      $('#dbPath').textContent = '暂时无法读取数据库，请检查本机记录。';
+      $('#storageHint').textContent = '暂时无法读取数据库，请检查本机记录。';
       return;
     }
-    $('#dbPath').title = result.data.path;
-    $('#dbPath').textContent = '仅保存在这台电脑上';
+    $('#dbPath').textContent = result.data.path;
+    $('#dbLocation').hidden = !result.data.path;
+    $('#storageHint').textContent = '仅保存在这台电脑上';
     $('#dbSize').textContent = (result.data.bytes / 1048576).toFixed(2)+' MB';
     $('#iconCount').textContent = result.data.icons+' 个';
+    $('#iconUsage').hidden = false;
     for (const button of actions) button.disabled = button === create && busy;
     await loadBackups();
   }
   $('#privacyTab').onclick = storage;
+  $('#source').addEventListener('change', () => {
+    if (sample || !$('#privacySettings').hidden) storage();
+  });
   $('#aboutTab').onclick = async () => {
+    $('#aboutMessage').textContent = $('#copyMessage').textContent = '';
     const result = await request('about');
     if (!result.ok) return $('#aboutMessage').textContent = '暂时无法读取版本信息。';
-    $('#version').textContent = 'v'+result.data.version+' · Windows 候选版 · x64';
+    $('#version').textContent = 'v'+result.data.version;
     $('#diagnostics').textContent = result.data.diagnostics;
   };
   create.onclick = async () => {
@@ -236,7 +234,7 @@
     ['openData','open-data','storageMessage','已打开数据目录。'],
     ['openBackups','open-backups','storageMessage','已打开备份目录。'],
     ['updates','updates','aboutMessage','已请求浏览器打开发布页。'],
-    ['copyDiagnostic','copy','aboutMessage','诊断信息已复制。']
+    ['copyDiagnostic','copy','copyMessage','诊断信息已复制。']
   ]) $('#'+id).onclick = async () => {
     $('#'+label).textContent = (await request(action)).ok ? success : '操作未完成，请稍后重试。';
   };
@@ -244,11 +242,10 @@
   const source = $('#sourceLabel'), button = document.createElement('button');
   for (const attr of source.attributes) button.setAttribute(attr.name,attr.value);
   button.textContent = source.textContent;
-  button.setAttribute('aria-haspopup','dialog');
   button.setAttribute('aria-controls','settings');
   button.setAttribute('aria-description','打开数据与同步');
   source.replaceWith(button);
-  button.onclick = () => { $('#settingsButton').click(); $('#runtimeTab').click(); $('#runtimeTab').focus(); };
+  button.onclick = () => { if (!sheet.open) $('#settingsButton').click(); $('#runtimeTab').click(); $('#runtimeTab').focus(); };
   const shortcuts = [$('#settingsButton'),...document.querySelectorAll('#pages button')];
   shortcuts.forEach((el,i) => {
     const key = i || ',';
@@ -257,7 +254,7 @@
   });
   document.addEventListener('keydown', e => {
     if (!e.ctrlKey || e.altKey || e.shiftKey || e.metaKey || e.defaultPrevented || e.isComposing ||
-        document.querySelector('dialog[open]') || e.target.closest('input,textarea,select,[contenteditable]')) return;
+        document.querySelector('dialog:modal') || e.target.closest('input,textarea,select,[contenteditable]')) return;
     const target = e.code === 'Comma' ? shortcuts[0] : /^[1-4]$/.test(e.key) && shortcuts[Number(e.key)];
     if (!target) return;
     e.preventDefault();

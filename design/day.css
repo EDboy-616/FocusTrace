@@ -2,14 +2,14 @@
 [hidden] { display: none !important; }
 :root {
   color-scheme: light;
-  --bg: #fff; --canvas: #f6f8f7;
-  --ink: #141c26; --muted: #65707c;
-  --line: #e0e5e8; --soft: #f0f3f5;
-  --accent: #08634b; --hover: #f5f7f8;
+  --bg: #fff; --canvas: #f7f9f7;
+  --ink: #182720; --muted: #58655e;
+  --line: #dce4de; --soft: #edf3ef;
+  --accent: #08634b; --hover: #f3f8f5;
+  --stage-accent: #7fe1bb;
   --c0: #056346; --c1: #6bcfa5;
   --c2: #659cf1; --c3: #ebb343;
   --c4: #acb2bc;
-  --mint: #00a68f;
   --space: clamp(24px, 4vw, 74px);
   --size: 1rem;
   --small: 0.875rem;
@@ -23,73 +23,59 @@
   --serif: 'Songti SC', 'Noto Serif CJK SC', SimSun, serif;
   font-size: 16px;
 }
+/* 主窗口与速览共用一套色板。旧托盘在主窗口首次打开前可能仍传入 auto。 */
 :root[data-skin='auto'][data-view='a'], :root[data-skin='blue'] {
+  --canvas: #f3f7fd; --line: #dbe4f0; --soft: #edf2fa; --hover: #f3f7fc;
+  --ink: #141c26; --muted: #576474; --stage-accent: #8db4ff;
   --accent: #1255db; --c0: #125bfa;
   --c1: #31be77; --c2: #a67af6;
   --c3: #ff9f44;
 }
 :root[data-skin='auto'][data-view='b'], :root[data-skin='amber'] {
-  --accent: #ae4526; --c0: #c95938;
+  --canvas: #faf7f0; --line: #e5ddce; --soft: #f2ece4; --hover: #faf5ef;
+  --ink: #312921; --muted: #6b5d51; --stage-accent: #f49b78;
+  --accent: #a94121; --c0: #ad4325;
   --c1: #e7af47; --c2: #7773a4;
 }
-:root[data-skin='auto'][data-view='c'] {
-  --accent: #654ac9; --c0: #7457d9;
-  --c1: #a286f0; --c2: #5287ec;
-  --c3: #dd86b2;
+:root[data-skin='auto'][data-view='c'], :root[data-skin='violet'] {
+  --canvas: #f7f5fb; --line: #e3dfec; --soft: #f1edf8; --hover: #f8f5fd;
+  --ink: #211b2e; --muted: #645d71; --stage-accent: #c7a5fa;
+  --accent: #7441b4; --c0: #7949bb;
+  --c1: #bc91ee; --c2: #529cb7;
+  --c3: #e68b68;
 }
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --bg: #191e24; --canvas: #101318;
-  --ink: #f3f5fa; --muted: #abb3c1;
-  --line: #333a44; --soft: #272d36;
-  --hover: #20262e; --accent: #7fe1bb;
+  --bg: #19221f; --canvas: #101614;
+  --ink: #f3f5fa; --muted: #adbdb6;
+  --line: #33423d; --soft: #27332e;
+  --hover: #202e28; --accent: var(--stage-accent);
   --c0: #72dab2; --c1: #579ba1;
   --c2: #7399f4; --c3: #efb653;
   --c4: #86919d;
-  --mint: #43eac0;
 }
 :root[data-theme='dark'][data-skin='auto'][data-view='a'], :root[data-theme='dark'][data-skin='blue'] {
-  --accent: #8db4ff; --c0: #709dff;
+  --bg: #191e24; --canvas: #101318; --ink: #f3f5fa; --muted: #abb3c1;
+  --line: #333a44; --soft: #272d36; --hover: #20262e;
+  --accent: var(--stage-accent); --c0: #709dff;
   --c1: #42c789; --c2: #b288fc;
   --c3: #f6a556;
 }
 :root[data-theme='dark'][data-skin='auto'][data-view='b'],
 :root[data-theme='dark'][data-skin='amber'] {
-  --accent: #f49b78; --c0: #ed936e;
+  --canvas: #181613; --bg: #211e19; --ink: #fcf6ee; --muted: #bfb4a6;
+  --soft: #332f29; --line: #403a34; --hover: #2c2722;
+  --accent: var(--stage-accent); --c0: #ed936e;
   --c1: #e1b059; --c2: #9a96ce;
 }
-:root[data-theme='dark'][data-skin='auto'][data-view='c'] {
-  --accent: #b6a1ff; --c0: #a385f5;
-  --c1: #7b62ce; --c2: #799ffa;
-  --c3: #ff9fcf;
-}
-:root[data-skin='violet'] {
-  --accent: #7441b4; --c0: #8253c7;
-  --c1: #bc91ee; --c2: #529cb7;
-  --c3: #e68b68;
-}
-:root[data-theme='dark'][data-skin='violet'] {
-  --accent: #c7a5fa; --c0: #b99afa;
+:root[data-theme='dark'][data-skin='auto'][data-view='c'], :root[data-theme='dark'][data-skin='violet'] {
+  --canvas: #15131b; --bg: #201d28; --ink: #faf6ff; --muted: #bcb3cc;
+  --soft: #302b3d; --line: #3b3547; --hover: #292434;
+  --accent: var(--stage-accent); --c0: #b99afa;
   --c1: #936bcf; --c2: #56b9ca;
   --c3: #ffa278;
 }
 
-:root[data-view='a'][data-theme='light'] { --canvas: #f3f7fd; --line: #dbe4f0; }
-:root[data-view='b'][data-theme='light'] {
-  --canvas: #faf7f0; --ink: #312921;
-  --line: #e5ddce; --muted: #786d61;
-  --soft: #efeae0;
-}
-:root[data-view='c'][data-theme='light'] { --canvas: #f5f5fa; --line: #e2e2ec; }
-:root[data-view='d'][data-theme='light'] { --canvas: #f7f9f7; --ink: #182720; --line: #dce4de; }
-:root[data-view='b'][data-theme='dark'] {
-  --canvas: #181613; --bg: #211e19;
-  --soft: #332f29; --line: #403a34;
-}
-:root[data-view='c'][data-theme='dark'] {
-  --canvas: #12121b; --bg: #1b1b27;
-  --soft: #2a2a3d; --line: #353547;
-}
 :root[data-font='small'] { font-size: 14px; }
 :root[data-font='large'] { font-size: 18px; }
 :root[data-font='xl'] { font-size: 20px; }

@@ -132,7 +132,7 @@ const openAnalysis = (() => {
       : `<button data-inspect="-1" data-day="current" title="查看使用明细">${exactDuration(minutes)}</button><span>${missing}</span>`;
     const chart = comparing ? bar(false) + bar(true) : peakHours();
     const ranking = comparing ? '<option value="delta">按变化幅度</option>' : '';
-    body.innerHTML = `<div class="reportSummary">${summary}</div>${chart}${coverageDetails()}
+    body.innerHTML = `<div class="reportOverview"><div class="reportSummary">${summary}</div>${chart}${coverageDetails()}</div>
       <div class="reportTools"><strong>${comparing ? '应用用时变化' : '应用用时'}</strong>
         <select aria-label="应用排序" id="reportSort" hidden>
           ${ranking}<option value="time">按当天用时</option></select>

@@ -254,7 +254,7 @@ const reviewPage = (() => {
     const adjacent = `<div class="reviewAdjacent">${neighbors(d, index, row)}
       ${extra ? '<p class="reviewMemo">' + extra + '</p>' : ''}
       ${current?.title ? '<p class="reviewMemo">' + esc(current.title) + '</p>' : ''}</div>`;
-    if (view === 'a') return `<div class="waveDetail">${figure}<div>${heading}${adjacent}</div></div>`;
+    if (view === 'a') return `<div class="waveDetail">${heading}${figure}${adjacent}</div>`;
     if (view === 'b') return heading + figure + adjacent;
     return `${heading}<div class="${theme[view]}Detail">${figure}${adjacent}</div>`;
   }
@@ -344,7 +344,7 @@ const reviewPage = (() => {
       ${limit < flat.length ? '<button data-page-hits="1" class="link forward">下一页</button>' : ''}
       </div>`;
     const panel = sun ? `<div class="sunIndex${day ? '' : ' sunDays'}">${index}</div>`
-      : view === 'a' ? index : `<div>${index}</div>`;
+      : `<div class="reviewIndex">${index}</div>`;
     return `<div class="${grid}">${view === 'a' || view === 'c' ? detail + panel : panel + detail}</div>`;
   }
 
@@ -459,8 +459,14 @@ const reviewPage = (() => {
     if (!list || !chosen) return;
     const box = list.getBoundingClientRect(),
       hit = chosen.getBoundingClientRect();
-    if (hit.top < box.top || hit.bottom > box.bottom)
-      list.scrollTop += (hit.top + hit.bottom - box.top - box.bottom) / 2;
+    // 较矮的窗口可能只露出列表的一部分。跨日或跨页才重新居中，逐条读时仅补足被挡住的部分。
+    const top = Math.max(0, box.top), bottom = Math.min(innerHeight, box.bottom);
+    const visible = bottom - top >= hit.height;
+    const from = visible ? top : box.top, to = visible ? bottom : box.bottom;
+    if (hit.top >= from - 0.5 && hit.bottom <= to + 0.5) return;
+    if (hit.bottom < from - hit.height || hit.top > to + hit.height)
+      list.scrollTop += (hit.top + hit.bottom - from - to) / 2;
+    else list.scrollTop += hit.top < from ? hit.top - from : hit.bottom - to;
   }
   function show(panel, controls) {
     if (view !== 'a') seekOrigin = null;

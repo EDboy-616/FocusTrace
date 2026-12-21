@@ -81,7 +81,7 @@ try {
   assert.equal(await p.textContent(field),'保留 5 分钟');
   await click(field);
   await click(list+' [role=option]:nth-child(2)');
-  await click('#doneSettings');
+  await click('#closeSettings');
   let count = 0;
   for (const view of 'dabc') {
     await p.evaluate(v=>workspace.changeTheme(v),view);
@@ -107,7 +107,7 @@ try {
       await cancel('trayMemory');
       count++;
     }
-    await click('#doneSettings');
+    await click('#closeSettings');
   }
   await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setContentSize(800,570));
   if(await p.isVisible('#partTrigger')) {await check('part');await cancel('part');}

@@ -57,8 +57,19 @@ try {
   await p.keyboard.press('Control+Comma');
   await p.waitForSelector('#settings[open]');
   await shot('appearance');
+  const skin = () => p.getAttribute('html','data-skin');
+  const seen = new Set([await skin()]);
+  for (let i=0; i<3; i++) {
+    await click('#randomSkin');
+    const selected = await skin();
+    seen.add(selected);
+    assert.equal(await p.inputValue('input[name=skin]:checked'),selected);
+  }
+  assert.equal(seen.size,4);
+  const selected = await skin();
   await click('.schemeSettings [data-scheme=dark]');
   await p.waitForSelector('html[data-theme=dark]');
+  assert.equal(await skin(),selected);
   await click('#backgroundTab');
   await p.waitForSelector('#retainTray:enabled');
   assert.ok(await p.isHidden('#desktopStartup'));
@@ -104,6 +115,10 @@ try {
   assert.equal((await summary()).offline, true);
   await click('#privacyTab');
   await p.waitForSelector('#createBackup:enabled');
+  assert.ok(await p.isHidden('#dbPath'));
+  await click('#dbLocation summary');
+  assert.ok(await p.isVisible('#dbPath'));
+  await click('#dbLocation summary');
   await click('#createBackup');
   await p.waitForFunction(()=>document.querySelector('#storageMessage').textContent.includes('通过校验'));
   const dir = join(profile,'backups');
@@ -156,6 +171,7 @@ try {
   await p.waitForFunction(()=>sample);
   await click('#privacyTab');
   assert.ok(await p.isDisabled('#createBackup'));
+  assert.equal(await p.textContent('#dbPath'),'');
   assert.equal((await p.evaluate(()=>timeTrace.desktop.preferences('backup'))).error.code,'FORBIDDEN');
   assert.equal((await p.evaluate(()=>timeTrace.desktop.preferences('backups'))).error.code,'FORBIDDEN');
   assert.equal((await p.evaluate(()=>timeTrace.desktop.preferences('restore','manual-2020-01-01T00-00-00-000Z-aaaaaa'))).error.code,'FORBIDDEN');
@@ -163,7 +179,7 @@ try {
   await click('#sourceTrigger');
   await click('#sourceTriggerPanel [role=option]:first-child');
   await p.waitForSelector('#automatic:enabled');
-  await click('#doneSettings');
+  await click('#closeSettings');
   (await socket).write('3 '+Date.now()+' settings\n');
   await p.waitForSelector('#backgroundSettings');
   console.log('Settings actions passed');

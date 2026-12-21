@@ -90,7 +90,7 @@
             id="settingsButton"
             aria-label="设置"
             title="设置"
-            aria-haspopup="dialog"
+            aria-expanded="false"
             aria-controls="settings"
           >
             <svg class="uiIcon" viewBox="0 0 24 24" aria-hidden="true">
@@ -170,7 +170,7 @@
       </section>
       <div id="screen" role="region" aria-label="使用总览"></div>
       <section id="explore" hidden></section>
-      <footer><span id="status" role="status"></span><span>仅保存在本机</span></footer>
+      <footer><span id="status" role="status"></span><button id="retryDate" class="link" hidden>重试</button><span>仅保存在本机</span></footer>
       </div>
     </main>
     <div id="chartTip" aria-hidden="true" hidden></div>
@@ -198,6 +198,7 @@
       <div id="appResults"></div>
     </dialog>
     <dialog id="details" aria-labelledby="detailTitle">
+      <section id="detailPane" aria-labelledby="detailTitle">
       <div class="row">
         <h2 id="detailTitle"></h2>
         <button id="close" aria-label="关闭明细" autofocus></button>
@@ -216,15 +217,18 @@
         ><label id="privacy"><input type="checkbox" id="titles" /> 显示窗口标题</label>
       </div>
       <div id="entries" tabindex="0" role="region" aria-label="使用记录"></div>
+      </section>
     </dialog>
     <dialog id="settings" aria-labelledby="settingsTitle">
       <div class="sheetHead">
-        <h2 id="settingsTitle">设置</h2>
-        <button type="button" aria-label="关闭设置" id="closeSettings" autofocus>
+        <button type="button" aria-label="返回上一页" title="返回上一页 (Esc)" id="closeSettings" autofocus>
           <svg class="uiIcon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="m6 6 12 12M18 6 6 18" />
+            <path d="M20 12H4m7-7-7 7 7 7" />
           </svg>
         </button>
+        <h2 id="settingsTitle">设置</h2>
+        <button id="resetSettings" type="button">重置外观</button>
+        <button id="reloadService" type="button" hidden>刷新状态</button>
       </div>
       <div class="settingsPages" role="group" aria-label="设置分类">
         <button id="appearanceTab" aria-pressed="true" aria-controls="displaySettings">外观与数据</button>
@@ -278,16 +282,26 @@
             </button>
           </div>
         </fieldset>
-        <fieldset class="skins">
-          <legend>强调色</legend>
-          <div class="choices">
-            <label><input type="radio" name="skin" value="auto" /><span><i></i>随主题</span></label>
-            <label><input type="radio" name="skin" value="jade" /><span><i></i>松青</span></label>
-            <label><input type="radio" name="skin" value="blue" /><span><i></i>晴蓝</span></label>
-            <label><input type="radio" name="skin" value="amber" /><span><i></i>秋棠</span></label>
-            <label><input type="radio" name="skin" value="violet" /><span><i></i>藤紫</span></label>
-          </div>
-        </fieldset>
+        <div class="colorSettings">
+          <fieldset class="skins">
+            <legend>强调色</legend>
+            <div class="choices">
+              <button id="randomSkin" type="button" title="随机换一种颜色">
+                <i><svg class="uiIcon" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M3 6h2c6 0 7 12 13 12h3m-3-3 3 3-3 3M3 18h2c2 0 3-1 5-3m4-6c1-2 2-3 4-3h3m-3-3 3 3-3 3"/>
+                </svg></i>随机
+              </button>
+              <label><input type="radio" name="skin" value="jade" /><span><i></i>松青</span></label>
+              <label><input type="radio" name="skin" value="blue" /><span><i></i>晴蓝</span></label>
+              <label><input type="radio" name="skin" value="amber" /><span><i></i>秋棠</span></label>
+              <label><input type="radio" name="skin" value="violet" /><span><i></i>藤紫</span></label>
+            </div>
+          </fieldset>
+          <fieldset class="schemeSettings">
+            <legend>明暗模式</legend>
+            <div role="group" aria-label="明暗模式"></div>
+          </fieldset>
+        </div>
         <fieldset class="sizes">
           <legend>文字大小</legend>
           <div class="choices">
@@ -335,10 +349,10 @@
             <span>后台同步<small>关闭后，只有在查看本机记录时才会自动同步。</small></span>
             <input type="checkbox" role="switch" id="background" disabled />
           </label>
-          <div class="serviceGroup"><h3>登录 Windows 时</h3><span id="taskState"></span></div>
+          <div class="serviceGroup"><h3>登录 Windows 时</h3><span id="taskState" role="status"></span></div>
           <label class="option">
             <span>自动启动 FocusTrace<small id="startupNote">登录后就能查看本机记录。</small></span>
-            <input type="checkbox" role="switch" id="startup" disabled />
+            <input type="checkbox" role="switch" id="startup" hidden disabled />
           </label>
           <div id="taskOptions" hidden>
             <label class="option">
@@ -353,10 +367,6 @@
           <small class="serviceTip">暂停同步后仍能查看已有记录。ActivityWatch 仍可继续记录。</small>
         </div>
       </section>
-      <div class="sheetFoot">
-        <button id="reloadService" hidden>刷新状态</button>
-        <button id="resetSettings">恢复默认外观</button><button id="doneSettings">完成</button>
-      </div>
     </dialog>
     <!-- brand:stage -->
     <div id="ft-stage" hidden>
