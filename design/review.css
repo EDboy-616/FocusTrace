@@ -1,0 +1,448 @@
+/* 回看的检索条件共用。选中、悬停只改变字色或定位符，保留数据本身的颜色。 */
+#reviewBar, .reviewChip, #reviewBar label, .reviewDate, .reviewHeading, .reviewStep, .reviewSelection {
+  display: flex; align-items: center;
+  gap: 0.75rem;
+}
+#reviewBar { flex-wrap: wrap; margin: 0 0 1.35rem; }
+.reviewSearch { flex: 1; min-width: min(15rem, 100%); position: relative; }
+.reviewSearch svg, .reviewStep svg {
+  fill: none; stroke: currentColor;
+  stroke-width: 1.8; stroke-linecap: round;
+  pointer-events: none;
+}
+.reviewSearch svg {
+  width: 1.05rem; height: 1.05rem;
+  position: absolute; left: 0.95rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+}
+.reviewSearch:focus-within svg { color: var(--accent); }
+#reviewQuery {
+  display: block;
+  width: 100%;
+  padding-inline: 2.55rem 1rem;
+  cursor: text;
+}
+#reviewBar label {
+  color: var(--muted);
+  font-size: var(--small);
+  cursor: pointer;
+  gap: 0.5rem;
+}
+#reviewPrivate {
+  appearance: none;
+  min-height: 0; width: 2rem;
+  height: 1.15rem;
+  margin: 0; padding: 2px;
+  border: 0;
+  background: var(--muted);
+  border-radius: 1rem;
+}
+#reviewPrivate::before {
+  content: '';
+  display: block;
+  background: var(--bg);
+  height: 100%; aspect-ratio: 1;
+  border-radius: 50%;
+}
+#reviewPrivate:checked { background: var(--accent); }
+#reviewPrivate:checked::before { margin-left: auto; }
+.reviewChip {
+  --icon: 1.4rem;
+  font-size: var(--small);
+  color: var(--accent);
+  padding: 0.42rem 0.75rem;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--line);
+}
+.reviewCount {
+  display: flex; flex-wrap: wrap;
+  align-items: center; gap: 0.4rem 0.9rem;
+  padding-bottom: 0.65rem;
+  color: var(--muted);
+  font-size: var(--small);
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.reviewAmount { white-space: nowrap; }
+.reviewAmount:first-child { font-weight: 600; color: var(--ink); }
+.reviewHome {
+  margin-left: auto;
+  color: var(--accent);
+  font-size: var(--small);
+  white-space: nowrap;
+}
+.reviewHome:hover:not(:disabled) {
+  background: none;
+  text-decoration: underline; text-underline-offset: 0.24rem;
+}
+#reviewInfo { container: review-info / inline-size; }
+.reviewGrid { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; }
+.reviewGrid * { min-width: 0; }
+#reviewMatches {
+  max-height: min(64vh, 43rem);
+  overflow: auto; scrollbar-width: thin;
+  scrollbar-gutter: stable;
+}
+#reviewMatches > .link { padding: 0.6rem; }
+.reviewHeading, .reviewDate { justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; }
+.reviewFocus { flex: 1; display: grid; }
+.reviewHeading h3 {
+  margin: 0;
+  font-size: var(--small); font-weight: 550;
+  color: var(--muted);
+}
+.reviewStep {
+  width: min(100%, 17.5rem);
+  justify-content: space-between;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: min(var(--small), 5cqi);
+  gap: 0.25rem;
+}
+.reviewStep span { text-align: center; font-size: 0.9em; font-variant-numeric: tabular-nums; }
+.reviewStep button {
+  display: inline-flex; gap: 0.2em;
+  align-items: center; justify-content: center;
+  min-height: 2.25rem;
+  padding-inline: 0.52em;
+  border: 1px solid var(--line);
+  color: var(--accent);
+  font-weight: 550;
+}
+.reviewStep button:disabled { opacity: 0.55; }
+.reviewStep svg { width: 0.95em; height: 0.95em; }
+.reviewStep [data-step='prev'] svg { transform: rotate(180deg); }
+#reviewResults .reviewStep button:hover:not(:disabled) {
+  background: var(--hover);
+  border-color: var(--accent);
+}
+@container review-info (max-width: 36rem) {
+  .reviewFocus, .reviewStep { flex-basis: 100%; }
+}
+.reviewDate { padding: 0.75rem 0; color: var(--muted); font-size: var(--caption); }
+.reviewDate button { color: var(--ink); font-size: var(--small); font-weight: 600; }
+.reviewSelection {
+  font-size: 1.08rem; font-weight: 600;
+  --icon: 1.6rem;
+  gap: 0.6rem;
+}
+.reviewSelection strong {
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+  margin-right: 0.2rem;
+  font-size: clamp(1.55rem, 2.35vw, 2.2rem); font-weight: 600;
+  letter-spacing: -0.035em;
+  color: var(--accent);
+}
+.reviewIdle { line-height: var(--icon); }
+.reviewMemo, .reviewEmpty p {
+  margin: 0.5rem 0;
+  font-size: var(--small);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.reviewAdjacent { display: grid; align-content: start; }
+.reviewSegment {
+  min-height: 3rem;
+  display: flex; align-items: center;
+  justify-content: space-between; gap: 0.45rem;
+  border-radius: 0; border-bottom: 1px solid var(--line);
+}
+.reviewSegment time { font-variant-numeric: tabular-nums; }
+.reviewSegment strong { color: var(--accent); font-size: var(--small); font-weight: 600; }
+.reviewSegment:hover:not(:disabled), .rvMemo button:hover:not(:disabled) { background: none; }
+.neighbors { display: grid; grid-template-rows: 1fr 1fr; }
+.reviewGap, .neighborLimit { font-size: var(--caption); color: var(--muted); overflow-wrap: anywhere; }
+.reviewGap { padding-top: 0.5rem; }
+.neighborLimit { display: flex; align-items: center; min-height: 3.9rem; }
+.neighbors > :first-child { border-bottom: 1px solid var(--line); }
+.reviewHit, .neighbor {
+  --icon: 1.55rem;
+  display: grid; align-items: center;
+  width: 100%;
+  gap: 0.2rem 0.7rem;
+  font-size: var(--small);
+  padding: 0.7rem 0;
+  border-radius: 0;
+  overflow-wrap: anywhere;
+}
+.reviewHit b, .reviewHit strong, .neighbor b { font-weight: 550; }
+.reviewText { display: grid; gap: 0.15rem; }
+.reviewText b, .reviewTitle { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.reviewHit small, .neighbor small, .neighbor time { font-size: var(--caption); color: var(--muted); }
+.reviewHit small:not(.reviewTitle) { line-height: 1.4; }
+.neighbor { grid-template-columns: auto minmax(0, 1fr) auto; }
+.neighborMeta { display: grid; gap: 0.2rem; }
+.neighborMeta > span { display: flex; gap: 0.6rem; align-items: center; }
+.neighbor small { white-space: nowrap; flex-shrink: 0; }
+.reviewHit[aria-pressed='true'] b { color: var(--accent); font-weight: 700; }
+#reviewResults :is(.reviewHit, .neighbor, .reviewDate button):hover:not(:disabled) {
+  color: var(--accent); background: transparent;
+}
+.reviewSegment:hover:not(:disabled),
+.rvMemo button:hover:not(:disabled),
+#reviewResults :is(.reviewHit, .neighbor):hover:not(:disabled) b {
+  text-decoration: underline; text-underline-offset: 0.22rem;
+}
+#reviewMatches button:focus-visible { outline-offset: -2px; }
+
+/* 潮汐：探针与当天的前后文在上，下面是可逐行对读的用时水位。 */
+:is([data-view='a'], [data-view='c']) #reviewQuery,
+[data-view='c'] .reviewChip,
+.waveDetail .reviewStep button,
+.orbitReview .reviewStep button {
+  border-radius: 2rem;
+}
+.waveReview #reviewInfo { padding: 1.15rem 1.6rem; background: var(--bg); border-radius: 1.35rem; }
+.waveDetail {
+  display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(19rem, 1fr);
+  align-items: start; gap: clamp(1rem, 4vw, 5rem);
+}
+.waveDetail .reviewHeading {
+  flex-direction: column; align-items: stretch;
+  padding-bottom: 0.8rem; margin-top: 0.85rem;
+}
+.waveDetail .reviewStep { width: 100%; order: -1; }
+.waveDetail .neighbor { padding: 0.8rem 0; }
+.waveReview .reviewCount { margin-top: 1.4rem; }
+.waveReview #reviewMatches { container: review-list / inline-size; }
+.waveReview .reviewCount,
+.waveReview .reviewDate,
+.waveReview .reviewHit,
+.folioReview .reviewHit,
+.orbitReview .reviewCount {
+  border-bottom: 1px solid var(--line);
+}
+.waveReview .reviewHit {
+  grid-template-columns: 10rem auto minmax(5rem, 1fr) minmax(15%, 2fr) 7rem; gap: 1rem;
+}
+.waveReview .reviewHit time { white-space: nowrap; }
+.sunIndex .reviewHit strong, .waveReview .reviewHit strong { text-align: right; }
+.waveMeter { height: 0.5rem; border-radius: 1rem; background: var(--line); }
+.waveMeter i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--accent) 48%, var(--bg));
+}
+.waveReview [aria-pressed='true'] .waveMeter i { background: var(--accent); }
+.waveReview [aria-pressed='true'] time { color: var(--accent); font-weight: 650; }
+
+/* 手札：左页是按日编排的目录，右页是章签与摘录。 */
+[data-view='b'] #reviewBar { padding: 0.25rem 0; border-block: 3px double var(--line); }
+[data-view='b'] #reviewQuery { border: 0; background: transparent; font-family: var(--serif); }
+.folioReview {
+  grid-template-columns: minmax(19rem, 39%) minmax(0, 1fr);
+  font-family: Cambria, var(--serif);
+  gap: clamp(1.5rem, 4vw, 5rem);
+}
+.folioReview > div { padding-right: 1.5rem; border-right: 1px solid var(--line); }
+.folioReview .reviewCount { letter-spacing: 0.04em; border-bottom: 3px double var(--line); }
+.folioReview .reviewDate { margin-top: 0.65rem; border-bottom: 1px solid var(--muted); }
+.folioReview .reviewDate button { font-size: 1.1rem; }
+.folioReview .reviewHit {
+  grid-template-columns: 2.4rem minmax(0, 1fr) auto;
+  padding: 0.9rem 0.3rem;
+  font-size: 1rem;
+}
+.folioNumber {
+  font-variant-numeric: oldstyle-nums;
+  color: var(--muted);
+  padding: 0.1rem 0;
+  text-align: center;
+}
+.folioReview .reviewHit[aria-pressed='true'] .folioNumber {
+  color: var(--accent);
+  outline: 3px double; outline-offset: -1px;
+  transform: rotate(-6deg);
+}
+.folioReview .reviewHeading h3 { font-size: 1.15rem; }
+.folioReview .reviewSelection strong { font-weight: 400; }
+.folioReview .reviewStep button { border: none; border-radius: 0; padding-inline: 0; }
+.folioReview .neighbor { padding-block: 0.85rem; font-size: 1rem; }
+.folioReview .neighbors > :first-child { border-bottom-style: dashed; }
+.folioReview .reviewText b, .folioReview .neighbor .name { font-family: var(--serif); }
+
+/* 星轨：中央钟面，前后相邻记录和命中节点分列两侧。 */
+.orbitReview { grid-template-columns: minmax(0, 1fr) minmax(19rem, 29%); gap: clamp(1rem, 3vw, 3.5rem); }
+.orbitReview .reviewHeading { border-bottom: 1px solid var(--line); padding-bottom: 0.65rem; }
+.orbitDetail { display: grid; align-items: center; grid-template-columns: minmax(0, 1fr); }
+.orbitDetail .reviewSegment { flex-wrap: wrap; gap: 0; }
+.orbitDetail .reviewSegment strong { line-height: 1.55; }
+@media (width > 70rem) {
+  .orbitDetail { gap: 1.5rem; grid-template-columns: minmax(16rem, 1fr) minmax(0, 1.2fr); }
+  .orbitDetail > .rvFigure { grid-area: 1 / 2; }
+  .orbitDetail .reviewSegment { flex-direction: column; padding-bottom: 1.35rem; align-items: flex-start; }
+  .orbitDetail .reviewSegment strong { font-size: clamp(1.5rem, 2vw, 2.15rem); }
+}
+.orbitDetail .neighbor { padding-block: 1rem; }
+.orbitReview .reviewCount { min-height: 3.6rem; }
+.orbitReview .reviewDate { padding-block: 0.85rem; }
+.orbitReview .reviewHit { grid-template-columns: 1.2rem auto minmax(0, 1fr) auto; padding: 0.8rem 0.3rem; }
+.orbitReview .reviewHit i {
+  display: block;
+  width: 0.58rem; height: 0.58rem;
+  border-radius: 50%;
+  background: var(--line);
+  margin: auto;
+}
+.orbitReview .hitItems {
+  background: linear-gradient(var(--line), var(--line)) 0.9rem center / 1px 100% no-repeat;
+}
+.orbitReview .reviewHit[aria-pressed='true'] i {
+  background: var(--accent);
+  outline: 1px solid var(--accent); outline-offset: 3px;
+}
+
+/* 日轮：先比较匹配片段，再对照全天、小时与相邻记录。 */
+.sunReview { gap: 1.55rem; }
+.sunIndex {
+  display: grid; grid-template-columns: minmax(13rem, 23%) minmax(0, 1fr);
+  align-items: center; gap: clamp(1rem, 3vw, 3.5rem);
+}
+.sunIndex .reviewCount { display: grid; align-content: center; gap: 0.48rem; }
+.sunIndex .reviewHome { margin-left: 0; justify-self: start; }
+.sunIndex .big {
+  color: var(--ink);
+  --figure: clamp(2.25rem, 4vw, 3.65rem);
+  --unit: calc(var(--figure) * 0.38);
+}
+.sunIndex #reviewMatches { container: hit-list / inline-size; }
+@media (width > 53rem) {
+  /* 结果位于时轴上方时，为筛选前后共用一块滚动区域。 */
+  .sunIndex #reviewMatches { --list-height: clamp(11rem, 31vh, 21rem); max-height: var(--list-height); }
+  .sunReview:has(.reviewSelection) #reviewMatches {
+    height: var(--list-height);
+    align-content: safe center;
+  }
+}
+.sunIndex .reviewDate { padding: 0.3rem 0 0.75rem; }
+.sunIndex .hitGroup + .hitGroup { margin-top: 1.25rem; }
+.sunIndex .hitItems {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
+  gap: 0 1.35rem;
+}
+.sunIndex .reviewHit { grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.25rem 0.5rem; }
+.sunIndex .reviewHit i {
+  display: inline-block;
+  visibility: hidden;
+  color: var(--accent);
+  font-style: normal;
+  margin-left: 0.45rem;
+}
+.sunIndex .reviewHit[aria-pressed='true'] i { visibility: visible; }
+.sunIndex .hitTiles { display: flex; gap: 0.55rem; }
+.sunIndex .hitTiles .reviewHit { flex: var(--weight) 1 0%; padding: 0 0 0.5rem; }
+.sunIndex .hitTiles .reviewHit strong { font-size: 1rem; padding-right: 0.65rem; }
+.hitTiles .hitBand {
+  grid-column: 1/-1;
+  height: clamp(3rem, 7.8vh, 5.3rem);
+  background-color: color-mix(in srgb, var(--tone) 36%, var(--bg)); color: var(--ink);
+  position: relative;
+  overflow: hidden;
+  border-radius: 0.8rem;
+  margin-bottom: 0.55rem;
+  font-size: 1.5rem; font-weight: 650;
+  letter-spacing: -0.04em;
+  display: flex; align-items: center;
+  text-indent: 1rem;
+}
+.hitTiles .hitBand[data-tone='0'] {
+  background-color: color-mix(in srgb, var(--tone) 91%, #031020); color: white;
+}
+[data-theme='dark'] .hitTiles .hitBand {
+  background-color: color-mix(in srgb, var(--tone) 36%, #031020); color: white;
+}
+.sunDays .hitGroup {
+  display: grid; grid-template-columns: 8rem minmax(0, 1fr) minmax(16rem, 1fr);
+  align-items: center; gap: 1.4rem;
+}
+.sunDays .hitGroup + .hitGroup { margin: 0; border-top: 1px solid var(--line); }
+.sunDays .hitGroup .reviewDate { display: grid; gap: 0.2rem; padding: 0.75rem 0; }
+.sunDays .hitGroup .hitStrip { margin: 0; }
+@container hit-list (width > 40rem) {
+  .sunDays .hitGroup:has(.reviewHit:nth-child(4)) :is(.reviewDate, .hitStrip) {
+    position: sticky;
+    align-self: start;
+    top: 0;
+  }
+  .sunDays .hitGroup:has(.reviewHit:nth-child(4)) .hitStrip { top: 1.25rem; }
+}
+.sunDays .hitGroup .hitItems { gap: 0; }
+.hitStrip {
+  display: flex;
+  border-radius: 0.45rem;
+  overflow: hidden;
+  height: 1.55rem;
+  gap: min(2px, 0.35%);
+  margin-bottom: 0.3rem;
+}
+#reviewMatches .hitStrip button { border-radius: 0; background: var(--tone); }
+#reviewMatches .hitStrip button:hover { filter: brightness(1.1); }
+.sunReview #reviewInfo { border-top: 1px solid var(--line); padding-top: 1rem; }
+.sunDetail {
+  display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(19rem, 1fr);
+  gap: clamp(1.5rem, 5vw, 6rem);
+}
+.sunDetail .neighbor { padding-block: 0.9rem; }
+.sunReview .reviewSelection strong { color: var(--ink); }
+.reviewGrid.reviewNoResults { grid-template-columns: minmax(0, 1fr); }
+.reviewEmpty { padding-block: 1.2rem; text-align: center; }
+
+@container hit-list (max-width: 64rem) {
+  .sunIndex .hitTiles:has(> :nth-child(3)) {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+  }
+  .sunIndex .hitTiles:has(> :nth-child(3)) .hitBand { width: calc(var(--weight) * 100%); height: 0.65rem; }
+  .hitTiles:has(> :nth-child(3)) .hitBand span { display: none; }
+}
+@container hit-list (max-width: 40rem) {
+  .sunDays .hitGroup { grid-template-columns: minmax(0, 1fr); gap: 0.2rem; }
+  .sunDays .hitGroup .reviewDate { display: flex; padding: 0.55rem 0; }
+  .sunDays .hitGroup .hitStrip { height: 0.6rem; }
+  .sunIndex .hitTiles { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .sunIndex .hitTiles .hitBand { width: calc(var(--weight) * 100%); height: 0.55rem; margin: 0.3rem 0; }
+  .hitTiles .hitBand span { display: none; }
+}
+@media (max-width: 53rem) {
+  .waveDetail, .folioReview, .orbitReview, .sunDetail { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+  .waveReview #reviewInfo { padding: 1rem; }
+  .waveDetail > div:last-child, .sunIndex { display: contents; }
+  .waveDetail .reviewHeading {
+    grid-row: 1; gap: 0.6rem;
+    padding: 0; margin: 0;
+  }
+  .waveDetail .reviewStep { order: 0; }
+  .waveDetail .rvFigure { margin: 0; }
+  .waveReview .reviewHit { gap: 0.5rem; }
+  .folioReview > div { padding: 0; border: 0; }
+  .folioReview #reviewInfo, .orbitReview #reviewInfo { grid-row: 1; }
+  .sunIndex .reviewCount { display: flex; gap: 0.65rem; }
+  .sunReview #reviewInfo { grid-row: 2; }
+  .sunIndex .big { --figure: 2rem; }
+  .sunDetail .rvFigure { margin-bottom: 0; }
+}
+@media (max-width: 39rem) {
+  #reviewBar { gap: 0.5rem; }
+  .reviewSearch { flex-basis: 100%; }
+  .reviewChip { max-width: 100%; }
+}
+@container review-list (max-width: 39rem) {
+  .waveReview .reviewHit { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .waveReview .reviewHit time { grid-area: 2 / 2; }
+  .waveReview .reviewHit .icon { grid-row: 1/3; }
+  .waveReview .waveMeter { grid-area: 3 / 1 / 4 / -1; height: 0.3rem; }
+}
+@container review-info (max-width: 18rem) {
+  .reviewSelection { gap: 0.25rem 0.6rem; flex-wrap: wrap; }
+  .reviewSelection strong { flex-basis: 100%; }
+  .neighbor { column-gap: 0.45rem; }
+  .neighborMeta > span { gap: 0.35rem; }
+  .neighborMeta .name { white-space: normal; }
+}
+@media (forced-colors: active) {
+  #reviewPrivate { appearance: auto; }
+}

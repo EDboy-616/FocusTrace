@@ -1,0 +1,139 @@
+# FocusTrace Windows 桌面隔离原型 v0.5.3（开发中）
+
+本轮试用包入口为 [TimeTrace.exe](dist/candidate/v0.5.3/TimeTrace.exe)。移动或解压时保留整个 v0.5.3 目录，包括 `win-unpacked`。这是未签名的 Windows x64 原型，使用本机隔离库。首次使用默认日轮，之后沿用你选择的主题。也能打开[独立网页](../design/today-v4.html)预览前端。
+
+**从 v0.5.2 切换时，先在旧版托盘右键选择退出。** 两版共用原型目录 `TimeTrace-Prototype041` 和单实例标识，旧版仍在运行时双击新版会唤醒旧版。无需重新建立快照。回退时同样先退出，再打开[上一版候选包](dist/candidate/v0.5.2/TimeTrace.exe)。
+
+## 日常使用
+
+- 关闭窗口后默认只保留右下角的托盘。最小化会保留窗口。全部窗口关掉、同步完成并空闲约两秒后，界面进程退出。要彻底退出 FocusTrace 请用托盘右键菜单。ActivityWatch 仍按原样运行。
+- 本机已从 v0.4.0 的隔离库建立独立快照。这个新副本在接电和使用电池时都每分钟检查一次记录。打开主窗口或速览时，如果距上次取数已有 15 秒，会顺便再查一次。记录以窗口与空闲状态都能确认到的时间为准，离线时可查看上次保存的记录。
+- 可在「设置 → 托盘与同步」中立即同步，或调整后台更新、用电池时的更新与间隔。主动查看时追加的一次检查只用于开启了自动及后台同步的 1 分钟档。没有快照的新环境先展示示例，不会自动取数。切换来源用「设置 → 外观与数据 → 数据来源」。
+- 这一版由程序管理内存，保留完整绘制。暂未接管登录启动，原登录任务不变。上版基准见[v0.4.1 验收记录](../docs/Windows桌面版Rust原型验收.md)。
+
+## 托盘与速览
+
+- 单击托盘图标打开或收起速览，双击唤起主窗口。速览默认 336 × 296 DIP，一屏展示今日用时、同期变化、主题图、前三应用及占比、确认时间。明暗模式和配色跟随主窗口。卡片直接显示。点外部、点右上角小叉或按 Esc 直接收起。点总时长回到全天总览，点应用行查看对应应用。
+- 速览遵循 Windows 的透明效果设置。Windows 11 22H2 及以上、硬件加速可用且系统允许时使用原生亚克力。关闭透明效果时显示不透明主题渐变。高对比度优先，程序不修改系统设置。
+- 右键可打开主窗口、设置或退出，也能选「立即同步」「暂停同步」或「恢复同步」。关闭自动同步后仍可手动同步。暂停时当前任务正常收尾，后续同步停下，ActivityWatch 继续记录。恢复后沿用原设置，到期时补一次。示例模式不取数。关闭「关闭窗口后保留托盘图标」后，关窗口即退出。
+- 程序、托盘与速览使用 FocusTrace 的 C2 连笔符号，主窗口左上角并排显示 C2 与 D3 字标，窄窗口只留 C2。图标备选与预览见 [brand.png](icons/brand.png) 和 [options.png](icons/options.png)。可用 `node desktop/tools/marks.mjs` 重新渲染，需 Playwright Chromium。
+
+## 在仓库根目录复现
+
+构建需要 Windows x64、PowerShell 7、Node.js 24、Rust 稳定版 MSVC 工具链、Visual Studio C++ 构建工具和 Windows SDK。运行打好的测试包无需这些开发工具。网页依赖缺失时先用 `npm install --ignore-scripts`。桌面依赖单独锁定，不在根目录重建 Electron 原生模块。
+
+```pwsh
+$env:TIMETRACE_STAGE = '1'
+npm test
+npm ci --prefix desktop
+npm --prefix desktop run check:sqlite
+cargo test --locked --manifest-path native/windows/Cargo.toml
+npm --prefix desktop run pack
+npm --prefix desktop run check:native -- -Mode smoke -LocalData
+npm --prefix desktop run check:native -- -Mode bench -LocalData
+npm --prefix desktop run check:native -- -Mode soak -IdleSeconds 1800
+npm --prefix desktop run check:fresh -- --rounds=30
+npm --prefix desktop run check:handoff
+npm --prefix desktop run check:handoff -- --stall
+npm --prefix desktop run check:handoff -- --window
+npm --prefix desktop run check:handoff -- --menu
+npm --prefix desktop run check:handoff -- --restart
+npm --prefix desktop run check:handoff -- --power
+npm --prefix desktop run check:visual
+npm --prefix desktop run check:data
+npm --prefix desktop run check:displays
+npm --prefix desktop run check:dpi
+npm --prefix desktop run check:window
+npm --prefix desktop run check:tray
+npm --prefix desktop run check:pop
+npm --prefix desktop run check:pickers
+npm --prefix desktop run check:compact
+npm --prefix desktop run check:material
+npm --prefix desktop run check:resident
+$env:NODE_PATH = (Resolve-Path desktop/node_modules).Path
+node scripts/check-window.mjs
+```
+
+- `pack` 会先构建 Rust 发布版，再打包 Electron。已有同一源码的发布版时可用 `pack -- --prebuilt`。如需在长测期间另建候选包，把 `TIMETRACE_STAGE` 设为 `1`，对应原型测试和构建改用 `desktop/dist/candidate`。请勿覆盖正在运行的程序。
+- `check:native`、`check:fresh`、`check:handoff` 走顶层 Rust 程序。`-LocalData` 为合成库。内存采样使用 Windows 11 x64 的私有工作集计数器。运行界面测试时尽量避免其他窗口抢焦点。
+- `check:visual` 需要保留 v0.4.0 的对照包，检查两版界面和动效（v0.5.2 起在 150% 屏上旧版速览尺寸为 340 × 302 DIP，脚本改为核对新版速览为 336 × 296 DIP，并忽略速览左上角新增的 C2 标识区域）。v0.5.3 起截图前会临时关闭速览页的指针事件并合成移动一次鼠标，清掉真实系统光标停在卡片上产生的悬停底色，避免与旧版逐像素对照时误报。其他窗口脚本使用隔离的 Electron 入口核对现有功能。`npm --prefix desktop start` 只用于单独调试 Electron。网页布局脚本依赖 Playwright，缺少 Chromium 时可用 `desktop/node_modules/.bin/playwright.cmd install chromium`。
+- 开发、原型、自动化测试分别使用 `%LOCALAPPDATA%` 下的 `TimeTrace-Dev041`、`TimeTrace-Prototype041`、`TimeTrace-QA-<32位随机十六进制标识>`。包内[资源清单](main/assets.cjs)和[构建配置](tools/pack.cjs)不包含数据库、个人设置、截图、报告或 AW。
+
+## v0.5.3 仓库更名、发布准备与动效补齐
+
+- 采集与同步逻辑与 v0.5.2 相同，仍为中文界面；本版做仓库更名后的收尾：GitHub 仓库由 `TimeTrace` 更名为 `FocusTrace`，README、小白指南、关于页的发布页链接和克隆地址同步改为 `EDboy-616/FocusTrace`，版本号升至 0.5.3，便于以 `FocusTrace-0.5.3-win-x64.zip` 发布首个 GitHub Release。
+- 内部标识（`TimeTrace-Prototype041`、`TimeTrace.Resident.041.*`、管道、`TimeTrace.exe`、`TimeTrace-live` 任务、`appId`）保持不变，历史数据、偏好和登录任务不受影响。
+- 以真实用户操作逐项点按后补齐缺失的收尾动效，全部克制、短促，并受「减少动态效果」与系统偏好控制：
+  - 弹窗（设置、用时分析、应用用时、使用明细）关闭时淡出并轻微回落 160 毫秒，背景遮罩同步淡出；淡出期间不拦截点击，内容在过渡结束后再清理，减少动态效果时立即关闭。
+  - 主题与明暗菜单、日期/时段/下拉选择面板收起时轻落淡出约 130 毫秒；换页、换主题或重新打开时立即归位，不保留副本。
+  - 设置抽屉切换分类时，新面板原位淡入 190 毫秒；日历翻月或切换选月视图时日历格淡入 170 毫秒。
+  - 潮汐主题应用页在周/月视图切换日期时，水波轻涌、读数原位淡入；用时分析里展开「应用记录完整度」时明细逐项淡入。
+  - 未新增任何循环或常驻动画；静默刷新、自动/后台同步、换日与窗口拖动仍不重播动画。
+
+## v0.5.2 FocusTrace 品牌接入
+
+- 产品名统一为 **FocusTrace**。主窗口左上角为 C2 青绿连笔符号与 D3 圆角几何字标并排，窄窗口与速览只用 C2；关于页展示组合、标语 `See where your attention goes.` 与版本。程序图标、托盘、快捷方式与安装资源换为 C2，内部标识（`TimeTrace-Prototype041`、`TimeTrace.Resident.041.*`、管道、`TimeTrace.exe`、登录任务）保持不变，以延续历史数据、偏好、单实例与登录任务。
+- 首次前台打开主窗口播放完整开场：四色光点汇成 C2，写出笔画并展开 D3 与标语，随后收进标题栏。点按、空格或 Esc 可跳过；点击左上角标识可重播。静默启动、后台同步与恢复窗口不播放。开启减少动态效果或系统偏好时跳过开场，重播只给出提示。
+- 短反馈沿用原型：切页时 C2 轻闪并掠过光点，换主题时 C2 按主题形变，设置中手动点「立即同步」时按钮旋转并回执、C2 轻点，主窗口可见时打开速览会朝托盘方向掠过光点。自动同步与后台同步保持安静。未接入原型中的预览栏、演示同步与模拟速览。
+- 开场只在桌面端首次前台打开时自动播放（`localStorage` 键 `timetrace.intro`）；浏览器直接打开页面、示例模式与 QA 自动化默认不自动播放，QA 用 `TIMETRACE_QA_INTRO=1` 单独验证。
+- `node desktop/tools/marks.mjs` 从同一矢量源生成程序、托盘与网页图标，其中 16/20 px 只画 C2 符号、24 px 起放在深色圆角方块上。`check:visual` 以 v0.4.0 为基线：标题栏与速览 C2 标识不计入差异，其余内容逐像素对照，150% 屏上旧版速览尺寸不同时改为核对新版确为 336 × 296 DIP。
+
+## v0.5.1 标题栏与设置
+
+- 在主窗口按 Ctrl + 逗号打开设置，Ctrl + 1 至 4 切换页面。输入框和对话框内保留原有键盘操作。点击标题栏记录状态直达「数据与同步」，托盘设置直达「启动与后台」。
+- 五类设置支持方向键、Home 和 End。窗口变窄后分类横排，内容独立滚动。重置窗口只调整当前屏幕上的正常窗口位置与大小。
+- 候选版不写登录项。关窗保留托盘、自动同步、后台同步和电池策略独立保存。界面内存由宿主自动释放。
+- 「隐私与存储」显示当前记录库及相关 SQLite 文件占用和图标数。手动备份由数据进程调用 SQLite 在线备份，校验后保存到原型目录的 `backups/manual-*/events.db`，其中含窗口标题。示例模式禁止读取存储或创建备份。覆盖恢复后续单独验收。
+- 「关于 FocusTrace」支持手动打开项目发布页，复制的诊断信息仅含软件与系统版本、架构、屏幕数量及缩放。没有自动更新。
+- 使用 `TIMETRACE_STAGE=1` 环境变量运行 `npm --prefix desktop run check:settings`，随机 QA 目录与模拟托盘连接使用合成记录，不改系统剪贴板或登录项。640 × 480、800 × 570 和 1280 × 800 窗口下四主题、两档字号和五分类共 120 组，另测键盘、同步设置回读、模拟连接失败和备份。`check:dpi` 覆盖五档模拟缩放，`check:displays` 在 100% 与 150% 的实机双屏程序化往返。
+
+## v0.5.0 多屏与高 DPI
+
+2026-12-20 更新。窗口按逻辑像素保存正常尺寸、显示器和工作区。重新排列屏幕、改变缩放后按原工作区中的相对位置恢复。原显示器缺失时，在可用屏幕内重新居中。拖动跨屏时等 Windows 完成移动后再校正，避免反复套用缩放比例。显示器设置变化时收起旧速览，下一次单击按新的图标位置和工作区定位。
+
+- `check:displays` 使用打包的 Electron、随机 QA 目录与透明鼠标穿透窗口。在 100% 主屏及左侧 150% 副屏测试四种窗口尺寸，每种尺寸各用一套主题往返。32 次位置检查中，1280 × 794、760 × 520、1001 × 651、930 × 650 均没有累积放大。检查搜索内容、系统按钮避让、速览与重启后的最大化恢复。速览内容区均为 336 × 296，副屏外框因取整高 1 DIP。
+- `check:dpi` 用 Chromium 模拟 100%、125%、150%、175%、200%，四主题、四档字号与 12 种视口共 960 组。覆盖 1080p、2K、4K、竖屏及窄窗口的标题栏布局与横向溢出。另跑网页四页回归、191 项 Node 测试及 10 项 Rust 测试。
+- 拔屏、最小化、吸附时延迟校正由单元测试模拟。未实际拔插显示器、切换系统缩放或手动执行 Windows 吸附。透明窗口测试检验布局和还原，不评估肉眼可见的拖动流畅度。
+
+## v0.4.2 验证记录
+
+2026-12-20 在 Windows 11 x64 隔离环境验证。187 项 Node 测试和 10 项 Rust 测试通过。合成记录按一分钟排期，实测后台开启且主窗口最小化时两轮相隔 60.000 秒，无窗口时相隔 60.083 秒。关窗交接、离线与重连、读取超时通过。桌面与网页合成库的已确认时长相差 0 毫秒。短测结果不代表长期运行表现。
+
+四主题从浅色切换至深色时，示例总览同时运行的颜色过渡由 51～105 个降为 0。100% 与 150% 双屏的 32 个画面对照通过，保留主题动效。系统使用不透明背景，未复核实机亚克力效果。
+
+- Rust 托盘负责定时。开启自动同步、关闭后台同步时，仅主窗口可见且到期才会同步。最小化或关闭后停止排期，恢复时只补到期的一次。允许后台同步时，窗口开关不重置计时。设置里的手动请求可以跟正在执行的一轮共用结果。
+- `check:handoff -- --window` 在随机 QA 库中模拟同一条持续记录，验证最小化、恢复、手动与定时重合、运行中修改后台开关、关窗等待写入和再次打开。普通模式验证无窗口与界面交接、离线和重连，`--stall` 验证读取超时。均仅使用回环模拟接口。
+- `check:visual` 以 v0.4.0 为画面对照，另在新包上保持动效开启，检查换色当帧的背景、颜色过渡数量、主窗口与速览的 40 组配色及跟随系统。对照用示例数据，模拟系统明暗只作用于测试进程。
+- `check:handoff -- --menu` 覆盖有窗口与无窗口同步、暂停后等待在途任务、跨窗口保留暂停、关闭自动时手动更新和恢复到期补查。Rust 单元测试另检查原生菜单文字和可用状态。
+- 拖动或调整窗口大小时延后静默重绘与刷新。日轮时间线按应用分组高亮，在 1200 段合成记录中，切换卡片的脚本与强制布局耗时中位数从 62.2 毫秒降至 2.4 毫秒。该测试只衡量页面操作。跨软件切换时偶发的鼠标停顿仍待复查。
+
+### 异常重启和速览候选包
+
+2026-12-20 已安装 `dist/candidate/v0.4.2`，含托盘菜单、拖动优化、异常恢复、摘要缓存和电源管理。设置进程环境变量 `$env:TIMETRACE_STAGE = '1'` 后，构建和验证命令均使用候选目录。
+
+- 有窗口的数据进程和无窗口任务先争用独立的 SQLite 写锁，最多等待 8 秒。锁只管理写入资格。上一个进程意外结束时，系统释放锁，下次打开先检查隔离库完整性和必要表。验证失败时保留原库，停止写入。
+- `check:handoff -- --restart` 只在随机 QA 实例持有模拟请求时结束测试托盘，保留旧任务并立即重启。已验证只同步一次，之后仍可手动更新。独立子进程测试覆盖未提交事务回滚和缺失、空白、损坏的数据库。
+- 同步后在隔离目录的 `data/summary.json` 存一份本机汇总，包含主要应用名称和用时，不含窗口标题、域名和事件明细。有效期 5 分钟。换日、时区、来源、估算开关或确认截止变化时重新查询。离线沿用上次截止，写入期间或异常退出后跳过缓存。已验证首次打开命中缓存、损坏后回查，两次显示相同。首次显示速度仍需单独验收。
+- 本阶段保留旧版登录任务和原数据，未修改系统电源、显示或输入设备设置。真实睡眠唤醒、切换时区、接电和电池状态留待实机验证。
+
+### 登录与电源验证
+
+2026-12-20 在 Windows 11 x64 使用 `npm --prefix desktop run check:handoff -- --power`。所有模拟通知只发给随机 QA 实例，测试数据来自本机模拟接口。未注销、挂起电脑或改动系统登录项、电源计划和时区。
+
+| 场景 | 验证结果 |
+| --- | --- |
+| 模拟登录 | 用打包后的 Rust 入口加 `--tray` 启动，再重复启动两次，原托盘保留，未到期时没有界面和数据子进程 |
+| 睡眠与唤醒 | 托盘收到睡眠通知后停止排期，忽略迟到的定时和手动请求。模拟错过 3 小时后，自动唤醒和用户恢复通知连续到达仅补一轮。已在执行的任务正常收尾 |
+| 接电和电池 | 模拟电池供电时分别验证允许和禁止后台更新，模拟接电后按需补查。重启托盘并撤去模拟后，Windows 报告 Online，关闭电池后台选项时到期仍正确同步 |
+| 界面进程 | 独立连接实际打包的界面进程，验证睡眠、供电、唤醒与时间变化通知，拒绝迟到的同步命令，未弹出窗口 |
+| 安装复核 | 103 个程序文件与候选包一致，两处快捷方式指向安装目录。原用户偏好保留，真实副本同步成功，确认截止与数据库、速览摘要一致 |
+
+保留原网页登录任务。真实睡眠与唤醒、物理拔插和系统时区切换仍待实机复核。
+
+## 受控副本验证
+
+本机已执行过一次 `npm --prefix desktop run seed:copy`，无需重做。该工具只读打开 `TimeTrace-Preview04/data/events.db`，使用 SQLite 在线备份核对事件、采样、同步状态和完整性，再发布到 `TimeTrace-Prototype041/data/events.db`。已有目标数据目录会拒绝覆盖。首次准备副本时才写入 1 分钟更新设置，不覆盖现有偏好。
+
+- `npm --prefix desktop run check:data -- --copy` 从原型隔离库再取快照，对照网页与桌面统计，不连接真实 AW。
+- `npm --prefix desktop run check:fresh -- --live-copy --rounds=15` 在随机 QA 快照上验证真实取数。只向 AW 的本机公开接口发送 GET。输出时间差和资源读数，不输出记录内容。测试完成后丢弃本次 QA 数据库。
+- 所有启动、打包和普通测试均不会搬迁网页库。回退时从托盘完全退出原型，保留独立库，继续使用原网页或 [v0.4.0](dist/v0.4.0/win-unpacked/TimeTrace.exe)。两个副本各自更新，不自动合并。

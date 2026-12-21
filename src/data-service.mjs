@@ -1,0 +1,44 @@
+import { dayBounds } from './aw-importer/calendar.mjs';
+import { dayData } from './aw-importer/day.mjs';
+import { rangeData, searchTitles } from './aw-importer/range.mjs';
+import { runSync } from './aw-importer/sync.mjs';
+import { createIconLookup } from './app-icons/index.mjs';
+
+// 数据库由宿主显式提供。这里没有默认路径、监听端口、登录任务或定时器。
+export function createDataService(db, { icons = createIconLookup(), read, warn = () => {} } = {}) {
+  let last = {
+    at: db.prepare("SELECT value FROM sync_state WHERE key='confirmed_until'").get()?.value ?? null,
+    ok: null,
+  };
+  let syncing, warming;
+  async function tick(warmIcons) {
+    try {
+      const { at, missing, stale, pending } = await runSync({ db, read });
+      last = { at, ok: !missing && !stale, missing, stale, pending };
+    } catch (error) {
+      last = { at: last.at, ok: false };
+      warn(error);
+    }
+    if (warmIcons) warming = icons.warm(db);
+    return last;
+  }
+  return {
+    status: () => ({ ...last }),
+    sync: ({warmIcons = true} = {}) => syncing ??= tick(warmIcons).finally(() => { syncing = null; }),
+    day({ date, tz }, titles = false) {
+      return { ...dayData(db, date, tz, titles), sync: { ...last }, appIcons: true, iconRevision: icons.revision };
+    },
+    range(params) { return { ...rangeData(db, params), sync: { ...last } }; },
+    titles: params => searchTitles(db, params),
+    async apps({ date, tz, since }) {
+      const bounds = dayBounds(date, tz);
+      if (since != null && String(since) === String(icons.revision)) return { unchanged: true };
+      const items = await icons(db, bounds);
+      return { items, revision: icons.revision, pending: icons.warming };
+    },
+    async drain() {
+      await syncing;
+      await warming;
+    },
+  };
+}

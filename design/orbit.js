@@ -2,8 +2,11 @@
 
 // 只公开 day.js 的视图入口。搜索和缩放作用于这个视图，明细始终走共用的隐私开关。
 var tracks = (() => {
-  const range = (s, e) => clock(s) + ' – ' + clock(e);
-  const amount = (s, e) => total(clip(trackRows, s, e));
+  function range(s, e) {
+    // 一小时轨道每格为 2 分 30 秒，更小的自定义区间可能只有 15 秒。
+    const time = Number.isInteger(s) && Number.isInteger(e) ? clock : exactClock;
+    return time(s) + ' – ' + time(e);
+  }
   const arrow = '<svg aria-hidden="true" viewBox="0 0 20 20"><path d="m7 4 6 6-6 6"/></svg>';
 
   function matches(app, term) {
@@ -17,13 +20,13 @@ var tracks = (() => {
         aria-pressed="${app === a}" ${matches(a, term) ? '' : 'hidden'}
         title="${esc(name(a.key))} · ${exactDuration(a.m)} · ${a.pct}">
         ${icon(a.key)}<span class="orbitName">${esc(name(a.key))}</span>
-        <span class="orbitAmount">${duration(a.m)}</span><span class="orbitRatio">${a.pct}</span>
+        <span class="orbitAmount">${duration(a.m)}</span>
       </button>`,
       )
       .join('');
     return `<aside class="orbitBrowser" aria-label="按用时选择应用">
       <div class="orbitTop">
-        <h2>应用 <span>${apps.length}</span></h2>
+        <h2>应用 <span id="orbitCount">${term.trim() ? apps.filter((a) => matches(a, term)).length : apps.length}</span></h2>
         <label class="orbitField">
           <svg aria-hidden="true" viewBox="0 0 20 20"><circle cx="8" cy="8" r="5.7"/><path d="m12.4 12.4 4.7 4.7"/></svg>
           <input id="orbitSearch" type="search" placeholder="搜索应用" aria-label="搜索应用" autocomplete="off" value="${esc(term)}">
@@ -49,6 +52,34 @@ var tracks = (() => {
     return `M${polar(s, r)} A${r} ${r} 0 ${+(e - s > timeline.dayMinutes / 2)} 1 ${polar(e, r)}`;
   }
 
+  // 盘心上方的星座按应用标识固定，切换日期或缩放不会变化。星点和连线与用时无关。
+  const constellations = [
+    { stars: [[-49, 6], [-29, -5], [-9, 9], [5, -11], [24, 4], [43, -2]] },
+    { stars: [[-45, 9], [-34, -4], [-16, -9], [3, 2], [18, -8], [43, 0], [30, 11]], chord: [6, 3] },
+    { stars: [[-46, 1], [-23, 9], [-14, -5], [6, -10], [19, 7], [44, -1]], chord: [1, 4] },
+    { stars: [[-47, 6], [-31, -3], [-14, 1], [1, -10], [19, -6], [38, 8], [46, 3]], chord: [2, 4] },
+    { stars: [[-45, 5], [-18, -7], [-6, 11], [7, -2], [24, 7], [42, 1]] },
+    { stars: [[-44, 7], [-34, -3], [-10, -4], [8, 7], [10, -10], [30, -1], [48, 5]], chord: [2, 4] },
+    { stars: [[-49, 2], [-28, 10], [-12, -7], [5, 3], [23, -9], [41, 4]] },
+  ];
+  function sky(key) {
+    let seed = 0;
+    for (const letter of key) seed = (seed * 31 + letter.codePointAt(0)) >>> 0;
+    const { stars, chord } = constellations[seed % constellations.length];
+    const link = chord ? `M${stars[chord[0]]}L${stars[chord[1]]}` : '';
+    const marks = stars.map(([x, y], i) =>
+      i === 3
+        ? `<g transform="translate(${x} ${y})"><circle r="9" opacity=".12"/>
+            <path d="M0-8Q1-1 6 0Q1 1 0 8Q-1 1-6 0Q-1-1 0-8Z"/></g>`
+        : `<circle cx="${x}" cy="${y}" r="${i % 2 ? 2.5 : 1.7}"/>`,
+    );
+    return `<g class="orbitSky" aria-hidden="true" transform="translate(200 131) scale(${seed & 64 ? -1 : 1} 1)">
+      <path class="orbitConstellation" pathLength="1" d="M${stars.join('L')}${link}"/>${marks.join('')}
+      <path d="M-64 12h6m-3-3v6M56 12h5m-2.5-2.5v5" stroke="currentColor" opacity=".6"/>
+      <circle cx="-24" cy="16" r="1" opacity=".6"/><circle cx="36" cy="-8" r="1.1" opacity=".55"/>
+    </g>`;
+  }
+
   function dial(rows, hours, l, r) {
     const length = timeline.dayMinutes;
     const stroke = (list, radius) => list.map((row) => arc(row.s, row.e, radius)).join('');
@@ -60,13 +91,17 @@ var tracks = (() => {
       })
       .join('');
     const labels = [],
+      points = [],
       ticks = [];
     for (let m = 0; m < length; m += 15) ticks.push(`M${polar(m, 164)} L${polar(m, 168)}`);
     // 半小时夏令时转换后，当地的整点可能落在经过时间的半点。回拨时单独标注两个整点。
     for (let hour = 0; hour < 24; hour++) {
       for (const [m] of timeline.period([hour * 60, hour * 60 + 1 / 60])) {
         const label = timeline.label(m, 'hour');
-        ticks.push(`M${polar(m, 164)} L${polar(m, 173)}`);
+        if (hour % 6 === 0) {
+          points.push(`<g transform="rotate(${(m * 360) / length} 200 200)">
+            <path d="M200 26l3.5 7-3.5 7Z"/><path d="M200 26l-3.5 7 3.5 7Z" opacity=".45"/></g>`);
+        } else ticks.push(`M${polar(m, 164)} L${polar(m, 173)}`);
         const [x, y] = polar(m, 185).split(' ');
         labels.push(`<text x="${x}" y="${y}" class="${hour % 3 === 0 ? 'orbitMajor' : ''}">${esc(label)}</text>`);
       }
@@ -82,10 +117,15 @@ var tracks = (() => {
         <svg viewBox="0 0 400 400" class="orbitClock" role="img" aria-label="全天时间分布，外圈为全天记录，内圈为所选应用">
           <g class="orbitNumbers">${labels.join('')}</g>
           <path d="${ticks.join('')}" stroke="var(--muted)" opacity=".62"/>
+          <g class="orbitCompass" aria-hidden="true">${points.join('')}</g>
+          ${sky(selected)}
           <g class="orbitOuter"><circle cx="200" cy="200" r="149"/><path d="${stroke(all, 149)}"/></g>
           <g class="orbitInner"><circle cx="200" cy="200" r="124"/><path d="${stroke(rows, 124)}"/></g>
-          ${zoom ? `<path d="${arc(l, r, 105)}" stroke="var(--accent)" stroke-width="3"/>` : ''}
+          ${zoom ? `<path class="orbitWindow" pathLength="1" d="${arc(l, r, 105)}" stroke="var(--accent)" stroke-width="3"/>` : ''}
           ${markers}
+          ${liveMinute == null ? '' : `<g class="orbitNow" pointer-events="none" transform="rotate(${liveMinute * 360 / length} 200 200)">
+            <path d="M200 38v17" stroke="var(--ink)" stroke-width="2" />
+            <circle cx="200" cy="40" r="4.5" fill="var(--ink)" stroke="var(--bg)" stroke-width="2"/></g>`}
           ${targets}
         </svg>
         <button class="orbitShare" data-app="${rows[0].app.index}" aria-haspopup="dialog" title="查看应用明细">
@@ -93,7 +133,7 @@ var tracks = (() => {
           <span>占${fullDay() ? '全天' : '所选时段'}用时</span>
         </button>
       </div>
-      <div class="orbitLegend"><span>所选应用</span><span>全天记录</span></div>
+      <div class="orbitLegend"><span>外圈 · 全天记录</span><span>内圈 · 所选应用</span></div>
     </div>`;
   }
 
@@ -102,19 +142,37 @@ var tracks = (() => {
     const longest = (measured.length ? measured : rows).reduce((a, b) => (elapsedMs(a) >= elapsedMs(b) ? a : b));
     const peak = hours.reduce((a, b) => (a.value >= b.value ? a : b));
     return `<div class="orbitStats" aria-live="polite">
-      <h2>${icon(app.key)}<span class="orbitName" title="${esc(name(app.key))}">${esc(name(app.key))}</span></h2>
+      <div class="orbitTitle">
+        <h2>${icon(app.key)}<span class="orbitName" title="${esc(name(app.key))}">${esc(name(app.key))}</span></h2>
+        ${overviewDeltas.application(app)}
+      </div>
       <button class="orbitTime" data-app="${app.index}" title="${exactDuration(app.m)}" aria-haspopup="dialog">${duration(app.m, true)}</button>
       <dl class="orbitFacts">
-        <div><dt>实测记录</dt><dd>${measured.length} 条</dd></div>
-        <div><dt>${measured.length ? '最长一段' : '最长估算段'}</dt><dd><button data-orbit-longest="${events.indexOf(longest)}" aria-haspopup="dialog" title="${range(longest.s, longest.e)} · 查看明细">${exactDuration(longest.e - longest.s)}</button></dd></div>
-        <div><dt>用时高峰</dt><dd><button data-orbit-hour="${peak.s}" title="定位高峰时段 · ${exactDuration(peak.value)}">${range(peak.s, peak.e)}</button></dd></div>
+        <div><dt>实测记录</dt><dd><button class="forward" data-app="${app.index}" aria-haspopup="dialog" title="查看应用明细">${measured.length} 条</button></dd></div>
+        <div><dt>${measured.length ? '最长一段' : '最长估算段'}</dt><dd><button class="forward" data-orbit-longest="${events.indexOf(longest)}" aria-haspopup="dialog" title="${range(longest.s, longest.e)} · 查看明细">${exactDuration(longest.e - longest.s)}</button></dd></div>
+        <div><dt>用时高峰</dt><dd><button class="forward" data-orbit-hour="${peak.s}" title="定位高峰时段 · ${exactDuration(peak.value)}">${range(peak.s, peak.e)}</button></dd></div>
       </dl>
-      <button class="orbitLink" data-app="${app.index}" aria-haspopup="dialog">查看应用明细 ${arrow}</button>
     </div>`;
   }
 
   function ruler(rows, l, r, start, end) {
     const width = r - l;
+    // 整段和缩放态共用同一行，缩放时不改变应用列表与时间轴的高度。
+    const locate = zoom
+      ? `<button class="orbitLink" data-orbit-latest>定位最新使用 ${arrow}</button>`
+      : `<button class="orbitLink" data-orbit-hour="${rows[0].s}">定位首次使用 ${arrow}</button>`;
+    let snippet;
+    if (!zoom) {
+      const time = rows.at(-1).e - rows[0].s < 1 ? exactClock : clock;
+      snippet = `<span><em>首次 ${time(rows[0].s)}</em><em>最后 ${time(rows.at(-1).e)}</em></span>${locate}`;
+    } else if (trackRows.length) {
+      const used = total(trackRows);
+      snippet = `<span><em>区间用时 <strong>${exactDuration(used)}</strong></em><em>占区间 ${percent(used, total(clip(events, l, r)))}</em></span>
+        <span>${offset != null && r < rows.at(-1).e ? locate : ''}
+        <button data-details class="orbitLink">区间明细 ${arrow}</button></span>`;
+    } else {
+      snippet = `<span>该时段未使用此应用</span>${locate}`;
+    }
     const zooms = [
       [0, '整段'],
       [360, '6 小时'],
@@ -135,9 +193,7 @@ var tracks = (() => {
       labels.push(`<span style="left:${position(m)}%">${clock(m)}</span>`);
     labels.push(`<span>${clock(r)}</span>`);
     const hits = [];
-    for (let s = l; s < r; s += step / 4) {
-      const e = Math.min(r, s + step / 4);
-      const value = amount(s, e);
+    for (const { s, e, value } of timeBins(trackRows, l, r, step / 4)) {
       if (!value) continue;
       const title = range(s, e) + ' · ' + exactDuration(value);
       hits.push(`<button data-orbit-slot="${s}" data-stop="${e}" style="left:${position(s)}%;width:${((e - s) / width) * 100}%"
@@ -145,28 +201,17 @@ var tracks = (() => {
     }
     return `<div class="orbitRuler">
       <div class="orbitControls">
-        <div class="orbitRange">${zoom ? prev : ''}<strong>${range(l, r)}</strong>${zoom ? next : ''}</div>
+        <div class="orbitRange">${prev}<strong>${range(l, r)}</strong>${next}</div>
         <div class="orbitScale" role="group" aria-label="时间轴范围">${zooms}</div>
       </div>
       <div class="orbitStrip" role="group" aria-label="使用轨迹，可用左右键定位使用时段">
         <svg viewBox="0 0 100 1" preserveAspectRatio="none" aria-hidden="true">
           <path d="${strip(clip(events, l, r))}" stroke="var(--orbitContext)"/>
           <path d="${strip(trackRows)}" stroke="var(--accent)"/>
-        </svg>${hits.join('')}
+        </svg>${hits.join('')}${nowLine(l, r)}
       </div>
       <div class="orbitLabels">${labels.join('')}</div>
-      ${
-        zoom
-          ? `<div class="orbitSnippet">
-        ${
-          trackRows.length
-            ? `<span><em>区间用时 <strong>${exactDuration(total(trackRows))}</strong></em><em>占区间 ${percent(total(trackRows), total(clip(events, l, r)))}</em></span>
-          <button data-details class="orbitLink">区间明细 ${arrow}</button>`
-            : `<span>该时段未使用此应用</span><button class="orbitLink" data-orbit-hour="${rows[0].s}">定位首次使用</button>`
-        }
-      </div>`
-          : ''
-      }
+      <div class="orbitSnippet">${snippet}</div>
     </div>`;
   }
 
@@ -175,6 +220,7 @@ var tracks = (() => {
     const list = $('.orbitList');
     for (const row of list.querySelectorAll('[data-track]'))
       row.hidden = !matches(apps[row.dataset.track], target.value);
+    $('#orbitCount').textContent = list.querySelectorAll('[data-track]:not([hidden])').length;
     if (target.value) list.scrollTo(0, 0);
     else reveal(list);
   });
@@ -185,11 +231,19 @@ var tracks = (() => {
     }
     const slot = e.target.matches('[data-orbit-slot]');
     if (!slot && !e.target.matches('.orbitChoice')) return;
-    const direction = { ArrowDown: 1, ArrowUp: -1, ArrowLeft: -1, ArrowRight: 1 }[e.key];
-    if (!direction) return;
-    e.preventDefault();
     const buttons = [...e.target.parentElement.querySelectorAll('button:not([hidden])')];
-    const next = buttons[buttons.indexOf(e.target) + direction];
+    const index = buttons.indexOf(e.target);
+    const destination = {
+      ArrowDown: index + 1,
+      ArrowUp: index - 1,
+      ArrowLeft: index - 1,
+      ArrowRight: index + 1,
+      Home: 0,
+      End: buttons.length - 1,
+    }[e.key];
+    if (destination === undefined) return;
+    e.preventDefault();
+    const next = buttons[destination];
     if (!next) return;
     if (slot) {
       e.target.tabIndex = -1;
@@ -198,16 +252,16 @@ var tracks = (() => {
     next.focus();
   });
   document.addEventListener('click', ({ target }) => {
-    const hit = target.closest('[data-orbit-zoom],[data-orbit-hour],[data-orbit-slot],[data-orbit-longest]');
+    const hit = target.closest('[data-orbit-zoom],[data-orbit-hour],[data-orbit-slot],[data-orbit-longest],[data-orbit-latest]');
     if (!hit) return;
     const { orbitZoom, orbitHour, orbitSlot, orbitLongest, stop } = hit.dataset;
     if (orbitLongest != null) return openDetails([events[+orbitLongest]], name(selected));
     if (orbitSlot != null)
       return openDetails(clip(trackRows, +orbitSlot, +stop), name(selected) + ' · ' + range(+orbitSlot, +stop));
-    zoom = orbitHour != null ? 60 : +orbitZoom;
-    offset = trackOffset(
-      orbitHour != null ? +orbitHour : (trackRows[0]?.s ?? events.find((row) => row.key === selected).s),
-    );
+    if (orbitZoom != null && +orbitZoom === zoom) return;
+    if (orbitHour != null) zoom = 60;
+    else if (orbitZoom != null) zoom = +orbitZoom;
+    offset = orbitHour != null ? trackOffset(+orbitHour) : null;
     render('zoom');
   });
 
@@ -229,16 +283,14 @@ var tracks = (() => {
     const app = apps.find((a) => a.key === selected);
     const rows = events.filter((row) => row.key === selected);
     const [start, end] = extent();
-    const width = zoom ? Math.min(zoom, end - start) : end - start;
-    offset = Math.min(end - start - width, Math.max(0, offset ?? trackOffset(rows[0].s)));
-    const l = start + offset,
-      r = l + width;
+    // 尾段不足一页时只展示剩余时间，避免与上一页重叠、反向翻页时错位。
+    const last = zoom ? (Math.ceil((end - start) / zoom) - 1) * zoom : 0;
+    // 仅主动点选钟面或翻段时锁定位置，自动缩放每次都跟随所选应用最后一条记录。
+    trackPage = Math.min(last, Math.max(0, offset ?? trackOffset(lastInstant(rows.at(-1)))));
+    const l = start + trackPage,
+      r = zoom ? Math.min(l + zoom, end) : end;
     trackRows = clip(rows, l, r);
-    const hours = [];
-    for (let s = start; s < end; s += 60) {
-      const e = Math.min(s + 60, end);
-      hours.push({ s, e, value: total(clip(rows, s, e)) });
-    }
+    const hours = timeBins(rows, start, end, 60);
     const old = $('.orbitList');
     const term = $('#orbitSearch')?.value || '';
     const left = old?.scrollLeft,
@@ -248,7 +300,7 @@ var tracks = (() => {
       const list = $('.orbitList');
       if (!list) return;
       resize.disconnect();
-      if (old) list.scrollTo(left, top);
+      if (old) restoreScroll(list, top, left);
       if (selectionChanged) reveal(list);
       resize.observe(list);
     });

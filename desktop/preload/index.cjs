@@ -1,0 +1,40 @@
+const { contextBridge, ipcRenderer } = require('electron');
+
+window.addEventListener('DOMContentLoaded', () => {
+  const root = document.documentElement;
+  const notify = () => ipcRenderer.send('window.appearance', root.dataset.theme === 'dark');
+  new MutationObserver(notify).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+  notify();
+});
+const local = process.argv.includes('--timetrace-local');
+const invoke = method => (input = {}) => ipcRenderer.invoke(method, input);
+contextBridge.exposeInMainWorld('timeTrace', {
+  mode: local ? 'local' : 'sample',
+  version: 1,
+  desktop: {
+    prototype: process.argv.includes('--timetrace-prototype'),
+    qa: process.argv.includes('--timetrace-qa'),
+    intro: process.argv.includes('--timetrace-intro'),
+    preferences: action => ipcRenderer.invoke('window.preferences', action),
+    startup: value => ipcRenderer.invoke('window.startup',value),
+    update: invoke('window.desktop'),
+    listen(callback) {
+      const listener = (_, action) => callback(action);
+      ipcRenderer.on('window.navigate', listener);
+      return () => ipcRenderer.removeListener('window.navigate', listener);
+    },
+  },
+  ...(local && {
+    records: {
+      getDay: invoke('records.getDay'), getDetails: invoke('records.getDetails'),
+      getRange: invoke('records.getRange'), searchTitles: invoke('records.searchTitles'),
+    },
+    apps: { getIcons: invoke('apps.getIcons') },
+  }),
+  sync: {
+    getStatus: invoke('sync.getStatus'),
+    ...(local && { run: invoke('sync.run'), visible: invoke('sync.visible'),
+      setPreferences: invoke('sync.setPreferences') }),
+  },
+  window: { openMain: invoke('window.openMain') },
+});

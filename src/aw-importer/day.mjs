@@ -24,8 +24,24 @@ function query(db, from, to, host, titles = false) {
 // 同一条 UTC 记录可以落入任意时区的两个日期，查询时按相交范围裁剪。
 export function dayData(db, date, timeZone, titles = false, host = hostName) {
   const bounds = dayBounds(date, timeZone);
+  const rows = query(db, bounds.prevStartMs, bounds.endMs, host, titles);
+  return buildDay(db, bounds, rows, titles, host);
+}
+
+// 范围查询只做一次窗口扫描。统计还需前日数据，标题查询仅读请求范围，不取估算或前日标题。
+export function createRangeReader(db, first, last, titles = false, host = hostName) {
+  const rows = query(db, titles ? first.startMs : first.prevStartMs, last.endMs, host, titles);
+  return (date) => {
+    const bounds = dayBounds(date, first.timeZone);
+    const start = titles ? bounds.startMs : bounds.prevStartMs;
+    const selected = rows.filter(({ s, e }) => e > start && s < bounds.endMs);
+    if (titles) return { ...bounds, events: measure(bounds, selected, true).events };
+    return buildDay(db, bounds, selected, false, host);
+  };
+}
+
+function measure(bounds, rows, titles) {
   const { startMs, endMs, prevStartMs } = bounds;
-  const rows = query(db, prevStartMs, endMs, host, titles);
   const raw = rows.reduce((n, { s, e }) => n + Math.max(0, Math.min(e, endMs) - Math.max(s, startMs)), 0);
   const events = [];
   let yesterdayMs = 0,
@@ -40,6 +56,12 @@ export function dayData(db, date, timeZone, titles = false, host = hostName) {
     if (titles) event.push(title || '');
     events.push(event);
   }
+  return { events, yesterdayMs, overlapMs: raw - todayMs };
+}
+
+function buildDay(db, bounds, rows, titles, host) {
+  const { startMs, prevStartMs } = bounds;
+  const { events, yesterdayMs, overlapMs } = measure(bounds, rows, titles);
   const sampling = daySampling(db, host, bounds, events);
   const yesterdayHasEstimates =
     !yesterdayMs &&
@@ -51,7 +73,7 @@ export function dayData(db, date, timeZone, titles = false, host = hostName) {
     events,
     sampling,
     yesterdayHasEstimates,
-    overlapMs: raw - todayMs,
+    overlapMs,
     yesterday: yesterdayMs / 60000,
   };
 }

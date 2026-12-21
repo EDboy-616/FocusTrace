@@ -4,12 +4,11 @@
 const openAnalysis = (() => {
   const dialog = $('#analysis');
   const body = $('#analysisBody');
-  const shortDate = (date) => Number(date.slice(5, 7)) + '月' + Number(date.slice(8)) + '日';
-  const dayName = (previous) => shortDate(previous ? previousDay.date : currentDate);
+  const dayName = (previous) => periodData.short(previous ? previousDay.date : currentDate);
   let items = [];
   let hours = [];
   function coverageDetails() {
-    if (sample || typeof coverage === 'undefined' || !coverage) return '';
+    if (sample || !coverage) return '';
     const { activeMs, measuredMs, estimatedMs, enabled } = coverage;
     const attributed = measuredMs + estimatedMs;
     if (
@@ -31,17 +30,17 @@ const openAnalysis = (() => {
     const state = enabled ? '已计入' : '未计入';
     const hint = estimatedMs ? (enabled ? '含估算 ' + rate(attributed) : '估算未计入') : '';
     return `<details class="sampleCoverage">
-      <summary>采样覆盖率<strong>实测 ${rate(measuredMs)}</strong>
+      <summary>应用记录完整度<strong>实测 ${rate(measuredMs)}</strong>
         <span>${hint}</span>
       </summary>
       <div>
-        <p>非空闲时间共 ${time(activeMs)}，其中 ${time(measuredMs)} 有窗口记录。</p>
+        <p>使用电脑的 ${time(activeMs)} 里，有 ${time(measuredMs)} 能确定在用哪个应用。</p>
         <dl>
-          <dt>短间隙估算（${state}用时）</dt><dd>${time(estimatedMs)}</dd>
-          <dt>含估算覆盖率</dt><dd>${rate(attributed)}</dd>
-          <dt>估算后仍未归属</dt><dd>${time(activeMs - attributed)}</dd>
+          <dt>估算的用时（${state}）</dt><dd>${time(estimatedMs)}</dd>
+          <dt>加上估算后的完整度</dt><dd>${rate(attributed)}</dd>
+          <dt>无法确定应用的时间</dt><dd>${time(activeMs - attributed)}</dd>
         </dl>
-        <p>只估算两端为同一应用、全程非空闲且不超过 1.5 秒的间隙。可在「设置」中切换。</p>
+        <p>如果一直在用电脑，前后又是同一个应用，可以估算中间漏记的时间。每段最多 1.5 秒，可在设置里开关。</p>
       </div>
     </details>`;
   }
@@ -54,180 +53,100 @@ const openAnalysis = (() => {
       hours.push({ label: clock(s) + ' – ' + clock(e), m: total(rows), rows });
     }
     const peak = hours.reduce((a, b) => (a.m >= b.m ? a : b));
-    const bars = hours
-      .map(
-        (hour, i) =>
-          '<button data-hour="' +
-          i +
-          '" title="' +
-          hour.label +
-          ' · ' +
-          exactDuration(hour.m) +
-          '" aria-label="' +
-          hour.label +
-          ' · ' +
-          exactDuration(hour.m) +
-          '" ' +
-          (hour.m ? '' : 'disabled') +
-          '><i style="height:' +
-          Math.max(4, (100 * hour.m) / 60) +
-          '%" class="' +
-          (hour === peak ? 'peak' : '') +
-          '"></i></button>',
-      )
-      .join('');
-    return (
-      '<div class="peakBlock"><button data-hour="' +
-      hours.indexOf(peak) +
-      '"><span>用时高峰</span><strong>' +
-      peak.label +
-      '</strong>' +
-      '<small>' +
-      exactDuration(peak.m) +
-      ' · 占所选用时 ' +
-      percent(peak.m, minutes) +
-      '</small></button>' +
-      '<div class="hourSeries"><div class="hourPlot">' +
-      bars +
-      '</div><div class="hourRange"><span>' +
-      clock(start) +
-      '</span><span>' +
-      clock(end) +
-      '</span></div></div></div>'
-    );
+    const bars = hours.map((hour, i) => {
+      const label = `${hour.label} · ${exactDuration(hour.m)}`;
+      const height = Math.max(4, (100 * hour.m) / 60);
+      return `<button data-hour="${i}" title="${label}" aria-label="${label}" ${hour.m ? '' : 'disabled'}>
+        <i style="height:${height}%" class="${hour === peak ? 'peak' : ''}"></i></button>`;
+    });
+    return `<div class="peakBlock">
+      <button data-hour="${hours.indexOf(peak)}"><span>用时高峰</span><strong>${peak.label}</strong>
+        <small>${exactDuration(peak.m)} · 占所选用时 ${percent(peak.m, minutes)}</small></button>
+      <div class="hourSeries"><div class="hourPlot">${bars.join('')}</div>
+        <div class="hourRange"><span>${clock(start)}</span><span>${clock(end)}</span></div>
+      </div></div>`;
   }
-  function rowsByApp() {
-    const map = new Map();
-    for (const [dayKey, rows] of [
-      ['now', events],
-      ['before', comparison.prior],
-    ]) {
-      for (const { key, m } of rank(rows)) {
-        if (!map.has(key)) map.set(key, { key, now: 0, before: 0 });
-        map.get(key)[dayKey] = m;
-      }
-    }
-    return [...map.values()].map((item) => ({
-      ...item,
-      delta: (Math.round(item.now * 60000) - Math.round(item.before * 60000)) / 60000,
-    }));
-  }
+
   function timeButton(value, previous, index) {
     if (!value) return '<span class="noUse">—</span>';
-    const title =
-      dayName(previous) + ' · ' + (index < 0 ? '全部应用' : name(items[index].key)) + ' · ' + exactDuration(value);
-    return (
-      '<button data-inspect="' +
-      index +
-      '" data-day="' +
-      (previous ? 'prior' : 'current') +
-      '" title="' +
-      esc(title) +
-      '" aria-label="' +
-      esc(title) +
-      '">' +
-      duration(value) +
-      '</button>'
-    );
+    const app = index < 0 ? '全部应用' : name(items[index].key);
+    const label = esc(`${dayName(previous)} · ${app} · ${exactDuration(value)}`);
+    return `<button data-inspect="${index}" data-day="${previous ? 'prior' : 'current'}"
+      title="${label}" aria-label="${label}">${duration(value)}</button>`;
   }
+
   function bar(previous) {
     const value = previous ? comparison.minutes : minutes;
     const width = (value / Math.max(minutes, comparison.minutes)) * 100;
-    return (
-      '<div class="compareBar"><span>' +
-      dayName(previous) +
-      '</span><i class="meter"><i style="width:' +
-      width +
-      '%"></i></i>' +
-      timeButton(value, previous, -1) +
-      '</div>'
-    );
+    return `<div class="compareBar"><span>${dayName(previous)}</span>
+      <i class="meter"><i style="width:${width}%"></i></i>${timeButton(value, previous, -1)}</div>`;
   }
+
+  // 明细按钮按初始索引定位。排序只改变展示顺序，图标回填时复用同一批统计。
+  function tableItems() {
+    if (comparison.minutes) return overviewDeltas.byApp();
+    const counts = new Map();
+    for (const r of events) if (!r.estimated) counts.set(r.key, (counts.get(r.key) ?? 0) + 1);
+    return apps.map(({ key, m, pct }) => ({ key, now: m, pct, count: counts.get(key) ?? 0 }));
+  }
+
+  function difference(delta) {
+    const value = Math.abs(delta);
+    const title = (delta > 0 ? '多' : delta < 0 ? '少' : '') + exactDuration(value);
+    const label = delta ? (delta > 0 ? '+' : '−') + duration(value) : '持平';
+    return `<strong title="${title}">${label}</strong>`;
+  }
+
   function renderTable() {
     const comparing = !!comparison.minutes;
-    const sort = $('#reportSort').value;
+    const header = comparing ? ['应用', '当天', '前一天', '增减'] : ['应用', '实测条数', '用时', '占比'];
+    const sortDelta = $('#reportSort').value === 'delta';
     const display = items.map((item, i) => ({ ...item, i }));
-    display.sort(
-      (a, b) => (sort === 'delta' ? Math.abs(b.delta) - Math.abs(a.delta) : b.now - a.now) || b.now - a.now,
-    );
-    const header = comparing
-      ? '<span>当天</span><span>前一天</span><span>增减</span>'
-      : '<span>实测条数</span><span>用时</span><span>占比</span>';
-    const counts = new Map();
-    for (const r of events) if (!r.estimated) counts.set(r.key, (counts.get(r.key) || 0) + 1);
-    const byKey = new Map(apps.map((a) => [a.key, a]));
-    $('#reportTable').innerHTML =
-      '<div class="reportRow tableHeader"><span>应用</span>' +
-      header +
-      '</div>' +
-      display
-        .map(({ i, key, now, before, delta }) => {
-          const label =
-            '<span class="appName" title="' +
-            esc(name(key)) +
-            '">' +
-            icon(key) +
-            '<span>' +
-            esc(name(key)) +
-            '</span></span>';
-          const current = timeButton(now, false, i);
-          const change = delta ? (delta > 0 ? '+' : '−') + duration(Math.abs(delta)) : '持平';
-          const values = comparing
-            ? current +
-              timeButton(before, true, i) +
-              '<strong title="' +
-              (delta > 0 ? '多' : delta < 0 ? '少' : '') +
-              exactDuration(Math.abs(delta)) +
-              '">' +
-              change +
-              '</strong>'
-            : '<span>' +
-              (counts.get(key) ?? 0) +
-              '</span>' +
-              current +
-              '<strong>' +
-              byKey.get(key).pct +
-              '</strong>';
-          return '<div class="reportRow">' + label + values + '</div>';
-        })
-        .join('');
+    if (comparing) display.sort((a, b) =>
+      (sortDelta && Math.abs(b.delta) - Math.abs(a.delta)) || b.now - a.now);
+    const rows = display.map(({ i, key, now, before, delta, count, pct }) => {
+      const label = esc(name(key));
+      const current = timeButton(now, false, i);
+      const values = comparing
+        ? current + timeButton(before, true, i) + difference(delta)
+        : `<span>${count}</span>${current}<strong>${pct}</strong>`;
+      return `<div class="reportRow">
+        <span class="appName" title="${label}">${icon(key)}<span>${label}</span></span>${values}</div>`;
+    });
+    $('#reportTable').innerHTML = `<div class="reportRow tableHeader">${header.map(s => `<span>${s}</span>`).join('')}</div>${rows.join('')}`;
   }
+
   function show() {
     if (!events.length) return;
-    items = rowsByApp();
+    items = tableItems();
     const comparing = !!comparison.minutes;
-    const period =
-      $('#part').selectedIndex === 4 ? clock(lo) + ' – ' + clock(hi) : partNames[$('#part').selectedIndex];
-    $('#analysisRange').textContent =
-      dayName(false) +
-      ' · ' +
-      period +
-      (comparison.cutoff ? ' · 截至 ' + comparison.cutoff : '') +
-      (events.some((r) => r.estimated) || comparison.prior.some((r) => r.estimated) ? ' · 含估算' : '') +
-      (sample ? ' · 示例数据' : '');
+    const period = partNames[$('#part').selectedIndex] ?? `${clock(lo)} – ${clock(hi)}`;
+    const estimated = (r) => r.estimated;
+    $('#analysisRange').textContent = [
+      dayName(false),
+      period,
+      comparison.cutoff && '截至 ' + comparison.cutoff,
+      (events.some(estimated) || comparison.prior.some(estimated)) && '含估算',
+      sample && '示例数据',
+    ].filter(Boolean).join(' · ');
     const missing =
       comparison.reason || (previousUnavailable ? '前一天的数据暂时无法读取' : '前一天在这个时段没有记录');
-    const label = comparing ? compareLabel() : '';
+    const summary = comparing
+      ? `<strong>${compareLabel()}</strong><button class="forward" data-inspect="-1" data-day="current">当天明细</button>`
+      : `<button data-inspect="-1" data-day="current" title="查看使用明细">${exactDuration(minutes)}</button><span>${missing}</span>`;
     const chart = comparing ? bar(false) + bar(true) : peakHours();
     const ranking = comparing ? '<option value="delta">按变化幅度</option>' : '';
-    body.innerHTML =
-      '<div class="reportSummary"><button data-inspect="-1" data-day="current" title="查看使用明细">' +
-      exactDuration(minutes) +
-      '</button><span>' +
-      (label || missing) +
-      '</span></div>' +
-      chart +
-      coverageDetails() +
-      '<div class="reportTools"><strong>' +
-      (comparing ? '应用用时变化' : '应用用时') +
-      '</strong><select aria-label="应用排序" id="reportSort" ' +
-      (comparing ? '' : 'hidden') +
-      '>' +
-      ranking +
-      '<option value="time">按当天用时</option></select>' +
-      (comparing ? '' : '<span>' + apps.length + ' 个应用</span>') +
-      '</div><div id="reportTable"></div>';
-    $('#reportSort').onchange = renderTable;
+    body.innerHTML = `<div class="reportSummary">${summary}</div>${chart}${coverageDetails()}
+      <div class="reportTools"><strong>${comparing ? '应用用时变化' : '应用用时'}</strong>
+        <select aria-label="应用排序" id="reportSort" hidden>
+          ${ranking}<option value="time">按当天用时</option></select>
+        ${comparing ? '' : `<span>${apps.length} 个应用</span>`}
+      </div><div id="reportTable"></div>`;
+    $('#reportSort').onchange = (event) => {
+      renderTable();
+      if (event) dayMotion.sorted($('#reportTable'), event.target.value);
+    };
+    if (comparing) pickers.sync($('#reportSort'));
     renderTable();
     dialog.showModal();
     body.scrollTop = 0;
@@ -253,9 +172,12 @@ const openAnalysis = (() => {
   });
   $('#closeAnalysis').onclick = () => dialog.close();
   dialog.onclose = () => {
-    items = [];
-    hours = [];
-    body.replaceChildren();
+    // close 事件会排队派发，快速重新打开时保留刚生成的内容；淡出期间也保留内容。
+    dayMotion.closed(dialog, () => {
+      items = [];
+      hours = [];
+      body.replaceChildren();
+    });
   };
   return show;
 })();
@@ -270,7 +192,9 @@ const openAnalysis = (() => {
     current = null;
     tip.hidden = true;
   }
-  function show(element, html, x, y, bottom) {
+  function show(element, html) {
+    const { left: x0, right, top: y, bottom } = element.getBoundingClientRect();
+    const x = (x0 + right) / 2;
     if (current && current !== element) hide();
     current = element;
     tip.innerHTML = html;
@@ -288,31 +212,12 @@ const openAnalysis = (() => {
     const rows = clip(events, +bin, +until);
     if (!rows.length) return hide();
     const sorted = rank(rows);
-    const header =
-      '<div><strong>' +
-      clock(+bin) +
-      ' – ' +
-      clock(+until) +
-      '</strong><em>' +
-      exactDuration(total(rows)) +
-      '</em></div>';
-    const breakdown = sorted
-      .slice(0, 3)
-      .map(
-        (a) =>
-          '<div>' + icon(a.key) + '<span>' + esc(name(a.key)) + '</span><b>' + exactDuration(a.m) + '</b></div>',
-      )
-      .join('');
-    const rest = sorted.length > 3 ? '共 ' + sorted.length + ' 个应用 · ' : '';
-    const ratio = '占' + (fullDay() ? '全天 ' : '所选时段 ') + percent(total(rows), minutes);
-    const rect = target.getBoundingClientRect();
-    show(
-      target,
-      header + breakdown + '<small>' + rest + ratio + '</small>',
-      (rect.left + rect.right) / 2,
-      rect.top,
-      rect.bottom,
-    );
+    const value = total(rows);
+    const breakdown = sorted.slice(0, 3).map(({ key, m }) =>
+      `<div>${icon(key)}<span>${esc(name(key))}</span><b>${exactDuration(m)}</b></div>`);
+    const rest = sorted.length > 3 ? `共 ${sorted.length} 个应用 · ` : '';
+    show(target, `<div><strong>${clock(+bin)} – ${clock(+until)}</strong><em>${exactDuration(value)}</em></div>
+      ${breakdown.join('')}<small>${rest}占${fullDay() ? '全天' : '所选时段'} ${percent(value, minutes)}</small>`);
   }
   screen.addEventListener('pointermove', (e) => {
     if (e.pointerType === 'touch') return;

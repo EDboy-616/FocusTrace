@@ -1,0 +1,123 @@
+.settingsPages {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-bottom: 1px solid var(--line);
+}
+.settingsPages button, #syncMinutes button { text-align: center; color: var(--muted); font-weight: 550; }
+.settingsPages button {
+  grid-row: 1;
+  min-height: 2.6rem;
+  border-radius: var(--field-radius);
+  font-size: 0.95rem;
+}
+.settingsPages #appearanceTab { grid-column: 1; }
+.settingsPages #runtimeTab { grid-column: 2; }
+.settingsPages [aria-pressed='true'] { color: var(--accent); }
+/* 指示线沿用四套主导航的波形、书线、轨道和分块，按钮本身不动。 */
+.settingsPages::after {
+  content: '';
+  pointer-events: none;
+  grid-area: 1 / 1;
+  position: relative;
+  place-self: end center;
+  left: 0; bottom: -1px;
+  width: 5.4rem; height: 3px;
+  color: var(--accent); background: currentColor;
+  border-radius: 3px;
+}
+.settingsPages:has(#runtimeTab[aria-pressed='true'])::after { left: 100%; }
+[data-view='a'] .settingsPages::after {
+  height: 0.38rem;
+  mask: url("data:image/svg+xml,%3Csvg viewBox='0 0 36 7' preserveAspectRatio='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M1 5 C10 -4 22 11 35 2' fill='none' stroke='black' stroke-width='2.6'/%3E%3C/svg%3E") center/100% 100%;
+}
+[data-view='b'] .settingsPages::after {
+  background: none;
+  border-block: 1px solid; border-radius: 0;
+  height: 2px;
+}
+[data-view='c'] .settingsPages::after {
+  background: radial-gradient(circle closest-side at 65% 60%, currentColor 95%, transparent);
+  border-bottom: 2px solid; border-radius: 50%;
+  height: 0.4rem;
+}
+[data-view='d'] .settingsPages::after {
+  background: linear-gradient(90deg, currentColor 48%, transparent 48% 52%, currentColor 52% 79%, transparent 79% 83%, currentColor 83%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='reduce']) .settingsPages::after { transition: left 230ms var(--ease); }
+}
+#runtimeSettings { padding-block: 0.95rem 0; }
+#runtimeSettings small { line-height: 1.5; margin-top: 0.22rem; }
+.serviceHead, .serviceGroup {
+  display: flex; align-items: center;
+  justify-content: space-between; gap: 0.65rem;
+}
+.serviceHead { padding: 0.8rem; background: var(--wash); border-radius: var(--menu-radius); }
+#serviceState { font-size: var(--size); color: var(--accent); }
+#serviceState::before {
+  content: '';
+  display: inline-block;
+  width: 0.46rem; height: 0.46rem;
+  vertical-align: 0.14rem;
+  background: currentColor;
+  border-radius: 50%;
+  margin-right: 0.45rem;
+}
+#serviceState[data-offline] { color: var(--muted); }
+.serviceHead button {
+  flex: none; display: inline-flex; align-items: center; gap: 0.38rem;
+  font-size: var(--small);
+  padding: 0.62rem 0.8rem;
+  border-radius: var(--field-radius);
+  background: var(--bg); color: var(--accent);
+  font-weight: 600;
+  border: 1px solid color-mix(in srgb, var(--accent) 25%, var(--line));
+}
+.serviceHead button svg { width: 1.05rem; height: 1.05rem; flex: none; }
+.serviceHead button:hover:enabled { border-color: var(--accent); }
+#serviceMessage {
+  display: flex; align-items: center;
+  color: var(--accent);
+  font-size: var(--caption);
+  min-height: 1.65rem;
+}
+#serviceOptions > :first-child { margin-top: 0; }
+.serviceGroup { margin: 0.9rem 0 0.36rem; }
+.serviceGroup h3 { margin: 0; font-size: var(--size); font-weight: 600; }
+.serviceGroup span { font-size: var(--caption); color: var(--muted); text-align: right; }
+#syncMinutes {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-radius: var(--field-radius);
+  padding: 0.22rem; margin-bottom: 0.55rem;
+  background: var(--soft);
+  gap: 0.18rem;
+}
+#syncMinutes button {
+  min-height: 2.12rem;
+  border-radius: var(--item-radius);
+  white-space: nowrap;
+  font-size: var(--small);
+}
+#syncMinutes button[aria-pressed='true'] {
+  background: var(--bg); color: var(--accent);
+  box-shadow: 0 1px 4px #10192312;
+}
+#runtimeSettings .option:has(:disabled) { cursor: default; }
+#runtimeSettings .option:has(#automatic) { min-height: 0; }
+#runtimeSettings .serviceTip { padding: 0.65rem 0; border-top: 1px solid var(--line); }
+#reloadService { color: var(--muted); padding: 0.45rem 0; }
+@container settings (max-width: 18.25rem) {
+  .serviceHead, .serviceGroup { flex-wrap: wrap; }
+  .serviceHead { gap: 0.5rem; padding: 0.65rem; }
+  .serviceHead button { flex: auto; padding-block: 0.4rem; text-align: center; }
+  #syncMinutes button { font-size: var(--caption); }
+}
+@container settings (max-width: 14rem) {
+  #syncMinutes { grid-template-columns: 1fr 1fr; }
+}
+@media (max-height: 820px) {
+  #runtimeSettings { padding-top: 0.7rem; }
+  .serviceHead { padding-block: 0.65rem; }
+  .serviceGroup { margin-block: 0.65rem 0.26rem; }
+  #runtimeSettings .option { padding-block: 0.43rem; }
+  #runtimeSettings .serviceTip { margin: 0; }
+}
