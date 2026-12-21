@@ -21,9 +21,10 @@ const reviewPage = (() => {
   // 翻页或向上翻阅时停在原来的时刻。这里的临时位置不写入历史或全局筛选。
   let browsing, scrolledAway = false;
   // 缩放只把正在查看的记录带回列表，保留主动翻页或滚离后的阅读位置。
-  window.addEventListener('resize', () => {
+  function onResize() {
     if (context && !browsing && !scrolledAway) alignSelection();
-  });
+  }
+  window.addEventListener('resize', onResize);
   function followingLatest() {
     const state = context?.state;
     return !!state && !state.focus && !browsing && localToday(state);
@@ -519,6 +520,7 @@ const reviewPage = (() => {
     resetSeek,
     show,
     alignSelection,
+    onResize,
     get followingLatest() {
       return followingLatest();
     },

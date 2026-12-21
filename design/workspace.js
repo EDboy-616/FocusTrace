@@ -564,6 +564,8 @@ const workspace = (() => {
         sheet.style.setProperty('--header-height', Math.ceil(top.getBoundingClientRect().height) + 'px');
         const trim = tools.getBoundingClientRect().height + foot.getBoundingClientRect().height;
         sheet.style.setProperty('--page-trim', Math.ceil(trim) + 'px');
+        // 顶栏换行后，列表可用高度会在窗口 resize 事件之后再次改变。
+        if (chartsReady && state.page === 'review') reviewPage.onResize();
       };
       const sizes = new ResizeObserver(measure);
       for (const el of [top, tools, foot]) sizes.observe(el, { box: 'border-box' });

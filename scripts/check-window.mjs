@@ -82,16 +82,26 @@ async function check(font, scale) {
 
   // 动画过程中立即搜索，输入框不能跟着弹窗移动或随结果收缩。
   await page.emulateMedia({ reducedMotion: 'no-preference' });
-  for (const [button, field, close] of [
-    ['#screen .big[data-total]', '#search', '#close'],
-    ['.sunAll', '#appSearch', '#closeApps'],
+  for (const [button, field, rows, close] of [
+    ['#screen .big[data-total]', '#search', '#entries .line', '#close'],
+    ['.sunAll', '#appSearch', '#appResults .appLine', '#closeApps'],
   ]) {
     await click(button);
     const input = page.locator(field);
     const start = await input.boundingBox();
+    const results = page.locator(rows);
+    const count = await results.count();
     await input.fill('no-match-000');
     await input.evaluate((el) => Promise.all(el.closest('dialog').getAnimations().map((a) => a.finished)));
-    assert.deepEqual(await input.boundingBox(), start, field + ' 搜索框偏移');
+    assert.equal(await results.count(), 0);
+    assert.deepEqual(await input.boundingBox(), start, field + ' 无匹配时搜索框偏移');
+    await input.fill('WPS');
+    const matched = await results.count();
+    assert.ok(matched > 0 && matched < count);
+    assert.deepEqual(await input.boundingBox(), start, field + ' 筛选时搜索框偏移');
+    await input.clear();
+    assert.equal(await results.count(), count);
+    assert.deepEqual(await input.boundingBox(), start, field + ' 清空时搜索框偏移');
     await click(close);
   }
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -108,6 +118,16 @@ async function check(font, scale) {
       if (key === 'review') await page.locator('.reviewHit').last().click();
       await resize(view + '/' + key);
     }
+    // 主动滚回列表开头后，顶栏换行不应把读者拉回已选的末条。
+    const list = page.locator('#reviewMatches');
+    assert.ok(await list.evaluate(el => el.scrollTop > 0));
+    await list.evaluate(el => new Promise(resolve => {
+      el.addEventListener('scroll', () => resolve(), { once: true });
+      el.scrollTop = 0;
+    }));
+    await page.setViewportSize({ width: 920, height: 620 });
+    await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+    assert.equal(await list.evaluate(el => el.scrollTop), 0, view + ' 缩放打断手动翻阅');
   }
   // 长列表只渲染视口附近的块。总数、搜索和 End 仍必须覆盖最后一条。
   if (font === 'normal') {

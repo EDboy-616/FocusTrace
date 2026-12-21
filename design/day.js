@@ -378,7 +378,8 @@ function appLine({ key, index, m, pct }) {
 function showList(dialog) {
   dialog.style.removeProperty('--initial-height');
   dialog.showModal();
-  dialog.style.setProperty('--initial-height', dialog.offsetHeight + 'px');
+  // 居中弹窗的高度取整会改变顶边位置，保留布局的小数像素。
+  dialog.style.setProperty('--initial-height', dialog.getBoundingClientRect().height + 'px');
   dayMotion.list(dialog);
 }
 function drawApps(keepPosition = false) {
