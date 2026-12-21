@@ -5,10 +5,11 @@
   const panel = $('#runtimeSettings'), sheet = $('#settings'), head = panel.querySelector('.serviceHead');
   const button = $('#syncNow'), label = button.querySelector('span'), message = $('#serviceMessage');
   const meter = $('#serviceState'), time = $('#serviceTime'), source = $('#sourceLabel');
-  head.before(Object.assign(document.createElement('button'), {id:'awToggle', type:'button'}));
-  const toggle = $('#awToggle');
-  toggle.innerHTML = '<strong>同步设置</strong><span aria-hidden="true"></span>';
-  toggle.append(time);
+  const heading = document.createElement('div');
+  heading.className = 'serviceGroup';
+  heading.innerHTML = '<h3>同步设置</h3>';
+  heading.append(time);
+  head.before(heading);
   head.prepend(Object.assign(document.createElement('b'),{id:'awName',textContent:'ActivityWatch'}));
   const canvas = document.createElement('canvas');
   canvas.setAttribute('aria-hidden','true');
@@ -18,7 +19,8 @@
   options.innerHTML = `
     <div class="option" id="pauseRow"><span>同步管理</span>
       <button class="settingAction" id="awPause" title="暂停同步后，ActivityWatch 仍可记录">暂停同步</button></div>
-    <details class="subSettings" id="awAdvanced"><summary>读取权限与连接详情</summary>
+    <section id="awAdvanced"><div class="serviceGroup"><h3>读取权限与连接详情</h3>
+        <span id="awStopHint" tabindex="0" aria-label="怎样停止记录？">ⓘ</span></div>
       <p class="settingNote" id="awInfo"></p>
       <div class="settingActions">
         <button class="settingAction" id="awCheck">重新检测</button>
@@ -26,10 +28,7 @@
         <button class="settingAction" id="awOfficial">官方安装页 ↗</button>
         <button class="settingAction" id="awAccess" title="收回权限后保留已存记录，重新授权时可能补读期间的活动">收回读取权限</button>
       </div>
-      <details><summary>怎样停止记录？</summary>
-        <p class="settingNote" id="awStopHint"></p>
-      </details>
-    </details>`;
+    </section>`;
   const advanced = $('#awAdvanced');
   message.insertAdjacentHTML('beforebegin','<p class="settingNote" id="awState" role="status"></p>');
   options.prepend($('#serviceOptions'));
@@ -54,13 +53,6 @@
   }
   confirm.querySelector('button').onclick = () => { confirm.hidden = true; button.focus(); };
   confirm.querySelector('button:last-child').onclick = () => { confirm.hidden = true; control(confirmAction); };
-  toggle.setAttribute('aria-controls',options.id);
-  function expand(open) {
-    options.hidden = !open;
-    toggle.setAttribute('aria-expanded',open);
-  }
-  expand(false);
-  toggle.onclick = () => { expand(options.hidden); if (!options.hidden) schedule(true); };
   const shown = () => !document.hidden && sheet.open && !panel.hidden;
   const stamp = value => value ? new Date(value).toLocaleString('zh-CN',{
     ...(new Date(value).toDateString() === new Date().toDateString() ? {} : {month:'numeric',day:'numeric'}),
@@ -122,9 +114,11 @@
     $('#awInstall').hidden = h?.installation !== 'absent';
     $('#awOfficial').hidden = mode !== 'down';
     advanced.hidden = sample || !s?.authorized;
-    $('#awStopHint').textContent = s?.linked
-      ? '右键 FocusTrace 托盘图标，选择「退出并停止记录」。下次打开会自动恢复。'
-      : '独立运行时，可在 ActivityWatch 托盘菜单选择 Quit ActivityWatch。取消 Start at login 可关闭登录启动。';
+    const stopHint = $('#awStopHint');
+    stopHint.title = s?.linked
+      ? '停止记录可在 FocusTrace 托盘菜单选择「退出并停止记录」。'
+      : '独立运行时，在 ActivityWatch 托盘菜单选择 Quit ActivityWatch 可停止记录。';
+    stopHint.setAttribute('aria-label',stopHint.title);
     $('#awInfo').textContent = !s?.authorized ? '未读取 ActivityWatch 活动记录。' :
       s.paused ? '暂停期间不会自动导入。' :
       (h?.state === 'online' ? '本机服务 '+h.version : text)+'　检查 '+stamp(h?.checked)+
@@ -143,7 +137,8 @@
     source.dataset.health = sample ? '' : mode;
     if (!sample && (key==='help'||key==='start'||key==='check') && s) source.textContent = '需要处理';
     else if (source.textContent === '需要处理') source.textContent = sample ? '示例数据' : '本机记录';
-    wave(mode);
+    const stopped = sample || !s?.authorized || s.paused;
+    stars(stopped ? 'pause' : mode);
   }
   async function control(key) {
     if (busy || sample) return;
@@ -156,7 +151,7 @@
       if (!response.ok) throw Error();
       runtime.update(response.data);
       if (key === 'revoke') message.textContent = '已停止读取，已存记录保留。';
-    } catch { message.textContent = '操作未完成。请重新检测或查看官方安装选项。'; expand(true); }
+    } catch { message.textContent = '操作未完成。请重新检测或查看官方安装选项。'; }
     finally {
       busy = false;
       render(runtime.current());
@@ -165,9 +160,9 @@
   }
   function primary() {
     if (action === 'sync') return runtime.run();
-    if (action === 'sample') { expand(true); return $('#sourceTrigger').click(); }
+    if (action === 'sample') return $('#sourceTrigger').click();
     if (action === 'grant') return ask('grant');
-    if (action === 'help') { expand(true); advanced.open = true; $('#awCheck').focus(); return; }
+    if (action === 'help') { $('#awCheck').focus(); return; }
     if (action && action !== 'wait') control(action);
   }
   $('#awAccess').onclick = () => control('revoke');
@@ -197,80 +192,50 @@
     },now ? 0 : delay);
   }
 
-  // 小画布只在状态行可见时工作。轨迹和服务检查各自使用独立时钟。
-  const ctx = canvas.getContext('2d'), reduce = matchMedia('(prefers-reduced-motion: reduce)');
-  let frame, state, travel = 0, gap = 0, phase = 0, last = 0, color, visible = false;
-  function draw(now) {
-    frame = 0;
-    if (!shown() || !visible) return;
-    const w = canvas.clientWidth, h = canvas.clientHeight, scale = devicePixelRatio;
-    if (!w || !h) return;
-    const still = reduce.matches || root.dataset.motion === 'reduce';
-    const live = state === 'live', down = state === 'down';
-    const dt = Math.min(60,now-last);
-    last = now;
-    if (canvas.width !== Math.round(w*scale) || canvas.height !== Math.round(h*scale)) {
-      canvas.width = Math.round(w*scale);
-      canvas.height = Math.round(h*scale);
-    }
-    ctx.setTransform(scale,0,0,scale,0,scale*h/2);
-    ctx.clearRect(0,-h/2,w,h);
-    const approach = (a,b) => still ? b : a+Math.sign(b-a)*Math.min(Math.abs(b-a),dt/550);
-    gap = approach(gap,down && (travel===0 || still) ? 1 : 0);
-    travel = approach(travel,live && !gap ? 1 : 0);
-    const tau = Math.PI*2;
-    phase = still ? 0 : (phase+tau*dt/9600)%tau;
-    const angle = phase-.085*Math.sin(phase*2)+.055*Math.sin(phase);
-    const k = travel*travel*(3-2*travel);
-    const x = .5+.36*k*Math.sin(angle);
-    const y = (p,back) => Math.sin(Math.PI*p)**2*5*k*(back?.7:1)*
-      (Math.sin(2.15*tau*p-2*phase+(back?1.7:0))+.37*Math.sin(tau*p-4*phase));
-    ctx.strokeStyle = ctx.fillStyle = color;
-    ctx.lineCap = 'round';
-    function pin(p,dy) {
-      for (const [r,a] of [[7,.11],[3.5,1]]) {
-        ctx.globalAlpha=a; ctx.beginPath(); ctx.arc(p*w,dy,r,0,tau); ctx.fill();
-      }
-      ctx.globalAlpha=1;
-    }
-    if (gap) {
-      for (const side of [-1,1]) {
-        const p = .5+side*.17*gap;
-        ctx.beginPath(); ctx.moveTo(side<0?1:w-1,0);
-        ctx.bezierCurveTo(w*p-side*w*.18,0,w*p-side*w*.14,side*gap*7,w*p,side*gap*7);
-        ctx.lineWidth=1.6; ctx.stroke(); pin(p,side*gap*7);
-      }
-    } else {
-      for (const back of [true,false]) {
-        ctx.beginPath(); ctx.globalAlpha=back?.25:.78; ctx.lineWidth=back?1.25:1.7;
-        for (let i=0;i<=64;i++) ctx.lineTo(w*i/64,y(i/64,back));
-        ctx.stroke();
-      }
-      for (let i=1;i<=12;i++) {
-        const p=x-i*.009*k*Math.cos(angle);
-        ctx.beginPath(); ctx.globalAlpha=(1-i/13)*.32; ctx.arc(w*p,y(p,false),2,0,tau); ctx.fill();
-      }
-      pin(x,y(x,false));
-    }
-    if (!still && (live || travel || gap!==Number(down))) frame=requestAnimationFrame(draw);
-  }
-  function wave(mode=state) {
-    state=mode;
-    cancelAnimationFrame(frame);
-    if (!shown() || !visible) return;
-    color=getComputedStyle(canvas).color;
-    frame=requestAnimationFrame(draw);
-  }
-  new IntersectionObserver(([entry])=>{ visible=entry.isIntersecting; wave(); }).observe(canvas);
-  new ResizeObserver(()=>wave()).observe(canvas);
-  new MutationObserver(()=>wave()).observe(root,{attributes:true,attributeFilter:['data-theme','data-skin','data-motion']});
-  reduce.addEventListener('change',()=>wave());
-  new MutationObserver(()=>{ confirm.hidden = true; wave(); schedule(shown()); })
+  const stars = syncStars(canvas, shown);
+  new MutationObserver(()=>{ confirm.hidden = true; stars(); schedule(shown()); })
     .observe(panel,{attributes:true,attributeFilter:['hidden']});
-  sheet.addEventListener('close',()=>{ confirm.hidden = true; wave(); schedule(); });
-  document.addEventListener('visibilitychange',()=>{ wave(); schedule(true); });
+  sheet.addEventListener('close',()=>{ confirm.hidden = true; stars(); schedule(); });
+  document.addEventListener('visibilitychange',()=>{ stars(); schedule(true); });
   for (const event of ['focus','timetrace-sync']) window.addEventListener(event,()=>schedule(true));
   $('#source').addEventListener('change',()=>{ confirm.hidden = true; schedule(true); });
   window.activityPanel = {render,primary};
   schedule(true);
 })();
+
+// 只在同步栏可见时绘制，服务检查和窗口隐藏都不重置星流的相位。
+function syncStars(canvas, shown) {
+  const root = document.documentElement;
+  const ctx = canvas.getContext('2d'), reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  const tick = syncStardust.createClock('pause');
+  let frame = 0, state = 'pause', last = 0, visible = false;
+  function draw(now) {
+    frame = 0;
+    if (!shown() || !visible) return;
+    const w = canvas.clientWidth, h = canvas.clientHeight, scale = devicePixelRatio;
+    if (!w || !h) return;
+    if (canvas.width !== Math.round(w*scale) || canvas.height !== Math.round(h*scale)) {
+      canvas.width = Math.round(w*scale);
+      canvas.height = Math.round(h*scale);
+    }
+    const dt = last ? Math.min(.064,(now-last)/1000) : 0;
+    const {time,flow,gap,moving} = tick(state,dt,reduce.matches || root.dataset.motion === 'reduce');
+    last = moving ? now : 0;
+    ctx.setTransform(scale,0,0,scale,0,scale*h/2);
+    ctx.clearRect(0,-h/2,w,h);
+    syncStardust.draw(ctx,w,h,time,flow,gap,root.dataset.theme === 'dark');
+    if (moving) frame = requestAnimationFrame(draw);
+  }
+  function update(mode=state) {
+    state = mode;
+    if (!shown() || !visible) {
+      cancelAnimationFrame(frame);
+      frame = last = 0;
+    } else if (!frame) frame = requestAnimationFrame(draw);
+  }
+  new IntersectionObserver(([entry])=>{ visible=entry.isIntersecting; update(); }).observe(canvas);
+  new ResizeObserver(()=>update()).observe(canvas);
+  new MutationObserver(()=>update()).observe(root,{attributes:true,attributeFilter:['data-theme','data-motion']});
+  reduce.addEventListener('change',()=>update());
+  return update;
+}

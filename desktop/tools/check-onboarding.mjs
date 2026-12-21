@@ -85,7 +85,7 @@ try {
   await p.click('#sourceLabel');
   await p.waitForSelector('#settings[open]');
   await p.waitForSelector('#runtimeSettings');
-  await p.click('#awToggle');
+  await p.waitForSelector('#awOptions');
   await p.click('#sourceTrigger');
   await p.waitForSelector('#sourceTriggerPanel [role=option]');
   assert.deepEqual(await p.locator('#sourceTriggerPanel [role=option]').allTextContents(), ['本机记录', '示例数据']);

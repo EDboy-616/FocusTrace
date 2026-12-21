@@ -51,7 +51,7 @@ try {
 } finally { await a.close(); }
 
 // 只测本地界面本身的透明度和颜色，使用极端的纯黑/纯白衬底，不截图用户桌面。
-const browser=await chromium.launch();
+const browser=await chromium.launch({executablePath:process.env.PREVIEW_BROWSER});
 try {
   const p=await browser.newPage({viewport:{width:336,height:296}});
   await p.addInitScript(()=>{

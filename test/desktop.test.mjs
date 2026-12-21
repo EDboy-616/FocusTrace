@@ -101,6 +101,34 @@ test('可跨屏放置，丢失系统按钮或标题栏时需要救回',()=>{
   assert.ok(layoutModule.reachable({...rect,x:-1600,y:-180},displays));
 });
 
+test('175% 同屏移动校正边缘取整，保留手动调整的 1 DIP 且不循环重排',{skip:process.platform!=='win32'},async t=>{
+  const {EventEmitter}=await import('node:events');
+  const win=new EventEmitter(), display={...normal,scaleFactor:1.75};
+  let rect={x:54,y:42,width:1280,height:795}, writes=0;
+  Object.assign(win,{
+    isMinimized:()=>false,isSnapped:()=>false,isMaximized:()=>false,isFullScreen:()=>false,isDestroyed:()=>false,
+    getNormalBounds:()=>rect,getBounds:()=>rect,getMinimumSize:()=>[760,520],hookWindowMessage(){},
+    setBounds:b=>{rect={...b,height:b.height+2};writes++;win.emit('resize');},
+  });
+  const screen={getAllDisplays:()=>[display],getDisplayMatching:()=>display,getPrimaryDisplay:()=>display};
+  t.mock.timers.enable({apis:['setTimeout']});
+  layoutModule.trackWindow(win,screen,'',false);
+  const settle=()=>{ t.mock.timers.tick(200); t.mock.timers.tick(200); };
+  win.emit('show');settle();
+  for(let i=0;i<4;i++){
+    rect={...rect,height:rect.height+2};
+    win.emit('resize');settle();
+    assert.equal(rect.height,795);
+    assert.equal(writes,(i+1)*2);
+  }
+  win.emit('will-resize');
+  rect={...rect,height:796};
+  win.emit('resize');settle();
+  assert.equal(rect.height,796);
+  assert.equal(writes,8);
+  win.emit('closed');
+});
+
 test('窗口最小化、吸附或移动期间延迟校正，拔屏后恢复到可见位置',{skip:process.platform!=='win32'},async t=>{
   const {EventEmitter}=await import('node:events');
   const win=new EventEmitter(), hooks=new Map(), changes=[];

@@ -3,7 +3,7 @@ const { app, dialog, BrowserWindow, Tray, Menu, ipcMain, screen, nativeImage, na
 const { join } = require('node:path');
 const { existsSync } = require('node:fs');
 const { ttl } = require('../workers/summary-cache.cjs');
-const { read, save, place } = require('./layout.cjs');
+const { read, save } = require('./layout.cjs');
 const { chooseMaterial, applyMaterial } = require('./material.cjs');
 const position = require('./position.cjs');
 const url = 'timetrace://app/quick.html';
@@ -160,7 +160,7 @@ module.exports = function createTray({ root, profile, config, icon, quickSession
     const revealAt = performance.now() + guard;
     const target = placement(trayBounds);
     const win = quick = new BrowserWindow({
-      ...target, frame: false, show: false, skipTaskbar: true, alwaysOnTop: true,
+      ...target, frame: false, thickFrame: false, show: false, skipTaskbar: true, alwaysOnTop: true,
       resizable: false, minimizable: false, maximizable: false, fullscreenable: false,
       title: 'FocusTrace · 速览', icon, backgroundColor: style.theme === 'dark' ? '#191e24' : '#f7f9f7',
       webPreferences: { session: quickSession(), sandbox: true, contextIsolation: true,
@@ -206,7 +206,9 @@ module.exports = function createTray({ root, profile, config, icon, quickSession
       }, delay);
     }
     win.once('ready-to-show', () => {
-      place(win,{bounds:target,minWidth:1,minHeight:1});
+      // The fixed card is sized by its viewport. Correcting the rounded outer
+      // bounds can shrink the content by two DIP at 175% scale.
+      win.setBounds(target);
       painted = true;
       scheduleShow();
     });

@@ -83,20 +83,28 @@ function trackWindow(win, screen, file, compact) {
     // the prior DIP size only on a move, never during an explicit edge resize.
     const axes = ['width','height'];
     const moved = preferred && last && last.scale !== state.scale && !sizing;
-    // Keep the unrounded logical size between moves. A physical pixel may
-    // straddle two DIPs, so measuring and reusing the new size causes drift.
-    if (!preferred || sizing || (!moved && axes.some(k=>Math.abs(preferred[k]-state.bounds[k])>2)))
+    // On fractional scales even setPosition(x, y) at the current position can
+    // round an edge outwards. Electron may send only a resize event in that case.
+    // Keep the last intentional size, never correcting a user's will-resize.
+    const sameOrigin = last && last.displayId === state.displayId &&
+      last.bounds.x === state.bounds.x && last.bounds.y === state.bounds.y;
+    const stable = sameOrigin && !moved ? last.bounds : preferred;
+    const rounding = stable && !same && !sizing && !Number.isInteger(state.scale) &&
+      axes.every(k => Math.abs(stable[k] - state.bounds[k]) <= 2) &&
+      axes.some(k => stable[k] !== state.bounds[k]);
+    if (!moved && !rounding && (!same || sizing))
       preferred = {width:state.bounds.width, height:state.bounds.height};
     sizing = false;
-    if (moved) {
+    if (moved || rounding) {
       // Clamp using the intended DIP size. The interim bounds may be larger
       // than the new work area, even though the intended size fits.
       const origin = pending && same ? next.bounds : state.bounds;
-      next.bounds = layout({...state,bounds:{...origin,...preferred}},
+      const {width,height} = stable;
+      next.bounds = layout({...state,bounds:{...origin,width,height}},
         displays, screen.getPrimaryDisplay(), compact).bounds;
     }
     const [w,h] = win.getMinimumSize();
-    const adjust = pending || moved || !reachable(state.bounds, displays);
+    const adjust = pending || moved || rounding || !reachable(state.bounds, displays);
     pending = false;
     if (w !== next.minWidth || h !== next.minHeight)
       win.setMinimumSize(next.minWidth, next.minHeight);

@@ -198,7 +198,7 @@ try {
     assert.ok(!existsSync(file) && !reads);
     await page.click('#settingsButton');
     await page.click('#runtimeTab');
-    await page.click('#awToggle');
+    await page.waitForSelector('#awOptions');
     await page.click('#sourceTrigger');
     await page.locator('.pickList [role=option]').first().click();
     await page.waitForFunction(() => !sample && !!data);
@@ -234,7 +234,7 @@ try {
   if (!copy) {
     await page.click('#settingsButton');
     await page.click('#runtimeTab');
-    await page.click('#awToggle');
+    await page.waitForSelector('#awOptions');
     await page.waitForSelector('#serviceOptions');
     assert.ok(await page.isHidden('#startup') && await page.isHidden('#background'));
     await page.click('#automatic');
@@ -290,7 +290,7 @@ try {
     assert.ok(await page.evaluate(() => !reviewPage.privateSearch && !document.querySelector('.reviewTitle')));
     await page.click('#settingsButton');
     await page.click('#runtimeTab');
-    if (await page.getAttribute('#awToggle','aria-expanded') === 'false') await page.click('#awToggle');
+    await page.waitForSelector('#awOptions');
     await page.click('#sourceTrigger');
     await page.locator('.pickList [role=option]').last().click();
     await page.click('#closeSettings');

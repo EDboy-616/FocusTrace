@@ -45,7 +45,7 @@ async function open(){
   app.context().on('weberror',e=>errors.push(e.error().message));
   const p=await app.firstWindow({timeout:8000});
   p.setDefaultTimeout(7000);
-  await p.waitForSelector('#awToggle',{state:'attached'});
+  await p.waitForSelector('#awOptions',{state:'attached'});
   await p.click('#sourceLabel');
   await p.waitForSelector('#runtimeSettings');
   return p;
@@ -61,6 +61,30 @@ try {
   await status('记录正常');
   await reply('立即同步');
   const snap = () => p.evaluate(()=>document.querySelector('.serviceHead canvas').toDataURL());
+  // 按横向位置采样色带，排除透明区域与星点周围的光晕。
+  const colors = () => p.evaluate(() => {
+    const canvas=document.querySelector('.serviceHead canvas'), {width,height}=canvas;
+    const pixels=canvas.getContext('2d').getImageData(0,0,width,height).data;
+    const bands=Array.from({length:12},()=>[0,0,0]);
+    for (let i=0;i<pixels.length;i+=4) {
+      if (pixels[i+3]<80) continue;
+      const band=bands[Math.floor((i/4%width)*bands.length/width)];
+      for (let j=0;j<3;j++) band[j]+=pixels[i+j];
+    }
+    return bands.map(b=>Math.max(...b)===0 ? -1 : b.indexOf(Math.max(...b)));
+  });
+  const initial=await colors();
+  const seen=new Set(initial.filter(x=>x>=0));
+  assert.ok(seen.size>=2,'星流应同时呈现多种颜色');
+  let changed=false;
+  for (let i=0;i<8 && (!changed || seen.size<3);i++) {
+    await p.waitForTimeout(250);
+    const current=await colors();
+    for (const v of current) if (v>=0) seen.add(v);
+    changed ||= current.some((v,j)=>v>=0 && initial[j]>=0 && v!==initial[j]);
+  }
+  assert.equal(seen.size,3);
+  assert.ok(changed,'星流在同一位置应随时间变色');
   const before=await snap();
   await p.waitForTimeout(350);
   assert.notEqual(await snap(),before);
@@ -74,22 +98,28 @@ try {
   await p.waitForTimeout(250);
   assert.equal(await snap(),still);
   await p.emulateMedia({reducedMotion:'no-preference'});
-  await p.click('#awToggle');
+  assert.equal(await p.locator('#runtimeSettings details, #awToggle').count(),0);
   await p.click('#awPause');
   await status('同步已暂停');
+  await p.waitForTimeout(850);
+  const paused=await snap();
+  await p.waitForTimeout(260);
+  assert.equal(await snap(),paused);
   assert.equal((await p.evaluate(()=>timeTrace.sync.run())).error.code,'PAUSED');
   await p.click('#syncNow');
   await status('记录正常');
   assert.equal((await p.evaluate(()=>timeTrace.sync.getStatus())).data.automatic,false);
   await p.locator('#settings').screenshot({path:fileURLToPath(new URL('../dist/activity-options.png',import.meta.url)),scale:'css'});
-  assert.equal(await p.isVisible('#awAccess'),false);
-  await p.click('#awAdvanced > summary');
+  assert.ok(await p.isVisible('#awAccess'));
   for (let i=0;i<3;i++) {
     offline=true;
     await p.waitForTimeout(1300);
     await p.click('#awCheck');
     await status('正在重连');
     await status('连接失败');
+    const split=await colors();
+    assert.deepEqual(split.slice(5,7),[-1,-1]);
+    assert.ok(split[2]>=0 && split[9]>=0);
     offline=false;
     await p.waitForTimeout(1300);
     await p.click('#syncNow');
