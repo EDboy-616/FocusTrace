@@ -62,7 +62,7 @@
     <button class="settingAction" id="resetWindow">重置窗口</button></div>`);
   const startup = $('#desktopStartup').closest('label');
   const background = $('#backgroundSettings');
-  background.innerHTML = `<div class="serviceGroup"><h3>登录 Windows 时</h3></div>
+  background.innerHTML = `<div class="serviceGroup"><h3>启动与退出</h3></div>
     <div id="loginPolicy" class="settingNote">候选版不接管现有登录任务。手动启动会打开主窗口，静默启动只显示托盘图标。</div>
     <div id="powerSection"><div class="serviceGroup"><h3>后台同步</h3></div>
     <p class="settingNote" id="powerHint"></p><div id="backgroundOptions" hidden></div>

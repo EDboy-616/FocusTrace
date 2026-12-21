@@ -62,6 +62,14 @@ try {
   await click('#backgroundTab');
   await p.waitForSelector('#retainTray:enabled');
   assert.ok(await p.isHidden('#desktopStartup'));
+  await p.waitForSelector('#exitMode:enabled',{state:'attached'});
+  for (const [index,mode] of [[3,'stop'],[2,'keep'],[1,'ask']]) {
+    await click('#exitModeTrigger');
+    await click('#exitModeTriggerPanel [role=option]:nth-child('+index+')');
+    await p.waitForFunction(value=>document.querySelector('#exitMode').value===value,mode);
+    assert.equal((await app.evaluate(({app})=>app.timeTraceQA.exitMode())),mode);
+  }
+  await p.focus('#backgroundTab');
   await shot('background');
   await p.keyboard.press('ArrowDown');
   await click('#awToggle');

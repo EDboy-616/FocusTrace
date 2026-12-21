@@ -1,0 +1,178 @@
+//! 只请求 Windows 正常关闭当前用户的官方托盘。身份不明时不操作。
+use std::{env, path::Path, ptr::null, thread, time::Duration};
+use windows_sys::Win32::{
+    Foundation::{CloseHandle, FILETIME, INVALID_HANDLE_VALUE},
+    System::{
+        Diagnostics::ToolHelp::*, Registry::*, RemoteDesktop::ProcessIdToSessionId,
+        RestartManager::*, Threading::*,
+    },
+};
+
+const KEY: windows_sys::core::PCWSTR = windows_sys::w!(
+    "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{F226B8F4-3244-46E6-901D-0CE8035423E4}_is1"
+);
+
+fn registered() -> Option<String> {
+    let mut buf = [0u16; 1024];
+    let mut len = size_of_val(&buf) as u32;
+    let rc = unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            KEY,
+            windows_sys::w!("InstallLocation"),
+            RRF_RT_REG_SZ | RRF_SUBKEY_WOW6432KEY,
+            std::ptr::null_mut(),
+            buf.as_mut_ptr().cast(),
+            &mut len,
+        )
+    };
+    (rc == 0).then(|| decoded(&buf))
+}
+
+fn decoded(buf: &[u16]) -> String {
+    String::from_utf16_lossy(&buf[..buf.iter().position(|&x| x == 0).unwrap_or(buf.len())])
+}
+
+fn session(pid: u32) -> Result<u32, ()> {
+    let mut id = 0;
+    (unsafe { ProcessIdToSessionId(pid, &mut id) } != 0)
+        .then_some(id)
+        .ok_or(())
+}
+
+// PID 和创建时间一起交给 Restart Manager，防止进程退出后 PID 被复用。
+fn identify(pid: u32, expected: &Path) -> Result<RM_UNIQUE_PROCESS, ()> {
+    let mut time = FILETIME::default();
+    let mut end = FILETIME::default();
+    let mut kernel = FILETIME::default();
+    let mut user = FILETIME::default();
+    let mut path = [0u16; 1024];
+    let mut len = path.len() as u32;
+    let valid = unsafe {
+        let handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+        if handle.is_null() {
+            return Err(());
+        }
+        let ok = QueryFullProcessImageNameW(handle, 0, path.as_mut_ptr(), &mut len) != 0
+            && GetProcessTimes(handle, &mut time, &mut end, &mut kernel, &mut user) != 0;
+        CloseHandle(handle);
+        ok
+    };
+    if !valid || !decoded(&path).eq_ignore_ascii_case(&expected.to_string_lossy()) {
+        return Err(());
+    }
+    Ok(RM_UNIQUE_PROCESS {
+        dwProcessId: pid,
+        ProcessStartTime: time,
+    })
+}
+
+fn running(dir: &Path) -> Result<Option<RM_UNIQUE_PROCESS>, ()> {
+    let me = session(std::process::id())?;
+    let mut target = None;
+    let mut other = false;
+    unsafe {
+        let snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+        if snap == INVALID_HANDLE_VALUE {
+            return Err(());
+        }
+        let mut entry = PROCESSENTRY32W {
+            dwSize: size_of::<PROCESSENTRY32W>() as u32,
+            ..Default::default()
+        };
+        let mut ok = Process32FirstW(snap, &mut entry);
+        let mut pids = Vec::new();
+        while ok != 0 {
+            let name = decoded(&entry.szExeFile).to_ascii_lowercase();
+            if matches!(
+                name.as_str(),
+                "aw-qt.exe"
+                    | "aw-server.exe"
+                    | "aw-server-rust.exe"
+                    | "aw-watcher-window.exe"
+                    | "aw-watcher-afk.exe"
+                    | "activitywatch.exe"
+                    | "activitywatch-tauri.exe"
+            ) {
+                pids.push((entry.th32ProcessID, name));
+            }
+            ok = Process32NextW(snap, &mut entry);
+        }
+        let complete = windows_sys::Win32::Foundation::GetLastError()
+            == windows_sys::Win32::Foundation::ERROR_NO_MORE_FILES;
+        CloseHandle(snap);
+        if !complete {
+            return Err(());
+        }
+        for (pid, name) in pids {
+            if session(pid)? != me {
+                continue;
+            }
+            if name == "aw-qt.exe" {
+                if target.is_some() {
+                    return Err(());
+                }
+                target = Some(identify(pid, &dir.join(name))?);
+            } else {
+                other = true;
+            }
+        }
+    }
+    if target.is_none() && other {
+        return Err(());
+    }
+    Ok(target)
+}
+
+fn shutdown(target: RM_UNIQUE_PROCESS) -> bool {
+    let mut key = [0u16; CCH_RM_SESSION_KEY as usize + 1];
+    let mut handle = 0;
+    unsafe {
+        if RmStartSession(&mut handle, 0, key.as_mut_ptr()) != 0 {
+            return false;
+        }
+        let ok = RmRegisterResources(handle, 0, null(), 1, &target, 0, null()) == 0
+            && RmShutdown(handle, 0, None) == 0;
+        RmEndSession(handle);
+        ok
+    }
+}
+
+// 0 已停止，1 运行中，2 未能安全确认或停止，3 未安装。
+pub fn run(stop: bool) -> i32 {
+    if env::var_os("TIMETRACE_QA").is_some() {
+        return 2;
+    }
+    let Some(local) = env::var_os("LOCALAPPDATA") else {
+        return 2;
+    };
+    let dir = Path::new(&local).join("Programs").join("ActivityWatch");
+    let Some(location) = registered() else {
+        return if matches!(running(&dir), Ok(None)) {
+            3
+        } else {
+            2
+        };
+    };
+    if !location
+        .trim_end_matches('\\')
+        .eq_ignore_ascii_case(&dir.to_string_lossy())
+        || !dir.join("aw-qt.exe").is_file()
+    {
+        return 2;
+    }
+    match running(&dir) {
+        Ok(None) => 0,
+        Ok(Some(_)) if !stop => 1,
+        Ok(Some(target)) if shutdown(target) => {
+            for _ in 0..40 {
+                if matches!(running(&dir), Ok(None)) {
+                    return 0;
+                }
+                thread::sleep(Duration::from_millis(100));
+            }
+            2
+        }
+        _ => 2,
+    }
+}

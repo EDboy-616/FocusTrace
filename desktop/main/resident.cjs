@@ -67,6 +67,7 @@ module.exports = function resident({ pipe, first, testing, profile, openMain, cu
         break;
       }
       case 'tray-sync': hooks.sync(); break;
+      case 'request-exit': hooks.requestExit(); break;
       case 'pause': case 'resume': hooks.pause(cmd==='pause'); break;
       case 'dismiss': hooks.dismiss(); break;
       case 'settings': hooks.settings(); break;

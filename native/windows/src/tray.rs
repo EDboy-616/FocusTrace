@@ -228,7 +228,7 @@ fn popup(hwnd: HWND) -> Option<&'static str> {
         PostMessageW(hwnd, WM_NULL, 0, 0);
         DestroyMenu(menu);
         match selected {
-            5 => Some("quit"),
+            5 => Some("request-exit"),
             6 => Some("settings"),
             7 => Some("main"),
             id => sync_command(id as usize),

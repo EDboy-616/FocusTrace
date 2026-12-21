@@ -7,6 +7,14 @@
   panel.innerHTML = `<div class="serviceGroup"><h3>窗口与内存</h3></div>
     <label class="option"><span>关闭窗口后保留托盘图标<small id="trayHint"></small></span>
     <input id="retainTray" type="checkbox" role="switch" disabled></label>
+    <div class="option memoryChoice" id="exitOption">
+      <label for="exitModeTrigger">退出 FocusTrace 时</label>
+      <select id="exitMode" aria-label="退出 FocusTrace 时" hidden disabled>
+        <option value="ask">每次询问</option>
+        <option value="keep">继续记录</option>
+        <option value="stop">停止记录</option>
+      </select>
+    </div>
     <div class="option memoryChoice">
       <label for="trayMemoryTrigger">快速重开</label>
       <select id="trayMemory" aria-label="快速重开" hidden disabled>
@@ -19,7 +27,8 @@
       <input id="memorySaver" type="checkbox" role="switch" disabled></label>`;
   $('#runtimeSettings').prepend(panel);
   const retain = $('#retainTray'), memory = $('#trayMemory');
-  const saver = $('#memorySaver');
+  const saver = $('#memorySaver'), exitMode = $('#exitMode');
+  $('#exitOption').hidden = !api.prototype;
   const login = document.createElement('label');
   login.className = 'option';
   login.innerHTML = '<span>登录 Windows 后启动 FocusTrace<small id="loginHint"></small></span>' +
@@ -48,6 +57,7 @@
       : '关闭窗口就退出 FocusTrace。最小化不受影响。';
     memory.disabled = retain.disabled || !retain.checked;
     pickers.sync(memory);
+    pickers.sync(exitMode);
     $('#trayMemoryTrigger').setAttribute('aria-describedby','memoryHint');
     $('#memoryHint').textContent = !retain.checked ? '保留图标后才能使用快速重开。'
       : '保留窗口能更快打开 FocusTrace，但会多占一点内存。';
@@ -58,10 +68,12 @@
     const token = ++seq;
     const { view, theme, motion, skin, font } = root.dataset;
     const result = await api.update({ view, theme, motion, skin, font, system: root.dataset.scheme === 'system',
-      estimates: estimateSwitch.checked, ...(write ? { retain:retain.checked, memory:memory.value, saver:saver.checked } : {}) });
+      estimates: estimateSwitch.checked, ...(write ? { exitMode:exitMode.value, retain:retain.checked, memory:memory.value, saver:saver.checked } : {}) });
     if (seq !== token || !result.ok) return;
     retain.disabled = false;
     retain.checked = result.data.retain;
+    exitMode.disabled = false;
+    exitMode.value = result.data.exitMode || 'ask';
     memory.value = result.data.memory;
     saver.disabled = false;
     saver.checked = result.data.saver;

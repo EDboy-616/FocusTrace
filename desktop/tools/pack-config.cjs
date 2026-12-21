@@ -7,7 +7,7 @@ const { files: designFiles } = require('../main/assets.cjs');
 const renderer = designFiles.filter(file => /\.(js|css)$/.test(file));
 const assets = designFiles.filter(file => !renderer.includes(file));
 const modules = {
-  main: 'index monitor layout assets bench resident window-plan native-qa data tray position material startup preferences',
+  main: 'index exit monitor layout assets bench resident window-plan native-qa data tray position material startup preferences',
   ipc: 'index', preload: 'index quick',
   workers: 'data storage protect summary-cache pulse access component migrate setup',
   'shared/contracts': 'v1 summary',

@@ -29,7 +29,7 @@
       </div>
       <p class="settingNote">收回权限后保留已存记录。重新授权时可能补读期间的活动。</p>
       <details><summary>怎样停止记录？</summary>
-        <p class="settingNote">右键单击 Windows 通知区域的 ActivityWatch 图标。若下次登录也不想记录，先取消 Start at login，再选择 Quit ActivityWatch 退出。</p>
+        <p class="settingNote">退出 FocusTrace 时可选择停止记录。若下次登录也不想记录，请在 ActivityWatch 托盘菜单中取消 Start at login。</p>
       </details>
     </details>`;
   const advanced = $('#awAdvanced');

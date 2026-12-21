@@ -1,4 +1,5 @@
 #![windows_subsystem = "windows"]
+mod activitywatch;
 mod background;
 mod pipe;
 mod tray;
@@ -36,7 +37,7 @@ struct Resident {
 fn starts_window(action: &str) -> bool {
     matches!(
         action.split_whitespace().next(),
-        Some("quick" | "main" | "settings")
+        Some("quick" | "main" | "settings" | "request-exit")
     )
 }
 
@@ -353,10 +354,11 @@ fn probe_service() -> i32 {
     use std::io::{Read, Write};
     use std::net::{Ipv4Addr, SocketAddr, TcpStream};
     use std::time::Duration;
+    // Windows 回环端口拒绝连接常需约两秒。超时本身仍不能作为未安装的证据。
     let timeout = Duration::from_millis(1500);
     let addr = SocketAddr::from((Ipv4Addr::LOCALHOST, 5600));
     for api in [0, 1] {
-        let mut stream = match TcpStream::connect_timeout(&addr, timeout) {
+        let mut stream = match TcpStream::connect_timeout(&addr, Duration::from_millis(3500)) {
             Ok(s) => s,
             Err(e) if api == 0 && e.kind() == io::ErrorKind::ConnectionRefused => return 1,
             _ => return 2,
@@ -390,6 +392,11 @@ fn probe_service() -> i32 {
 }
 
 fn main() {
+    match env::args().nth(1).as_deref() {
+        Some("--activitywatch-state") => std::process::exit(activitywatch::run(false)),
+        Some("--stop-activitywatch") => std::process::exit(activitywatch::run(true)),
+        _ => {}
+    }
     if env::args().nth(1).as_deref() == Some("--probe-service") {
         std::process::exit(probe_service());
     }
@@ -412,7 +419,7 @@ mod tests {
     }
     #[test]
     fn only_wake_commands_spawn_a_process() {
-        for a in ["quick -150 500 40 40", "main", "settings"] {
+        for a in ["quick -150 500 40 40", "main", "settings", "request-exit"] {
             assert!(starts_window(a));
         }
         for a in ["quit", "tick", "dismiss", "close-card", ""] {

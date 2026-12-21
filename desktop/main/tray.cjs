@@ -1,4 +1,5 @@
-const { app, BrowserWindow, Tray, Menu, ipcMain, screen, nativeImage, nativeTheme } = require('electron');
+const exit = require('./exit.cjs');
+const { app, dialog, BrowserWindow, Tray, Menu, ipcMain, screen, nativeImage, nativeTheme } = require('electron');
 const { join } = require('node:path');
 const { existsSync } = require('node:fs');
 const { ttl } = require('../workers/summary-cache.cjs');
@@ -11,7 +12,7 @@ module.exports = function createTray({ root, profile, config, icon, quickSession
   const { example } = require(join(root, 'shared/contracts/summary.cjs'));
   const file = join(config, 'tray.json');
   const saved = read(file);
-  const prefs = { retain: saved?.retain !== false, memory: ['fast','low'].includes(saved?.memory) ? saved.memory : 'balanced',
+  const prefs = { exitMode:exit.valid(saved?.exitMode), retain: saved?.retain !== false, memory: ['fast','low'].includes(saved?.memory) ? saved.memory : 'balanced',
     notified: !!saved?.notified, paused: !!saved?.paused, saver };
   const flag = join(config,'paused.json');
   if (resident && existsSync(flag)) prefs.paused = read(flag) !== false;
@@ -121,6 +122,7 @@ module.exports = function createTray({ root, profile, config, icon, quickSession
     if (previousTheme !== style.theme && quick && !quick.isDestroyed()) surface();
     if (typeof input.retain === 'boolean' && ['low','balanced','fast'].includes(input.memory)) {
       prefs.retain = input.retain;
+      if (input.exitMode !== undefined) prefs.exitMode = exit.valid(input.exitMode);
       prefs.memory = input.memory;
       if (typeof input.saver === 'boolean') prefs.saver = input.saver;
     }
@@ -134,7 +136,7 @@ module.exports = function createTray({ root, profile, config, icon, quickSession
     tip();
     if (reset) invalidate();
     else update();
-    return contract.ok({ retain:prefs.retain, memory:prefs.memory, saver:prefs.saver, restart:prefs.saver!==saver });
+    return contract.ok({ exitMode:prefs.exitMode, retain:prefs.retain, memory:prefs.memory, saver:prefs.saver, restart:prefs.saver!==saver });
   }
 
   // 静默启动只还原经过同样校验的外观，不用先加载主窗口。
@@ -260,6 +262,30 @@ module.exports = function createTray({ root, profile, config, icon, quickSession
       { label:'退出', click:() => app.quit() },
     ]);
   }
+  let exiting = false;
+  async function requestExit() {
+    if (exiting || closing) return;
+    exiting = true;
+    clearTimeout(single);
+    destroyQuick();
+    const prompt = options => {
+      const box = { title:'退出 FocusTrace', ...options };
+      return visible() ? dialog.showMessageBox(current(),box) : dialog.showMessageBox(box);
+    };
+    try {
+      const allowed = testing || !resident || await exit.decide(prefs.exitMode,prompt,mode=>{
+        prefs.exitMode = mode;
+        save(file,prefs);
+      });
+      if (!allowed || closing) return;
+      if (resident) resident.exit(); else app.quit();
+      return;
+    } catch {
+      dialog.showErrorBox('FocusTrace','退出未完成，请重试。');
+    } finally {
+      exiting = false;
+    }
+  }
   function click(guard,icon) {
     if (Date.now() - blurredAt < 240 || quick) return destroyQuick();
     toggle(guard,icon);
@@ -269,10 +295,10 @@ module.exports = function createTray({ root, profile, config, icon, quickSession
   tray?.on('right-click', () => { clearTimeout(single); destroyQuick(); tray.popUpContextMenu(menu()); });
   tray?.on('balloon-click', () => openMain());
   // 只在随机 QA 实例中提供主进程测试入口，页面不具备模拟托盘输入的权限。
-  if (testing) app.timeTraceQA = { tray, toggle, menu, bounds: () => placement(), summary, sync, pause };
+  if (testing) app.timeTraceQA = { tray, exitMode:()=>prefs.exitMode, toggle, menu, bounds: () => placement(), summary, sync, pause };
 
   return {
-    actions: { click, sync, pause, dismiss:destroyQuick, settings:()=>send({page:'settings'}), busy:()=>data?.busy() },
+    actions: { click, sync, pause, requestExit, dismiss:destroyQuick, settings:()=>send({page:'settings'}), busy:()=>exiting || data?.busy() },
     appearance: () => ({ ...style, material }),
     demo: () => sample, settings, release,
     update,
@@ -291,7 +317,12 @@ module.exports = function createTray({ root, profile, config, icon, quickSession
       else release();
     },
     park(win) {
-      if (!prefs.retain || closing || tray?.isDestroyed()) return false;
+      if (closing || tray?.isDestroyed()) return false;
+      if (!prefs.retain) {
+        if (!resident || testing) return false;
+        requestExit();
+        return true;
+      }
       if (resident) return false;
       win.webContents.send('window.navigate',{ page:'park' });
       win.hide();

@@ -5,6 +5,7 @@ import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {once} from 'node:events';
 import {createServer} from 'node:http';
+import exit from '../desktop/main/exit.cjs';
 import component from '../desktop/workers/component.cjs';
 import permission from '../desktop/workers/access.cjs';
 import monitor from '../desktop/main/monitor.cjs';
@@ -28,6 +29,48 @@ function installer(state='absent') {
     async verify(path){calls.push(path);},
     async install(file,args){calls.push(args);state='stopped';}};
 }
+test('重新安装只恢复官方程序，保留原授权、暂停和同步设置',async t=>{
+  const {dir,config}=fixture(t), deps=installer();
+  permission.setAccess(config,false);
+  permission.store(config,'sync.json',{automatic:false,minutes:15});
+  permission.store(config,'paused.json',true);
+  await component.onboard(dir,'restore',false,'verified',deps);
+  assert.equal(deps.calls.at(-1),'registered');
+  assert.ok(deps.calls[1].at(-1).includes('!StartMenuEntry'));
+  assert.equal(permission.access(config,dir),null);
+  assert.equal(readFileSync(join(config,'paused.json'),'utf8'),'true');
+  assert.deepEqual(JSON.parse(readFileSync(join(config,'sync.json'))),{automatic:false,minutes:15});
+});
+for(const [mode,state,replies,stopped,requests,saved,ok] of [
+  ['ask',1,[2],0,[false],[],false],
+  ['ask',1,[0],0,[false],['keep'],true],
+  ['ask',1,[1],0,[false,true],['stop'],true],
+  ['stop',1,[],0,[false,true],[],true],
+  ['keep',1,[],0,[],[],true],
+  ['ask',0,[],0,[false],[],true],
+  ['ask',3,[],0,[false],[],true],
+  ['ask',2,[0],0,[false],[],false],
+  ['ask',1,[1,0],2,[false,true],[],false],
+  ['stop',1,[1],2,[false,true],[],true],
+]) test('退出选择、停止验证与记忆 '+[mode,state,replies,stopped].join('/'),async()=>{
+  const calls=[],writes=[];
+  const ask=async box=>{
+    assert.ok(replies.length>0);
+    assert.equal(box.buttons[box.cancelId],'取消');
+    return {response:replies.shift(),checkboxChecked:true};
+  };
+  assert.equal(await exit.decide(mode,ask,x=>writes.push(x),async stop=>{
+    calls.push(stop);
+    return stop?stopped:state;
+  }),ok);
+  assert.deepEqual(calls,requests);
+  assert.deepEqual(writes,saved);
+  assert.equal(replies.length,0);
+});
+test('未勾选时下次仍询问，非法偏好不启用自动停止',async()=>{
+  assert.equal(exit.valid('off'),'ask');
+  assert.ok(await exit.decide('ask',async()=>({response:1,checkboxChecked:false}),assert.fail,async stop=>stop?0:1));
+});
 test('首次安装必须明确选择。示例和未知选项不访问采集程序',async t=>{
   const {dir,config}=fixture(t);
   const deps=installer();

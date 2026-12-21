@@ -80,6 +80,8 @@ async function activate(action, login, file, deps = defaults) {
 }
 async function onboard(profile, action, login, file, deps) {
   const config = join(profile,'config');
+  // 重装仅恢复独立组件，沿用原授权与暂停状态。
+  if (action === 'restore') return activate('install',login,file,deps);
   if (!['connect','install','start','sample'].includes(action) ||
       existsSync(join(config,'access.json')) || existsSync(join(profile,'data/events.db'))) return;
   mkdirSync(config,{recursive:true});
