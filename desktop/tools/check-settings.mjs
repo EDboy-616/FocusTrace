@@ -49,6 +49,7 @@ try {
   await p.waitForSelector('#screen .big');
   await p.waitForSelector('#aboutTab',{state:'attached'});
   assert.equal(await p.evaluate(()=>sample),false);
+  assert.ok(await p.isHidden('main footer'));
   await shot('bar');
   for(const i of [2,3,4,1]) {
     await p.keyboard.press('Control+'+i);
@@ -56,16 +57,18 @@ try {
   }
   await p.keyboard.press('Control+Comma');
   await p.waitForSelector('#settings[open]');
+  assert.equal(await p.locator('#displaySettings small:visible').count(),0);
   await shot('appearance');
   const skin = () => p.getAttribute('html','data-skin');
-  const seen = new Set([await skin()]);
+  let prior = await skin();
   for (let i=0; i<3; i++) {
     await click('#randomSkin');
     const selected = await skin();
-    seen.add(selected);
-    assert.equal(await p.inputValue('input[name=skin]:checked'),selected);
+    assert.notEqual(selected,prior);
+    prior = selected;
+    assert.equal('h' + await p.inputValue('#accentHue'),selected);
+    assert.equal(await p.locator('#hueMarks i').count(),3);
   }
-  assert.equal(seen.size,4);
   const selected = await skin();
   await click('.schemeSettings [data-scheme=dark]');
   await p.waitForSelector('html[data-theme=dark]');
@@ -79,10 +82,12 @@ try {
     await click('#exitModeTriggerPanel [role=option]:nth-child('+index+')');
     await p.waitForFunction(value=>document.querySelector('#exitMode').value===value,mode);
     assert.equal((await app.evaluate(({app})=>app.timeTraceQA.exitMode())),mode);
-    assert.equal(await p.isVisible('#exitHint'),['stop','linked'].includes(mode));
+    assert.ok(await p.isHidden('#exitHint'));
+    assert.equal(!!(await p.getAttribute('#exitModeTrigger','title')),['stop','linked'].includes(mode));
     if(mode==='linked') await shot('linked');
   }
   await p.focus('#backgroundTab');
+  assert.ok(await p.isHidden('#powerSection'));
   await shot('background');
   await p.keyboard.press('ArrowDown');
   await click('#awToggle');
@@ -115,6 +120,7 @@ try {
   assert.equal((await summary()).offline, true);
   await click('#privacyTab');
   await p.waitForSelector('#createBackup:enabled');
+  assert.ok(await p.isHidden('#storageHint'));
   assert.ok(await p.isHidden('#dbPath'));
   await click('#dbLocation summary');
   assert.ok(await p.isVisible('#dbPath'));

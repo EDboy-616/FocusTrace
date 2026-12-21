@@ -109,6 +109,8 @@ module.exports = function createTray({ root, profile, config, icon, quickSession
   function settings(input, demo) {
     const allowed = { view: ['a','b','c','d'], skin: ['auto','jade','blue','amber','violet'],
       theme: ['light','dark'], motion: ['normal','reduce'], font: ['small','normal','large','xl'] };
+    if (typeof input?.skin === 'string' && /^h(?:[0-9]|[1-9][0-9]|[12][0-9]{2}|3[0-5][0-9])$/.test(input.skin))
+      allowed.skin.push(input.skin);
     if (!input || !Object.keys(allowed).every(k => allowed[k].includes(input[k])) ||
         typeof input.estimates !== 'boolean') return contract.error('INVALID_ARGUMENT');
     const reset = sample !== (!data || demo) || style.estimates !== input.estimates;

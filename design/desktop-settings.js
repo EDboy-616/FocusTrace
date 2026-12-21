@@ -40,53 +40,44 @@
   });
 
   $('#displaySettings').insertAdjacentHTML('beforeend',`
-    <div class="option"><span>窗口位置与大小<small id="windowHint" role="status">在当前屏幕居中，恢复默认大小。</small></span>
+    <div class="option"><span>窗口位置与大小<small id="windowHint" role="status"></small></span>
     <button class="settingAction" id="resetWindow">重置窗口</button></div>`);
   const startup = $('#desktopStartup').closest('.option');
   const background = $('#backgroundSettings');
   background.innerHTML = `<div class="serviceGroup"><h3>启动与退出</h3></div>
-    <div id="loginPolicy" class="settingNote">候选版不接管现有登录任务。手动启动会打开主窗口，静默启动只显示托盘图标。</div>
-    <div id="powerSection"><div class="serviceGroup"><h3>后台同步</h3></div>
+    <div id="powerSection"><div class="serviceGroup"><h3>同步策略</h3></div>
     <p class="settingNote" id="powerHint"></p><div id="backgroundOptions" hidden></div>
     <div class="serviceMessage" role="status" id="powerMessage"></div></div>`;
-  $('#loginPolicy').hidden = !api.prototype || api.installed;
   $('#powerSection').before(startup,$('.traySettings'));
   if (api.prototype) $('.traySettings .serviceGroup').remove();
   for (const id of ['#background','#desktopBattery']) if ($(id)) $('#backgroundOptions').append($(id).closest('label'));
-  $('#background').closest('label').querySelector('small').textContent = '最小化或关闭窗口后继续同步。';
-  $('#runtimeSettings .serviceTip').remove();
   $('#privacySettings').innerHTML = `
     <div class="serviceGroup"><h3>本机存储</h3><span id="dbSize"></span></div>
     <div class="option"><div><span>数据位置</span><small id="storageHint"></small>
       <details id="dbLocation" hidden><summary>查看完整路径</summary><small id="dbPath"></small></details></div>
       <button class="settingAction" id="openData">打开目录</button></div>
 
+    <div class="option" id="iconUsage" hidden><span>已缓存应用图标</span><span id="iconCount"></span></div>
+
     <div class="serviceGroup"><h3>备份与恢复</h3></div>
-    <p class="settingNote">备份含窗口标题，请妥善保管。恢复会覆盖当前记录，操作前会自动备份。</p>
-    <div class="settingActions"><button class="settingAction" id="createBackup">创建备份</button>
+    <div class="settingActions"><button class="settingAction" id="createBackup" title="备份包含记录、窗口标题和图标">创建备份</button>
       <button class="settingAction" id="openBackups">打开备份目录</button></div>
     <div class="serviceMessage" role="status" id="storageMessage"></div>
-    <div id="backupList" class="backupList" role="region" aria-label="备份列表"></div>
-    <details class="subSettings"><summary>隐私与存储详情</summary>
-      <p class="settingNote">标题仅供本机回看，速览不显示标题。备份含记录、标题和图标，不含外观偏好。</p>
-      <p class="settingNote" id="iconUsage" hidden>已缓存 <span id="iconCount"></span>应用图标，计入本机存储。</p>
-    </details>`;
+    <div id="backupList" class="backupList" role="region" aria-label="备份列表"></div>`;
   $('#aboutSettings').innerHTML = `
     <div class="product">
       <div class="productName"><div class="lockup" role="img" aria-label="FocusTrace">${$('#identity').innerHTML}</div>
         <span id="version"></span></div>
-      <span>${esc($('#ft-motto').textContent)}</span>
     </div>
     <div class="option"><span>使用入门</span><button class="settingAction" id="replayGuide">重看引导</button></div>
     <div class="option"><span>版本更新</span>
       <button class="settingAction" id="updates">查看发布页 ↗</button></div>
     <details class="subSettings"><summary>开源许可与组件</summary>
-      <p class="settingNote">FocusTrace · MIT · © 2026 EDboy-616<br>安装包随附 ActivityWatch 0.14.4 · MPL 2.0。许可和源码链接见安装目录。</p>
+      <p class="settingNote">FocusTrace · MIT · © 2026 EDboy-616<br>ActivityWatch 0.14.4 · MPL 2.0</p>
     </details>
     <details class="subSettings"><summary>诊断信息</summary>
-      <p class="settingNote">仅含版本、显示环境与连接状态，不含活动记录。不会自动上传。</p>
       <div class="option"><span><small id="diagnostics"></small></span>
-        <button class="settingAction" id="copyDiagnostic">复制信息</button></div>
+        <button class="settingAction" id="copyDiagnostic" title="仅复制版本、显示环境与连接状态">复制信息</button></div>
       <div class="serviceMessage" role="status" id="copyMessage"></div>
     </details>
     <div class="serviceMessage" role="status" id="aboutMessage"></div>`;
@@ -114,7 +105,7 @@
     const list = $('#backupList');
     if (sample) { list.replaceChildren(); return; }
     if (!backups.length) {
-      list.innerHTML = '<p class="backupEmpty">还没有备份。创建后会显示在这里。</p>';
+      list.innerHTML = '<p class="backupEmpty">还没有备份。</p>';
       return;
     }
     list.innerHTML = backups.map(item => {
@@ -159,7 +150,7 @@
     $('#dbLocation').hidden = true;
     $('#iconUsage').hidden = true;
     $('#dbPath').textContent = '';
-    $('#storageHint').textContent = sample ? '切换到本机记录后可管理存储。' : '正在读取…';
+    $('#storageHint').textContent = sample ? '示例模式不可用' : '正在读取…';
     $('#iconCount').textContent = $('#dbSize').textContent = '';
     if (sample) {
       storageMessage.textContent = '';
@@ -174,7 +165,7 @@
     }
     $('#dbPath').textContent = result.data.path;
     $('#dbLocation').hidden = !result.data.path;
-    $('#storageHint').textContent = '仅保存在这台电脑上';
+    $('#storageHint').textContent = '';
     $('#dbSize').textContent = (result.data.bytes / 1048576).toFixed(2)+' MB';
     $('#iconCount').textContent = result.data.icons+' 个';
     $('#iconUsage').hidden = false;

@@ -294,6 +294,10 @@ const sunAtlas = (() => {
 })();
 
 const distribution = (() => {
+  const compact = matchMedia('(max-width: 960px)');
+  compact.addEventListener('change', () => {
+    if ($('#screen .sunOverview') && workspace.overview) render('silent');
+  });
   const paths = [
     '<path d="M2 18h20M6 21h12M6 15a6 6 0 0 1 12 0M12 3v3m9 2-2 2M3 8l2 2M2 14h1m18 0h1"/>',
     '<circle cx="12" cy="12" r="4.6"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/>',
@@ -348,18 +352,20 @@ const distribution = (() => {
       last = events.at(-1).e;
     const short = last - first < 2;
     const stamp = short ? exactClock : clock;
+    const peak = overviewDeltas.peakButton();
     return `<section class="sunOverview">
       <div class="sunSummary">
         <div class="sunScope">${scopeLabel()}${comparison.cutoff ? ' · 同步至 ' + comparison.cutoff : ''}</div>
         <button class="big" data-total aria-haspopup="dialog" title="查看使用明细 · ${exactDuration(minutes)}">${duration(minutes, true)}</button>
         ${changes()}
+        ${compact.matches ? peak : ''}
         <button class="sunAll" data-more aria-haspopup="dialog">全部 ${apps.length} 个应用 <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 10h13M10 4l6 6-6 6"/></svg></button>
       </div>${sunAtlas.map()}
     </section>
     <section class="sunFlow timeline" aria-label="使用时间线">
       <div class="sunSpan">
         <div><span>首次记录</span><strong>${stamp(first)}</strong></div>
-        ${overviewDeltas.peakButton()}
+        ${compact.matches ? '' : peak}
         <div><span>最后记录</span><strong>${stamp(last)}</strong></div>
       </div>
       ${rail(start, end)}${ticks(start, end)}

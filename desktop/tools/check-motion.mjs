@@ -29,6 +29,14 @@ try {
   assert.ok(await page.evaluate(() => sampleOnly && sample && timeTrace.desktop.qa));
   const click = selector => page.locator(selector).first().click();
   const settle = () => page.evaluate(() => dayMotion.settle(document.documentElement));
+  assert.ok(await page.isHidden('main footer'));
+  const target = (await page.getAttribute('html','data-theme')) === 'dark' ? 'light' : 'dark';
+  await click('#settingsButton');
+  await click('.schemeSettings [data-scheme='+target+']');
+  await page.waitForFunction(() => document.getAnimations().some(a => a.animationName === 'scheme-reveal'));
+  await page.waitForSelector('html[data-theme='+target+']:not([data-scheme-change])');
+  await click('#closeSettings');
+  console.log('Desktop radial theme transition passed');
   for (const view of 'abcd') {
     await click('#themeToggle');
     await click('#themeList [data-view='+view+']');

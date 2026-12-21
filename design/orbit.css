@@ -94,6 +94,25 @@
   padding: 0.6rem 0.35rem;
 }
 .orbitSummary .overviewPeak { width: 100%; justify-content: space-between; gap: 0.15rem 0.4rem; }
+.orbitLeader {
+  display: flex; align-items: center; gap: 0.5rem;
+  width: 100%; font-size: var(--small); padding-block: 0.28rem;
+  color: var(--muted); white-space: nowrap;
+}
+.orbitLeader strong { color: var(--ink); }
+.orbitLeader span { margin-left: auto; }
+.orbitTitle small { display: block; color: var(--muted); font-size: var(--caption); font-weight: 400; }
+.orbitPrompt { display: none; }
+/* 搜索暂时排除了选中项时保留图表高度，避免列表跳动或误操作旧图表。 */
+.orbitShell:not(:has(.orbitChoice[aria-pressed='true']:not([hidden]))) .orbitPanel {
+  position: relative;
+  & > :not(.orbitPrompt) { visibility: hidden; }
+  & .orbitPrompt {
+    position: absolute; inset: 0; display: grid; place-content: center;
+    gap: 0.65rem; padding: 1rem; text-align: center; color: var(--muted); overflow-wrap: anywhere;
+  }
+}
+.orbitShell:not(:has(.orbitChoice:not([hidden]))) .orbitPrompt span { display: none; }
 .orbitPanel {
   padding: clamp(0.85rem, 1.8vh, 1.75rem) clamp(1rem, 2.1vw, 2rem);
   display: grid; grid-template-rows: 1fr auto;

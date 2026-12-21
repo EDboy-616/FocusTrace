@@ -54,7 +54,9 @@ test('潮汐从 11:15 高峰跟到系统所在时间格，跨整点和空闲时�
   assert.equal(heading(first), '14:30 – 14:45');
   assert.match(first, /当前时段/);
   assert.match(first, /最后记录 <strong>14:01:24/);
-  assert.match(first, /查看高峰/);
+  assert.match(first, /整点高峰/);
+  assert.match(first, /最忙的 15 分钟/);
+  assert.match(run('show(884,5)'), /最忙的 5 分钟/);
   assert.equal(run('Math.round(minutes * 60)'), 1164);
   const next = run('show(885)');
   assert.equal(heading(next), '14:45 – 15:00');

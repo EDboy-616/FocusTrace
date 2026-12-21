@@ -30,12 +30,12 @@ const overviewDeltas = (() => {
     return best;
   }
 
-  function peakButton({ s, e, ms, ties } = peakHour()) {
+  function peakButton({ s, e, ms, ties } = peakHour(), label = '用时高峰') {
     const range = clock(s) + '–' + clock(e);
     const value = ms === 3600000 ? '60分钟' : exactDuration(ms / 60000);
     const other = ties ? '另有 ' + ties + ' 段并列' : '';
     return `<button type="button" class="overviewPeak" data-peak-from="${s}" data-peak-to="${e}" aria-haspopup="dialog"
-      title="按当地整点统计 · 查看 ${range} 明细"><span>用时高峰</span><strong>${range}</strong><span>${value}</span>${other ? '<small>' + other + '</small>' : ''}</button>`;
+      title="按当地整点统计 · 查看 ${range} 明细"><span>${label}</span><strong>${range}</strong><span>${value}</span>${other ? '<small>' + other + '</small>' : ''}</button>`;
   }
 
   function byApp() {

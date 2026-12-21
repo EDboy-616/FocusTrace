@@ -99,6 +99,11 @@ async function checkApplications(width, height) {
 
 async function checkOverview(view) {
   if (view === 'a') {
+    assert.match(await page.innerText('.overviewPeak'), /整点高峰/);
+    assert.match(await page.innerText('[data-tide-peak]'), /15 分钟/);
+    await click('[data-tide-peak]');
+    assert.match(await page.innerText('.tideHeading'), /并列/);
+    await click('[data-tide-reset]');
     await click('[data-others]');
     await layout('#applications', true);
     await click('.appLine');
@@ -113,7 +118,16 @@ async function checkOverview(view) {
     assert.ok(await page.locator('#bookBody-1 .bookEntry:focus').count());
     assert.equal(await page.getAttribute('#bookToggle-1', 'aria-expanded'), 'true');
   } else if (view === 'c') {
+    await click('.orbitLeader');
+    await page.fill('#orbitSearch', 'ZZZ888');
+    assert.ok(await page.isHidden('.orbitStats'));
+    await click('.orbitClear');
+    assert.match(await page.innerText('.orbitTitle'), /WPS/);
     await page.fill('#orbitSearch', 'Edge');
+    assert.ok(await page.isHidden('.orbitStats'));
+    await page.press('#orbitSearch', 'Enter');
+    assert.match(await page.innerText('.orbitTitle'), /Edge/);
+    assert.match(await page.innerText('.orbitLeader'), /最常用.*WPS/s);
     await click('.orbitChoice:not([hidden])');
     await click('.orbitTime');
     await esc();
@@ -121,6 +135,11 @@ async function checkOverview(view) {
     assert.equal(await page.inputValue('#orbitSearch'), 'Edge');
     assert.match(await page.locator('.orbitChoice[aria-pressed=true]').innerText(), /Edge/);
   } else {
+    await page.setViewportSize({width: 720, height: 600});
+    await page.waitForSelector('.sunSummary .overviewPeak');
+    assert.ok(await page.locator('.overviewPeak').evaluate(el => el.getBoundingClientRect().bottom <= innerHeight));
+    await page.setViewportSize({width: 1280, height: 820});
+    await page.waitForSelector('.sunSpan .overviewPeak');
     await click('[data-sun-more]');
     await click('.sunLayer [data-app]');
     await esc();
@@ -128,6 +147,37 @@ async function checkOverview(view) {
     await esc();
     assert.ok(await focused('[data-sun-more]'));
   }
+}
+
+async function checkDrilldown() {
+  const tab = name => click('#pages [data-page=' + name + ']');
+  const selected = '.reviewHit[aria-pressed=true]';
+  await click('#screen [data-total]');
+  await page.fill('#search', 'ZZZ888');
+  assert.ok(await page.isDisabled('#detailReview'));
+  await page.fill('#search', 'Edge');
+  assert.equal(await page.locator('#entries .line').count(), 3);
+  await click('#detailReview');
+  assert.match(await page.innerText(selected), /Edge.*10:24:00/s);
+  await tab('overview');
+  await click('#analyze');
+  await click('#reportTable [data-day=prior][title*="Edge"]');
+  await page.fill('#search', '13:33');
+  await click('#detailReview');
+  assert.match(await page.innerText(selected), /Edge.*13:33:00/s);
+  assert.equal(await page.inputValue('#date'), '2026-12-18');
+  await tab('overview');
+  await click('#today');
+  await tab('trends');
+  const day = '[data-day="2026-12-17"][aria-pressed]';
+  await click(day);
+  await click('[data-app-page]');
+  await page.waitForSelector('#findProgram');
+  await tab('trends');
+  await page.waitForSelector(day + '[aria-pressed=true]');
+  await click('[data-day="2026-12-19"][aria-pressed]');
+  await tab('overview');
+  console.log('筛选后回看、空结果、前日明细及趋势选中日期通过');
 }
 
 async function checkSettings(view) {
@@ -164,6 +214,7 @@ try {
     await checkSettings(view);
     await checkAnalysis();
     await checkOverview(view);
+    if (view === 'd') await checkDrilldown();
     await load([]);
     assert.equal(await page.locator('#screen .blankDay').count(), 1);
     assert.ok(await page.isDisabled('#analyze'));

@@ -170,7 +170,7 @@
       </section>
       <div id="screen" role="region" aria-label="使用总览"></div>
       <section id="explore" hidden></section>
-      <footer><span id="status" role="status"></span><button id="retryDate" class="link" hidden>重试</button><span>仅保存在本机</span></footer>
+      <footer><span id="status" role="status"></span><button id="retryDate" class="link" hidden>重试</button></footer>
       </div>
     </main>
     <div id="chartTip" aria-hidden="true" hidden></div>
@@ -246,14 +246,14 @@
                   d="M2 41 C19 38 17 9 36 14S53 45 71 19S90 10 106 28V44H2Z"
                 />
                 <path d="M2 41 C19 38 17 9 36 14S53 45 71 19S90 10 106 28" stroke-width="3" />
-                <path opacity=".55" stroke-width="2" d="M2 43Q29 12 49 35T82 26T106 38" /></svg><strong>潮汐</strong><small>用时起伏</small>
+                <path opacity=".55" stroke-width="2" d="M2 43Q29 12 49 35T82 26T106 38" /></svg><strong>潮汐</strong>
             </button>
             <button data-view="b" type="button">
               <svg class="themeArt" viewBox="0 0 108 48" aria-hidden="true">
                 <path stroke-width="1.5" opacity=".45" d="M31 6v36" />
                 <path opacity=".45" d="M6 9h13M6 24h13M6 39h13M82 9h17M82 24h17M82 39h17" />
                 <path d="M45 9h23M45 24h14M45 39h28" />
-                <path stroke-width="7" d="M31 9h.1M31 24h.1M31 39h.1" /></svg><strong>手札</strong><small>分段回顾</small>
+                <path stroke-width="7" d="M31 9h.1M31 24h.1M31 39h.1" /></svg><strong>手札</strong>
             </button>
             <button data-view="c" type="button">
               <svg class="themeArt" viewBox="0 0 108 48" aria-hidden="true">
@@ -268,7 +268,7 @@
                   transform="rotate(-75 74 24)"
                 />
                 <circle cx="74" cy="24" r="11" stroke-width="2" stroke-dasharray="2 4" />
-                <circle cx="74" cy="24" r="2" /></svg><strong>星轨</strong><small>应用轨迹</small>
+                <circle cx="74" cy="24" r="2" /></svg><strong>星轨</strong>
             </button>
             <button data-view="d" type="button">
               <svg class="themeArt" viewBox="0 0 108 48" aria-hidden="true">
@@ -278,19 +278,25 @@
                   <rect x="80" y="2" width="24" height="22" rx="3" opacity=".3" />
                   <rect x="47" y="27" width="20" height="19" rx="3" opacity=".32" />
                   <rect x="70" y="27" width="34" height="19" rx="3" opacity=".48" />
-                </g></svg><strong>日轮</strong><small>用时版图</small>
+                </g></svg><strong>日轮</strong>
             </button>
           </div>
         </fieldset>
         <div class="colorSettings">
           <fieldset class="skins">
-            <legend>强调色</legend>
-            <div class="choices">
-              <button id="randomSkin" type="button" title="随机换一种颜色">
+            <legend>强调色 <span id="hueValue"></span></legend>
+            <div class="hueControls">
+              <div class="hueAxis">
+                <input id="accentHue" type="range" min="0" max="359" step="1" aria-label="强调色色相" />
+                <div id="hueMarks" aria-hidden="true"></div>
+              </div>
+              <button id="randomSkin" type="button" aria-pressed="false" title="为四套主题重新分配颜色，每套都换色">
                 <i><svg class="uiIcon" viewBox="0 0 24 24" aria-hidden="true">
                   <path d="M3 6h2c6 0 7 12 13 12h3m-3-3 3 3-3 3M3 18h2c2 0 3-1 5-3m4-6c1-2 2-3 4-3h3m-3-3 3 3-3 3"/>
                 </svg></i>随机
               </button>
+            </div>
+            <div class="choices">
               <label><input type="radio" name="skin" value="jade" /><span><i></i>松青</span></label>
               <label><input type="radio" name="skin" value="blue" /><span><i></i>晴蓝</span></label>
               <label><input type="radio" name="skin" value="amber" /><span><i></i>秋棠</span></label>
@@ -312,7 +318,7 @@
           </div>
         </fieldset>
         <label class="option">
-          <span>减少动态效果<small id="motionHint">关闭图表和数字的过渡动画</small></span>
+          <span>减少动态效果<small id="motionHint"></small></span>
           <input type="checkbox" role="switch" id="reduceMotion" name="motion" />
         </label>
         <div class="option">
@@ -323,7 +329,7 @@
           </select>
         </div>
         <label class="option">
-          <span>估算漏记的用时<small>一直在用电脑，前后又是同一个应用时，补算中间不超过 1.5 秒的空白。</small></span>
+          <span title="补算同一应用内不超过 1.5 秒的采样间隔">估算漏记的用时</span>
           <input type="checkbox" role="switch" id="includeEstimates" />
         </label>
       </div>
@@ -346,17 +352,17 @@
             <button data-minutes="15">15 分钟</button><button data-minutes="30">30 分钟</button>
           </div>
           <label class="option">
-            <span>后台同步<small>关闭后，只有在查看本机记录时才会自动同步。</small></span>
+            <span>后台同步</span>
             <input type="checkbox" role="switch" id="background" disabled />
           </label>
           <div class="serviceGroup"><h3>登录 Windows 时</h3><span id="taskState" role="status"></span></div>
           <label class="option">
-            <span>自动启动 FocusTrace<small id="startupNote">登录后就能查看本机记录。</small></span>
+            <span>自动启动 FocusTrace<small id="startupNote"></small></span>
             <input type="checkbox" role="switch" id="startup" hidden disabled />
           </label>
           <div id="taskOptions" hidden>
             <label class="option">
-              <span>使用电池时也运行<small>拔掉电源后，FocusTrace 仍会继续运行。</small></span>
+              <span>使用电池时也运行</span>
               <input type="checkbox" role="switch" id="battery" disabled />
             </label>
             <label class="option">
@@ -364,7 +370,6 @@
               <input type="checkbox" role="switch" id="unlimited" disabled />
             </label>
           </div>
-          <small class="serviceTip">暂停同步后仍能查看已有记录。ActivityWatch 仍可继续记录。</small>
         </div>
       </section>
     </dialog>

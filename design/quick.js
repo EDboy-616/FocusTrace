@@ -1,6 +1,10 @@
 'use strict';
 const el = id => document.getElementById(id);
 const bridge = window.quickView;
+function applyHue(skin) {
+  if (skin?.startsWith('h')) document.documentElement.style.setProperty('--hue', skin.slice(1));
+}
+applyHue(document.documentElement.dataset.skin);
 const duration = (ms, big = false) => {
   const minutes = Math.round(ms/60000);
   if (ms > 0 && ms < 60000) {
@@ -85,6 +89,7 @@ function chart(view,s) {
 }
 function draw(state) {
   const { view, theme, skin, motion, font, material = 'solid', sample, paused, summary:s } = state;
+  applyHue(skin);
   Object.assign(document.documentElement.dataset,{view,theme,skin,motion,font,material});
   el('content').hidden = !s;
   el('empty').hidden = !!s;

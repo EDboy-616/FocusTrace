@@ -106,8 +106,8 @@ const workspace = (() => {
     pendingScroll = null;
   }
   // 顶栏切页沿用统计范围。正文里的跳转仍由 go 带上目标记录。
-  function resetSelection({ page, period, anchor } = state) {
-    state = { page, period, date: anchor, anchor, key: '', hour: null, focus: null };
+  function resetSelection({ page, period, anchor, date = anchor } = state) {
+    state = { page, period, date, anchor, key: '', hour: null, focus: null };
     day = currentDate = state.date;
     pendingScroll = null;
     pickers.close();
@@ -124,7 +124,8 @@ const workspace = (() => {
   function startPage(page) {
     // 包括从设置点回正在看的页面，不重置正在读的记录。
     if (page === state.page) return;
-    resetSelection();
+    // 同一统计区间内保留点选日。顶栏总览仍显示区间基准日，“当天总览”直接进入点选日。
+    resetSelection({ ...state, date: page === 'overview' ? state.anchor : state.date });
     return go(page);
   }
   function go(page, changes = {}) {
@@ -302,6 +303,7 @@ const workspace = (() => {
     }
     if (root.dataset.view !== view) {
       root.dataset.view = view;
+      appearance.viewChanged();
       const chosen = $('#themeList [data-view="' + view + '"]');
       const label = chosen.querySelector('strong');
       $('#themeToggle').innerHTML = chosen.querySelector('svg').outerHTML + label.outerHTML;
@@ -348,8 +350,7 @@ const workspace = (() => {
     panel.setAttribute('aria-label', pages[page]);
     $('#sourceLabel').dataset.source = sample ? 'sample' : problem || (sync?.ok === false && sync.automatic !== false) ? 'offline' : 'local';
     $('#sourceLabel').textContent = sample ? '示例数据' : problem ? '未连接' : '本机记录';
-    $('#status').textContent = syncCaption(sync, problem);
-    $('#sourceLabel').title = $('#status').textContent;
+    showSyncStatus(sync, problem);
   }
 
   // 每次切换范围都会取消原请求。只有同一份无标题快照才允许复用。
@@ -516,19 +517,20 @@ const workspace = (() => {
     remember();
     render('local', action);
   }
-  function detailLinks(rows, source) {
+  function detailLinks(rows, source, filtered = rows) {
     const date = source.date || currentDate;
-    const key = rows.length && rows.every((r) => r.key === rows[0].key) ? rows[0].key : '';
-    const first = rows[0];
-    $('#detailApp').hidden = !key;
-    $('#detailReview').hidden = !first;
+    const first = filtered[0];
+    const key = first && filtered.every(r => r.key === first.key) ? first.key : '';
+    // 搜索时保留操作区的原始宽高，避免按钮增减或换行带动输入框。
+    $('#detailApp').hidden = !rows.length || !rows.every(r => r.key === rows[0].key);
+    $('#detailApp').disabled = $('#detailReview').disabled = !first;
     $('#detailReview').textContent = rows.length > 1 ? '从首条回看' : '回看前后记录';
     function leave(page, focus) {
       for (const d of document.querySelectorAll('dialog[open]')) d.close();
       go(page, { date, key, focus });
     }
     $('#detailApp').onclick = () => leave('apps', null);
-    $('#detailReview').onclick = () =>
+    $('#detailReview').onclick = !first ? null : () =>
       leave('review', {
         at: first.s,
         from: first.s,

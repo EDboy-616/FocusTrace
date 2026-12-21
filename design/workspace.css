@@ -382,7 +382,7 @@ main > .page {
   padding-block: .55rem;
   border-top: 0;
 }
-.page > footer > :last-child { margin-left: auto; }
+.page > footer:has(#status:empty):has(#retryDate[hidden]) { display: none; }
 #retryDate { padding-block: 0; }
 @media (max-height: 800px) {
   .page .toolbar { padding-block: .58rem; }

@@ -3,7 +3,7 @@
 // 同一列的累计边界使用相同的缓动比例，保证各层不会穿插。点选按原始时间桶裁剪。
 const overview = (() => {
   let bins = [];
-  let peak = 0, latest = 0, home = 0, current = -1;
+  let peak = 0, peakCount = 0, latest = 0, home = 0, current = -1;
   let lastContext = '', previewing = false;
   const screen = document.getElementById('screen');
   const label = (bin) => clock(bin.from) + ' – ' + clock(bin.to);
@@ -113,7 +113,8 @@ const overview = (() => {
     const list = rank(bin.rows);
     const live = liveMinute != null;
     const heading = current === home ? (live ? '当前时段' : '最新记录')
-      : current === latest ? '最新记录' : current === peak ? '用时最多的格' : '所选时段';
+      : current === peak ? `最忙的 ${step} 分钟${peakCount > 1 ? ' · ' + peakCount + ' 段并列' : ''}`
+      : current === latest ? '最新记录' : '所选时段';
     const until = dayCompare.confirmedEnd(data);
     const waiting = live && current === home && (until == null || until <= bin.from);
     const amount = bin.value ? exactDuration(bin.value) : waiting ? '等待同步' : '暂无记录';
@@ -135,7 +136,7 @@ const overview = (() => {
       <div class="tideList">${rows || recent}</div>
       <div class="tideActions">${home !== current
         ? `<button class="link" data-tide-reset>${live ? '回到现在' : '回到最新'}</button>`
-        : peak !== home ? `<button class="link" data-tide-peak title="定位用时最多的 ${step} 分钟格">查看高峰格</button>` : ''}
+        : peak !== home ? `<button class="link" data-tide-peak title="按图表时段统计，并列时定位到最早一段">最忙的 ${step} 分钟</button>` : ''}
       ${bin.value ? '<button class="link forward" data-tide-open>时段明细</button>' : ''}</div>`;
   }
 
@@ -259,6 +260,7 @@ const overview = (() => {
     previewing = false;
     bins = calculate();
     peak = bins.reduce((top, b, i) => (b.value > bins[top].value ? i : top), 0);
+    peakCount = bins.filter(bin => bin.value === bins[peak].value).length;
     latest = bins.findLastIndex((bin) => bin.value > 0);
     const now = liveMinute == null ? -1 : bins.findIndex(({ from, to }) => from <= liveMinute && liveMinute < to);
     home = now < 0 ? latest : now;
@@ -287,7 +289,7 @@ const overview = (() => {
             <button class="tideLeader" data-app="0" title="最常用 · ${esc(name(lead.key))} · ${exactDuration(lead.m)}" aria-haspopup="dialog">
               ${icon(lead.key)}<strong>${esc(name(lead.key))}</strong><span>${duration(lead.m)}</span><em>${lead.pct}</em>
             </button>
-            ${overviewDeltas.peakButton(hour)}
+            ${overviewDeltas.peakButton(hour, '整点高峰')}
           </div>
           ${chart([lead, ...others], hour)}
         </div>

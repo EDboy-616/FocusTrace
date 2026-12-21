@@ -16,17 +16,16 @@
   message.after(Object.assign(document.createElement('div'), {id:'awOptions'}));
   const options = $('#awOptions');
   options.innerHTML = `
-    <div class="option" id="pauseRow"><span>同步管理<small>暂停导入，ActivityWatch 仍可记录。</small></span>
-      <button class="settingAction" id="awPause">暂停同步</button></div>
+    <div class="option" id="pauseRow"><span>同步管理</span>
+      <button class="settingAction" id="awPause" title="暂停同步后，ActivityWatch 仍可记录">暂停同步</button></div>
     <details class="subSettings" id="awAdvanced"><summary>读取权限与连接详情</summary>
       <p class="settingNote" id="awInfo"></p>
       <div class="settingActions">
         <button class="settingAction" id="awCheck">重新检测</button>
         <button class="settingAction" id="awInstall" hidden>安装 ActivityWatch</button>
         <button class="settingAction" id="awOfficial">官方安装页 ↗</button>
-        <button class="settingAction" id="awAccess">收回读取权限</button>
+        <button class="settingAction" id="awAccess" title="收回权限后保留已存记录，重新授权时可能补读期间的活动">收回读取权限</button>
       </div>
-      <p class="settingNote">收回权限后保留已存记录。重新授权时可能补读期间的活动。</p>
       <details><summary>怎样停止记录？</summary>
         <p class="settingNote" id="awStopHint"></p>
       </details>
@@ -38,7 +37,6 @@
   const frequency = $('#automatic').closest('label').firstElementChild;
   frequency.append($('#nextSync'));
   $('#serviceOptions .serviceGroup').remove();
-  $('#includeEstimates').closest('label').querySelector('small').textContent = '补算同一应用内不超过 1.5 秒的采样间隔。';
   const confirm = document.createElement('div');
   confirm.className = 'awConfirm';
   confirm.hidden = true;
@@ -110,7 +108,7 @@
     action = key;
     meter.textContent = text;
     meter.toggleAttribute('data-offline',mode !== 'live');
-    time.textContent = sample ? '离线示例' : sync?.at ? '已确认至 '+stamp(sync.at) : '尚无确认记录';
+    time.textContent = sample ? '' : sync?.at ? '已确认至 '+stamp(sync.at) : '尚无确认记录';
     $('#awName').textContent = sample || s?.paused ? 'FocusTrace' : 'ActivityWatch';
     button.hidden = false;
     button.disabled = busy || !!pending || key==='wait' || (key==='sync' && s?.syncing);

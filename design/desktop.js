@@ -5,7 +5,7 @@
   const panel = document.createElement('div');
   panel.className = 'traySettings';
   panel.innerHTML = `<div class="serviceGroup"><h3>窗口与内存</h3></div>
-    <label class="option"><span>关闭窗口后保留托盘图标<small id="trayHint"></small></span>
+    <label class="option"><span>关闭窗口后保留托盘图标</span>
     <input id="retainTray" type="checkbox" role="switch" disabled></label>
     <div class="option memoryChoice" id="exitOption">
       <label for="exitModeTrigger">退出 FocusTrace 时</label>
@@ -15,7 +15,7 @@
         <option value="stop">停止记录</option>
         <option value="linked">随应用启停</option>
       </select>
-      <small id="exitHint" hidden>下次打开时自动恢复记录。登录启动设置不变。</small>
+      <small id="exitHint" hidden></small>
     </div>
     <div class="option memoryChoice">
       <label for="trayMemoryTrigger">快速重开</label>
@@ -33,7 +33,7 @@
   $('#exitOption').hidden = !api.prototype;
   const login = document.createElement('div');
   login.className = 'option';
-  login.innerHTML = `<div><label for="desktopStartup">登录 Windows 后启动 FocusTrace</label>
+  login.innerHTML = `<div><label for="desktopStartup" title="登录后只显示托盘图标">登录 Windows 后启动 FocusTrace</label>
     <small id="loginHint" role="status">正在读取启动项…</small></div>
     <div class="loginControls">
       <button type="button" class="settingAction" id="retryLogin" hidden>重试</button>
@@ -63,7 +63,7 @@
       }
       if (writing && knownLogin !== value) throw Error('startup');
       retry.hidden = true;
-      hint.textContent = knownLogin ? '已开启。登录后只显示托盘图标。' : '已关闭。可手动打开 FocusTrace。';
+      hint.textContent = '';
     } catch {
       retryValue = value;
       retry.hidden = false;
@@ -92,22 +92,19 @@
   const root = document.documentElement;
   let linked = false;
   function reflect() {
-    $('#trayHint').textContent = retain.checked
-      ? '单击看速览，双击打开主窗口。'
-      : '关闭窗口就退出 FocusTrace。最小化不受影响。';
+    retain.title = retain.checked ? '单击看速览，双击打开主窗口' : '关闭窗口即退出 FocusTrace';
     memory.disabled = retain.disabled || !retain.checked;
     pickers.sync(memory);
     pickers.sync(exitMode);
     const hint = $('#exitHint');
-    hint.textContent = exitMode.value === 'linked'
-      ? linked ? 'ActivityWatch 正随 FocusTrace 运行。退出即停止记录。'
-        : '下次打开时自动启动，仅显示 FocusTrace 托盘。已独立运行的 ActivityWatch 保留原图标。'
-      : linked ? '本次退出会停止记录，新选项下次打开时生效。'
-      : exitMode.value === 'stop' ? '下次打开时自动恢复记录。登录启动设置不变。' : '';
+    hint.textContent = linked && exitMode.value !== 'linked' ? '本次退出会停止记录，新选项下次打开时生效。' : '';
+    $('#exitModeTrigger').title = exitMode.value === 'linked'
+      ? 'ActivityWatch 随 FocusTrace 启停，退出即停止记录'
+      : exitMode.value === 'stop' ? '下次打开时自动恢复记录' : '';
     hint.hidden = !hint.textContent;
     $('#trayMemoryTrigger').setAttribute('aria-describedby','memoryHint');
     $('#memoryHint').textContent = !retain.checked ? '保留图标后才能使用快速重开。'
-      : '保留窗口能更快打开 FocusTrace，但会多占一点内存。';
+      : '';
   }
   reflect();
   let seq = 0;
@@ -127,7 +124,7 @@
     saver.checked = result.data.saver;
     $('#saverHint').textContent = result.data.restart
       ? '从托盘退出再打开 FocusTrace，设置就会生效。'
-      : '重启 FocusTrace 后生效。开启后速览不透明，动画可能不够流畅。';
+      : '';
     reflect();
   }
   panel.onchange = () => { reflect(); publish(true); };

@@ -24,7 +24,8 @@ test('正文跳转和重选当前页保留记录定位，切到其他页才清�
   for (const page of ['trends', 'apps', 'review']) {
     const next = run(`tab('${page}')`);
     assert.equal(next.page, page);
-    assert.equal(next.date, target.anchor);
+    assert.equal(next.date, target.date);
+    assert.equal(next.anchor, target.anchor);
     assert.equal(next.key, '');
     assert.equal(next.focus, null);
     assert.equal(next.part, 4);

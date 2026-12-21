@@ -11,9 +11,8 @@
   const local = window.timeTrace?.mode === 'local';
   if (local) {
     const background = $('#background').closest('label');
-    background.querySelector('small').textContent = '窗口最小化或隐藏到托盘后，仍按上面的间隔同步。';
     background.insertAdjacentHTML('afterend', '<label class="option" hidden>' +
-      '<span>用电池时也在后台同步<small>关闭后，使用电池时只在查看记录时自动同步。</small></span>' +
+      '<span>用电池时也在后台同步</span>' +
       '<input type="checkbox" role="switch" id="desktopBattery" disabled></label>');
     $('#desktopBattery').onchange = e => change('battery',e.target.checked);
     $('#taskState').closest('.serviceGroup').hidden = true;
@@ -104,23 +103,20 @@
       $('#serviceState').textContent = sample ? '示例模式' : loading ? '正在查看同步状态' :
         !available ? (local ? '暂时读不到本机记录' : '未连接到 FocusTrace') :
         status.paused ? '同步已暂停' : status.syncing ? '正在同步' : local ? '本机记录' : '已连接到 FocusTrace';
-      $('#serviceTime').textContent = sampleOnly ? '当前版本只展示示例，不会读取本机记录。' :
-        sample ? '切换到本机记录后，可以设置自动同步。' :
+      $('#serviceTime').textContent = sample ? '' :
         !available ? (loading ? '' : local ? '请稍后刷新再试。' : '请先启动 FocusTrace，再刷新。') :
         status.paused ? 'ActivityWatch 仍在采集。右键单击托盘图标，选择「恢复同步」后可补入记录。' :
         (sync.ok === false ? '上次同步未完成' : sync.at ? '记录更新到 ' + clockText(sync.at) : '暂无同步记录');
     }
     if (window.timeTrace?.desktop && $('#backgroundSettings')) {
+      $('#powerSection').hidden = sample || !!available && !status.automatic;
       $('#backgroundOptions').hidden = !available || !status.automatic;
-      $('#powerHint').textContent = sample ? '正在查看示例数据，后台同步已停用。' :
-        !available ? (loading ? '正在读取电源策略…' : '暂时无法读取同步策略。') :
-        !status.automatic ? '在「数据与同步」开启自动同步后，可设置后台和电池策略。' :
-        status.paused ? '同步已暂停。可从托盘菜单恢复。' :
-        status.onBattery ? '当前使用电池供电。' : '当前已接通电源。';
+      $('#powerHint').textContent = !available ? (loading ? '正在读取电源策略…' : '暂时无法读取同步策略。') :
+        status.paused ? '同步已暂停' : '';
       $('#powerMessage').textContent = message.textContent;
     }
     if (!available) return;
-    $('#nextSync').textContent = status.paused ? '已暂停' : !status.automatic ? '仅手动同步' : status.syncing ? '' :
+    $('#nextSync').textContent = status.paused ? '已暂停' : !status.automatic || status.syncing ? '' :
       local && status.background && status.onBattery && !status.battery ? '电池供电，仅查看时同步' :
       !status.background ? '查看记录时同步' :
       status.next > Date.now() ? '下次 ' + clockText(status.next) : '等待同步';
@@ -143,11 +139,10 @@
     $('#startupNote').textContent = loading ? '正在读取 Windows 启动设置…' :
       taskError ? (errors[taskError] || errors.unavailable) +
         (task ? '上次确认' + (task.startup ? '已开启。' : '已关闭。') : '') :
-      task?.exists === false ? '开启后，登录此账户就会自动启动 FocusTrace。' :
-      '关闭后下次登录不再自动启动，FocusTrace 现在仍会运行。';
+      '';
     $('#startup').hidden = !task;
     $('#taskOptions').hidden = !task?.exists;
-    $('#limitNote').textContent = task?.unlimited ? '关闭后，连续运行 72 小时会停止。' :
+    $('#limitNote').textContent = task?.unlimited ? '' :
       '当前最多连续运行 ' + (task?.hours ?? 72) + ' 小时。';
     for (const key of taskKeys) setSwitch(key, task?.[key], locked || !task || !!taskError);
   }

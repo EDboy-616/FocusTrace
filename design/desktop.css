@@ -167,7 +167,7 @@ html:has(dialog:modal) body { scrollbar-gutter: auto; }
 }
 
 /* v0.6 备份列表与内联恢复确认。 */
-#dbLocation summary { font-size:var(--small); color:var(--accent); cursor:pointer; width:fit-content; }
+#dbLocation summary { display:flex; align-items:center; gap:.4rem; font-size:var(--small); color:var(--accent); cursor:pointer; width:fit-content; }
 #settings #privacySettings:not([hidden]) { display:flex; flex-direction:column; }
 #settings #privacySettings > :not(.backupList) { flex:none; }
 #settings .backupList {
@@ -241,7 +241,7 @@ html:has(dialog:modal) body { scrollbar-gutter: auto; }
 #settings #awOptions { margin-top:.5rem; }
 #settings #awOptions .option { min-height:3.65rem; }
 #settings #awOptions #nextSync { display:block; font-size:var(--caption); color:var(--muted); margin-top:.15rem; }
-#settings #serviceMessage:empty { display:none; }
+#settings #awOptions #nextSync:empty, #settings #serviceMessage:empty { display:none; }
 #settings #diagnostics { line-height:1.65; }
 #settings #backgroundSettings > .serviceGroup:first-child { margin-bottom:0; }
 #awToggle[aria-expanded=true] > span { rotate:225deg; }

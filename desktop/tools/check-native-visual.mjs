@@ -315,7 +315,7 @@ async function check(version, baseline) {
   }
 }
 await check('0.4.0',true);
-await check('0.8.4',false);
+await check('0.8.5',false);
 assert.ok(results.length && results.length === reference.size);
 console.table(results);
 console.log(results.length * 2, '个画面对照通过。Pixels 列为各画面逐像素差异数。');

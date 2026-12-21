@@ -90,7 +90,7 @@ try {
   console.log('回收主窗口后，速览跟随 Electron 系统主题模拟切换通过');
 } finally { await a.close(); }
 
-const b=await chromium.launch();
+const b=await chromium.launch({executablePath:process.env.PREVIEW_BROWSER});
 try {
   const p=await b.newPage();
   const normal = fixtures.example();

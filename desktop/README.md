@@ -1,6 +1,10 @@
-# FocusTrace Windows 桌面版 v0.8.4
+# FocusTrace Windows 桌面版 v0.8.5
 
-安装包为 `dist/candidate/v0.8.4/installer/FocusTrace-Setup-0.8.4-win-x64.exe`，适用于 Windows x64，未签名。使用一个安装包即可。运行不要求另装 Node、PowerShell 或编译工具。
+安装包为 `dist/candidate/v0.8.5/installer/FocusTrace-Setup-0.8.5-win-x64.exe`，适用于 Windows x64，未签名。使用一个安装包即可。运行不要求另装 Node、PowerShell 或编译工具。
+
+## 四主题与外观
+
+在「设置 → 外观与显示」点击或拖动色轴可统一四套主题的强调色。每次点「随机」重新为潮汐、手札、星轨、日轮各选一个色相。顶栏和设置页都支持从点击位置向外展开的明暗切换。系统或应用开启「减少动态效果」时直接切换。
 
 ## 首次使用
 

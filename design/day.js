@@ -317,10 +317,10 @@ function prepare() {
   }
   const match = dayCompare.match(data, previousDay, ranges, wallRange);
   const reference = dayRows(previousDay);
-  if (current.overlap || reference.overlap) $('#status').textContent += ' · 重叠时间只计入较晚开始的应用';
+  if (current.overlap || reference.overlap) $('#sourceLabel').title += ' · 重叠时间只计入较晚开始的应用';
   const prior = byRange(reference.combined, match.ranges);
   if (coverage?.enabled && coverage.estimatedMs)
-    $('#status').textContent += ' · 含估算 ' + exactDuration(coverage.estimatedMs / 60000);
+    $('#sourceLabel').title += ' · 含估算 ' + exactDuration(coverage.estimatedMs / 60000);
   const reason =
     until === null
       ? '还不知道记录更新到了何时，暂时无法比较'
@@ -481,7 +481,7 @@ function syncPlan(sync) {
   return (sync.background === false ? '打开时每 ' : '每 ') + (sync.minutes ?? 5) + ' 分钟同步';
 }
 function syncCaption(sync, disconnected) {
-  if (sample) return '仅供预览';
+  if (sample) return '';
   const stamp = sync?.at && new Date(sync.at);
   const synced = stamp && Number.isFinite(+stamp)
     ? (dateKey(stamp) === today() ? '' : dateKey(stamp) + ' ') + stamp.toTimeString().slice(0, 5)
@@ -496,18 +496,23 @@ function syncCaption(sync, disconnected) {
   else if (sync.pending) parts.push('最近几条记录还在核对');
   return parts.join(' · ');
 }
+function showSyncStatus(sync, disconnected) {
+  const caption = syncCaption(sync, disconnected);
+  $('#sourceLabel').title = caption;
+  $('#status').textContent = disconnected || sync?.missing || sync?.ok === false ? caption : '';
+}
 function updateStatus() {
   const sourceLabel = $('#sourceLabel');
   sourceLabel.dataset.source = sample ? 'sample' : !offline && (data?.sync?.ok || data?.sync?.automatic === false) ? 'local' : 'offline';
   sourceLabel.textContent = sample ? '示例数据' : offline ? (data ? '离线记录' : '未连接') : '本机记录';
-  const status = $('#status');
-  status.textContent = invalidDate ? '日期或时区无效' : syncCaption(data?.sync, offline);
-  if (data && timeline.repeated) status.textContent += ' · 拨慢时钟后，¹ 和 ² 区分首次和再次出现的时刻';
+  showSyncStatus(data?.sync, offline);
+  if (invalidDate) $('#status').textContent = '日期或时区无效';
+  if (data && timeline.repeated) sourceLabel.title += ' · 拨慢时钟后，¹ 和 ² 区分首次和再次出现的时刻';
   const zoneHint = data?.timeZone
     ? '本地时区 ' + data.timeZone + ' · 当天共 ' + exactDuration(timeline.dayMinutes)
     : '';
   $('#calendar').title = zoneHint;
-  sourceLabel.title = [status.textContent, zoneHint].filter(Boolean).join(' · ');
+  sourceLabel.title = [sourceLabel.title, zoneHint].filter(Boolean).join(' · ');
 }
 // 空白页沿用当前主题的标记。没有可比较的数据时不重复绘制空表格和坐标轴。
 function blankState(headline, note = '', action = '') {
@@ -664,7 +669,7 @@ async function loadDay(reason = 'load') {
   if (!silent) {
     if (hold) {
       // 标题与图形一起保留，慢请求也只在页脚提示，不清空旧内容。
-      $('#status').textContent = syncCaption(data.sync, offline);
+      $('#status').textContent = '';
       loading = setTimeout(() => {
         if (id === request && calendarRead === id) $('#status').textContent = '正在读取 ' + day + ' 的记录…';
       }, 220);
@@ -801,6 +806,7 @@ function drawPopup(keepPosition = false) {
     ? ranges.some(([s, e]) => r.s < e && r.e > s)
     : (name(r.key) + ' ' + r.key + ' ' + popupClock.label(r.s, 'seconds') + ' ' + (r.title || ''))
         .toLowerCase().includes(needle));
+  workspace.detailLinks(popup, popupDay, filtered);
   const subtotal = needle && total(filtered);
   const estimated = !needle && filtered.filter((r) => r.estimated).length;
   const longest = container.classList.contains('sameApp')
@@ -893,7 +899,6 @@ function openDetails(rows, title, source = data) {
   popupDay = source;
   popupClock = source === data ? timeline : dayClock(source);
   popup = rows.map((r) => ({ ...r }));
-  workspace.detailLinks(popup, source);
   $('#titles').checked = false;
   $('#privacy').hidden = sample || rows.every((row) => row.estimated);
   const extra = total(rows.filter((row) => row.estimated));

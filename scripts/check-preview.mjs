@@ -41,10 +41,26 @@ try {
       const outside = selected && (box(selected).top<0 || box(selected).bottom>innerHeight);
       const wide = Math.max(0,main.scrollWidth-main.clientWidth,document.documentElement.scrollWidth-document.documentElement.clientWidth);
       const overflow = main.scrollHeight-main.clientHeight;
+      // 固定示例日。检查可见文字和控件位置，阅读速度、视觉主次另做体验评审。
+      const missing = [];
+      if (content.id === 'screen') {
+        const leader = document.documentElement.dataset.view === 'c' ? '#orbitApp0' : '[data-app="0"]';
+        for (const [selector, expected] of [
+          ['[data-total]', '4小时36分'], [leader, 'WPS文字'], ['[data-peak-from]', '14:00–15:00'],
+        ]) {
+          const el = content.querySelector(selector);
+          const rect = el?.getBoundingClientRect();
+          if (!el?.innerText.replace(/\s/g,'').includes(expected) ||
+              rect.top < 0 || rect.bottom > innerHeight || rect.left < 0 || rect.right > innerWidth ||
+              !el.contains(document.elementFromPoint(rect.x + rect.width/2, rect.y + rect.height/2))) {
+            missing.push(expected);
+          }
+        }
+      }
       const numbers = [...content.querySelectorAll('section,aside,article,div')].filter(n =>
         !n.hidden && n.offsetHeight>130 && n.offsetWidth>185 && typeof n.className==='string' && n.className
       ).slice(0,18).map(n=>n.className.split(' ')[0]+' '+Math.round(box(n).top)+'+'+n.offsetHeight);
-      return {nav,body,wide,overflow,outside,stage:getComputedStyle(content).getPropertyValue('--page-trim'),numbers};
+      return {nav,body,wide,overflow,outside,missing,stage:getComputedStyle(content).getPropertyValue('--page-trim'),numbers};
     });
     console.log(skinCSS?'浏览器 + 桌面样式':'浏览器', '总览 / 趋势 / 应用 / 回看');
     for(const view of views) {
@@ -58,7 +74,7 @@ try {
           const r = await inspect();
           const id=[skinCSS?'preview+css':'preview',view,name,width].join('/');
           results[i].push(r.overflow);
-          if(r.wide>1||Math.abs(r.nav)>2||Math.abs(r.body)>2||(width>=1280&&(r.overflow>1||r.outside))) issues.push([id,r]);
+          if(r.missing.length||r.wide>1||Math.abs(r.nav)>2||Math.abs(r.body)>2||(width>=1280&&(r.overflow>1||r.outside))) issues.push([id,r]);
           if(diagnostics && !skinCSS && i===0) console.log(id,r.numbers.join(', '));
         }
       }

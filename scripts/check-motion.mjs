@@ -78,11 +78,124 @@ async function palette() {
     }
     return seen;
   });
-  for (let i = 0; i < 12; i += 3) assert.equal(new Set(draws.slice(i, i + 4)).size, 4);
+  for (let i = 1; i < draws.length; i++) assert.notEqual(draws[i], draws[i-1]);
   await page.reload();
   await page.waitForSelector('#screen [data-total]');
   assert.equal(await page.getAttribute('html', 'data-skin'), draws.at(-1));
-  console.log('32 组配色、连续随机及刷新保留通过');
+  await click('#settingsButton');
+  const cards = () => page.locator('#settings [data-view]').evaluateAll(buttons =>
+    buttons.map(b => [b.dataset.palette, getComputedStyle(b.querySelector('svg')).color]));
+  const first = await cards();
+  assert.equal(new Set(first.map(([, color]) => color)).size, 4);
+  await click('input[name=skin]:not(:checked) + span');
+  assert.equal(new Set((await cards()).map(([, color]) => color)).size, 1);
+  await click('#randomSkin');
+  const second = await cards();
+  assert.ok(await page.locator('#randomSkin').evaluate(button => {
+    const css = getComputedStyle(button);
+    return button.matches(':hover') && css.color !== css.backgroundColor;
+  }), '随机按钮悬停时文字必须可见');
+  assert.equal(new Set(second.map(([, color]) => color)).size, 4);
+  for (const [i, view] of [...views].entries()) {
+    assert.notEqual(second[i][0], first[i][0], view);
+    await click('#settings [data-view=' + view + ']');
+    assert.equal(await page.getAttribute('html', 'data-skin'), second[i][0]);
+    assert.equal('h' + await page.inputValue('#accentHue'), second[i][0]);
+    assert.equal(await page.locator('#hueMarks i').count(), 3);
+  }
+  await page.reload();
+  await click('#settingsButton');
+  assert.deepEqual(await cards(), second);
+  const axis = page.locator('#accentHue');
+  await axis.press('Home');
+  const box = await axis.boundingBox();
+  const y = box.y + box.height/2;
+  await page.mouse.click(box.x + box.width/2, y);
+  assert.ok(Math.abs((await axis.inputValue()) - 180) < 3);
+  const pinned = await page.getAttribute('html','data-skin');
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width*.8, y);
+  await page.mouse.move(box.x + box.width/2, y);
+  await page.mouse.up();
+  assert.equal(await page.locator('html[data-preview-hue]').count(), 0);
+  assert.equal(await page.getAttribute('html','data-skin'), pinned);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width*.8, y, {steps: 8});
+  assert.equal(await page.getAttribute('html','data-skin'), pinned);
+  assert.ok(await page.locator('html[data-preview-hue]').count());
+  assert.equal(new Set((await cards()).map(([, color]) => color)).size, 1);
+  await page.mouse.up();
+  const value = await axis.inputValue();
+  assert.ok(Number(value) > 270);
+  assert.equal(await page.getAttribute('html', 'data-skin'), 'h'+value);
+  assert.equal(await page.locator('#hueMarks i').count(), 0);
+  await axis.press('Home');
+  assert.equal(await axis.inputValue(), '0');
+  await axis.press('End');
+  await axis.press('ArrowLeft');
+  assert.equal(await page.getAttribute('html','data-skin'), 'h358');
+  await page.reload();
+  await click('#settingsButton');
+  assert.equal(await axis.inputValue(), '358');
+  await click('#randomSkin');
+  assert.equal(await page.locator('#hueMarks i').count(), 3);
+  assert.ok((await cards()).every(([color],i) => color !== second[i][0]));
+  await click('#closeSettings');
+  console.log('32 组预设配色、色轴点击与拖动、键盘、连续随机、手选后重新随机及刷新保留通过');
+}
+
+async function schemeReveal() {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  for (const [menu, control, scheme] of [
+    ['#settingsButton', '#settings [data-scheme=light]', 'light'],
+    ['#lightToggle', '#lightList [value=dark] + span', 'dark'],
+  ]) {
+    await click(menu);
+    const target = page.locator(control);
+    await target.evaluate(el => el.addEventListener('click', e => {
+      window.clicked = [e.clientX, e.clientY];
+    }, {once:true}));
+    await target.click({ position:{ x:13, y:12 } });
+    await page.waitForFunction(() => document.getAnimations().some(a => a.animationName === 'scheme-reveal'));
+    const result = await page.evaluate(() => {
+      const [x,y] = window.clicked;
+      const radius = Math.ceil(Math.hypot(Math.max(x, innerWidth-x), Math.max(y, innerHeight-y)));
+      const animation = document.getAnimations().find(a => a.animationName === 'scheme-reveal');
+      animation.pause();
+      const sample = fraction => {
+        animation.currentTime = animation.effect.getTiming().duration * fraction;
+        const css = getComputedStyle(root, '::view-transition-old(root)');
+        return parseFloat(css.getPropertyValue('--scheme-cutout'));
+      };
+      const radii = [sample(0), sample(.999), sample(.4)];
+      const mask = getComputedStyle(root, '::view-transition-old(root)').maskImage;
+      return { theme:root.dataset.theme, radii, radius, mask, center:'circle at '+x+'px '+y+'px' };
+    });
+    assert.equal(result.theme, scheme);
+    assert.ok(result.mask.includes(result.center));
+    const [start, end, mid] = result.radii;
+    assert.ok(start === 0 && Math.abs(end - result.radius) < .1 && mid > 0 && mid < end);
+    if (menu === '#settingsButton') {
+      // 真正的指针点击，防止快照拦下动画期间的下一次选色。
+      const box = await page.locator('#randomSkin').boundingBox();
+      const before = await page.getAttribute('html', 'data-skin');
+      await page.mouse.click(box.x + box.width/2, box.y + box.height/2);
+      assert.notEqual(await page.getAttribute('html', 'data-skin'), before);
+    }
+    await page.evaluate(() => document.getAnimations().find(a => a.animationName === 'scheme-reveal').play());
+    await page.waitForSelector('html:not([data-scheme-change])');
+    if (menu === '#settingsButton') await click('#closeSettings');
+  }
+  await click('#settingsButton');
+  await page.evaluate(() => {
+    for (const mode of ['light', 'dark', 'light']) $('#settings [data-scheme=' + mode + ']').click();
+  });
+  await page.waitForSelector('html[data-theme=light]:not([data-scheme-change])');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await click('#settings [data-scheme=dark]');
+  assert.equal(await page.locator('html[data-theme=dark]:not([data-scheme-change])').count(), 1);
+  await click('#closeSettings');
+  console.log('明暗扩散的点击坐标、最远角覆盖、连按和减少动态效果通过');
 }
 
 async function transitions(reduce) {
@@ -254,6 +367,7 @@ async function delayedCalendar() {
 try {
   await page.goto(new URL('../design/today-v4.html?demo', import.meta.url).href);
   await palette();
+  await schemeReveal();
   await transitions(false);
   await transitions(true);
   await inputFeedback();

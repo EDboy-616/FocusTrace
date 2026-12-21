@@ -76,6 +76,32 @@
   --c3: #ffa278;
 }
 
+/* 同一色相在两种明暗模式下保持各自的明度。速览和主窗口共用这些变量。 */
+:root:is([data-skin^='h'], [data-preview-hue]) {
+  --stage-accent: oklch(81% .145 var(--hue));
+  --accent: oklch(48% .16 var(--hue));
+  --canvas: oklch(98% .009 var(--hue));
+  --ink: oklch(23% .027 var(--hue));
+  --muted: oklch(47% .025 var(--hue));
+  --line: oklch(90% .017 var(--hue));
+  --soft: oklch(95% .018 var(--hue));
+  --hover: oklch(96.5% .013 var(--hue));
+  --c0: var(--accent);
+  --c1: oklch(76% .133 calc(var(--hue) + 55));
+  --c2: oklch(71% .144 calc(var(--hue) - 68));
+  --c3: oklch(80% .145 calc(var(--hue) + 163));
+}
+:root[data-theme='dark']:is([data-skin^='h'], [data-preview-hue]) {
+  --accent: var(--stage-accent);
+  --bg: oklch(24% .018 var(--hue));
+  --canvas: oklch(19% .013 var(--hue));
+  --ink: oklch(97% .008 var(--hue));
+  --muted: oklch(78% .026 var(--hue));
+  --line: oklch(36% .024 var(--hue));
+  --soft: oklch(30% .025 var(--hue));
+  --hover: oklch(27% .023 var(--hue));
+  --c1: oklch(66% .115 calc(var(--hue) + 55));
+}
 :root[data-font='small'] { font-size: 14px; }
 :root[data-font='large'] { font-size: 18px; }
 :root[data-font='xl'] { font-size: 20px; }

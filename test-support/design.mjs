@@ -38,7 +38,7 @@ export function preview({ defer = [] } = {}) {
   }
   const context = createContext({
     document: {
-      documentElement: { dataset: {} },
+      documentElement: { dataset: {}, style: { setProperty() {} } },
       getElementById: (id) => field('#' + id),
       querySelector: field,
       addEventListener() {},
@@ -64,7 +64,7 @@ export function preview({ defer = [] } = {}) {
 export function navigationPreview({ defer, setup } = {}) {
   const run = preview({ defer });
   run(`
-    appearance.init = () => {};
+    appearance.init = appearance.viewChanged = () => {};
     const history = {
       replaceState(next, title, url) { this.state = next; location.href = url },
       pushState(next, title, url) { this.replaceState(next, title, url) }

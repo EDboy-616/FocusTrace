@@ -13,6 +13,7 @@ var tracks = (() => {
     return (name(app.key) + ' ' + app.key + '.exe').toLowerCase().includes(term.trim().toLowerCase());
   }
   function browser(app, term) {
+    const lead = apps[0];
     const options = apps
       .map(
         (a) => `
@@ -29,13 +30,18 @@ var tracks = (() => {
         <h2>应用 <span id="orbitCount">${term.trim() ? apps.filter((a) => matches(a, term)).length : apps.length}</span></h2>
         <label class="orbitField">
           <svg aria-hidden="true" viewBox="0 0 20 20"><circle cx="8" cy="8" r="5.7"/><path d="m12.4 12.4 4.7 4.7"/></svg>
-          <input id="orbitSearch" type="search" placeholder="搜索应用" aria-label="搜索应用" autocomplete="off" value="${esc(term)}">
+          <input id="orbitSearch" type="search" placeholder="搜索应用，回车查看首项" aria-label="搜索应用" autocomplete="off" value="${esc(term)}">
         </label>
       </div>
       <div class="orbitPane"><div class="orbitList">${options}
         <span class="orbitNoMatch" role="status">没有匹配的应用</span>
       </div></div>
-      <div class="orbitSummary">${overviewDeltas.peakButton()}</div>
+      <div class="orbitSummary">
+        <button class="orbitLeader" data-track="0" title="定位最常用应用 · ${esc(name(lead.key))}">
+          最常用 <strong class="orbitName">${esc(name(lead.key))}</strong><span>${duration(lead.m)}</span>
+        </button>
+        ${overviewDeltas.peakButton()}
+      </div>
     </aside>`;
   }
 
@@ -141,7 +147,7 @@ var tracks = (() => {
     const peak = overviewDeltas.peakHour(rows);
     return `<div class="orbitStats" aria-live="polite">
       <div class="orbitTitle">
-        <h2>${icon(app.key)}<span class="orbitName" title="${esc(name(app.key))}">${esc(name(app.key))}</span></h2>
+        <h2>${icon(app.key)}<span class="orbitName" title="${esc(name(app.key))}"><small>当前选中</small>${esc(name(app.key))}</span></h2>
         ${overviewDeltas.application(app)}
       </div>
       <button class="orbitTime" data-app="${app.index}" title="查看应用明细 · ${exactDuration(app.m)}" aria-haspopup="dialog">
@@ -252,6 +258,13 @@ var tracks = (() => {
     next.focus();
   });
   document.addEventListener('click', ({ target }) => {
+    if (target.closest('.orbitLeader, .orbitClear')) {
+      const search = $('#orbitSearch');
+      search.value = '';
+      search.dispatchEvent(new Event('input', { bubbles: true }));
+      if (target.closest('.orbitClear')) search.focus();
+      return;
+    }
     const hit = target.closest('[data-orbit-zoom],[data-orbit-hour],[data-orbit-slot],[data-orbit-longest],[data-orbit-latest]');
     if (!hit) return;
     const { orbitZoom, orbitHour, orbitSlot, orbitLongest, stop } = hit.dataset;
@@ -309,6 +322,10 @@ var tracks = (() => {
       <section class="orbitPanel" aria-label="应用使用轨迹">
         <div class="orbitHero">${dial(rows, hours, l, r)}${stats(app, rows)}</div>
         ${ruler(rows, l, r, start, end)}
+        <div class="orbitPrompt">
+          <span>选择一个应用，或按回车查看首项</span>
+          <button class="link orbitClear">清空搜索，返回${esc(name(app.key))}</button>
+        </div>
       </section>
     </div></div>`;
   };
