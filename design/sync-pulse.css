@@ -1,0 +1,76 @@
+/* 只接管本机同步栏，网页版保留 runtime.css 的连接提示。 */
+.serviceHead:has(> .pulseStream) {
+  display:block; padding:0; background:none; container:sync / inline-size;
+}
+.pulseStream {
+  --source:var(--accent); --result:light-dark(#008560,#55e3af);
+  --edge:clamp(32px,9cqw,41px);
+  display:grid; grid-template-columns:var(--edge) minmax(0,1fr) var(--edge);
+  align-items:center; padding:14px clamp(10px,4cqw,22px); border-radius:15px;
+  background:linear-gradient(108deg,color-mix(in srgb,var(--source) 8%,var(--bg)),
+    var(--hover) 50%,color-mix(in srgb,var(--result) 8%,var(--bg)));
+}
+.serviceHead .pulseStream canvas { display:block; width:100%; min-width:0; height:44px }
+.pulseStream:is([data-status=ready],[data-status=sample]) { --result:var(--muted) }
+.pulseStream:is([data-status=pause],[data-status=locked]) { --result:var(--muted); --source:var(--muted) }
+.pulseStream:is([data-status=pause],[data-status=sample],[data-status=locked],[data-status=down]) canvas {
+  filter:grayscale(.85); opacity:.54;
+}
+.pulseStream[data-status=issue] { --result:light-dark(#a46104,#ffc160) }
+.pulseStream[data-status=down] { --result:light-dark(#c7434b,#ff858a); --source:var(--muted) }
+.pulseIcon {
+  --beat:0; position:relative; display:grid; place-items:center;
+  width:var(--edge); aspect-ratio:1; border-radius:50%; color:var(--source);
+}
+.pulseIcon:last-child { color:var(--result) }
+.pulseIcon::before {
+  content:''; position:absolute; inset:0; border-radius:50%; background:currentColor;
+  opacity:calc(var(--beat)*.11); transform:scale(calc(1 + var(--beat)*.28));
+}
+.pulseIcon svg {
+  width:100%; height:100%; stroke:currentColor; fill:none;
+  stroke-width:2.65; stroke-linecap:round; stroke-linejoin:round; overflow:visible;
+  transform:scale(calc(1 + var(--beat)*.06));
+}
+.pulseIcon:last-child path { stroke-width:3.25 }
+.pulseStream:is([data-status=locked],[data-status=sample]) .pulseIcon:last-child path { stroke-width:2.35 }
+.pulseIcon:is(:hover,:focus-visible)::after {
+  content:attr(aria-label); position:absolute; top:calc(100% + 7px); padding:5px 10px;
+  font-size:var(--caption); white-space:nowrap; background:var(--ink); color:var(--bg);
+  box-shadow:0 3px 12px #0002; border-radius:7px; pointer-events:none; z-index:1;
+}
+.pulseIcon:first-child::after { left:-6px }
+.pulseIcon:last-child::after { right:-6px }
+
+.pulseControls {
+  display:flex; align-items:center; min-height:56px; padding-block:8px;
+  gap:clamp(6px,3.5cqw,14px); border-bottom:1px solid var(--line);
+}
+.pulseReadout { min-width:0; margin-right:auto; font-variant-numeric:tabular-nums }
+.pulseReadout #serviceState, #runtimeSettings .pulseReadout #serviceTime {
+  display:block; margin:0; min-width:0; color:var(--muted); text-align:left;
+  font-size:var(--small); font-weight:400; line-height:1.35; white-space:normal;
+}
+.pulseReadout #serviceState::before { display:none }
+.pulseControls #awPause, .pulseControls #syncNow {
+  flex:none; width:auto; justify-content:center; padding:7px 12px;
+  white-space:nowrap; font-size:var(--small); font-weight:550;
+}
+.pulseControls #awPause { border:0; background:none; padding-inline:0; color:var(--accent) }
+.pulseControls #awPause:hover:enabled { text-decoration:underline; text-underline-offset:4px }
+.pulseControls #syncNow {
+  color:var(--ink); border-color:var(--line); box-shadow:0 1px 3px #10203808;
+  min-width:7.3em;
+}
+.pulseControls #syncNow:hover:enabled { background:var(--hover); border-color:var(--accent) }
+@container sync (max-width:19rem) {
+  .pulseControls { gap:6px }
+  .pulseControls #syncNow { min-width:0; padding-inline:5px }
+  .pulseControls #syncNow svg { display:none }
+  .pulseReadout #serviceState, #runtimeSettings .pulseReadout #serviceTime { font-size:var(--caption) }
+}
+@container sync (max-width:13rem) {
+  .pulseStream { padding-block:8px }
+  .pulseControls { flex-wrap:wrap; justify-content:space-between; padding-block:4px; gap:2px }
+  .pulseReadout { flex-basis:100% }
+}

@@ -5,34 +5,66 @@
   const panel = $('#runtimeSettings'), sheet = $('#settings'), head = panel.querySelector('.serviceHead');
   const button = $('#syncNow'), label = button.querySelector('span'), message = $('#serviceMessage');
   const meter = $('#serviceState'), time = $('#serviceTime'), source = $('#sourceLabel');
-  const heading = document.createElement('div');
-  heading.className = 'serviceGroup';
-  heading.innerHTML = '<h3>同步设置</h3>';
-  heading.append(time);
-  head.before(heading);
-  head.prepend(Object.assign(document.createElement('b'),{id:'awName',textContent:'ActivityWatch'}));
-  const canvas = document.createElement('canvas');
-  canvas.setAttribute('aria-hidden','true');
-  $('#awName').after(canvas);
+  const marks = {
+    pulse:'M8 20h6l3.5-8 5.3 16 3.3-8H32',
+    live:'M12 20.4l5.3 5.3L28.5 14',
+    ready:'M20 14v6l4.5 2.7',
+    pause:'M16.6 14v12m6.8-12v12',
+    issue:'M20 12.6v9.3m0 5.1v.3',
+    down:'M13.6 13.6l12.8 12.8m-12.8 0 12.8-12.8',
+    locked:'M14 18h12v10H14zM16.3 18v-3.4a3.7 3.7 0 1 1 7.4 0V18',
+    sample:'M12 16l8-4 8 4-8 4zM12 21l8 4 8-4m-16 4.5 8 4 8-4'
+  };
+  const endpoint = `<span class="pulseIcon" role="img" tabindex="0">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="16.4" stroke-width="2.25"/><path/></svg>
+  </span>`;
+  const stream = document.createElement('div');
+  stream.className = 'pulseStream';
+  stream.innerHTML = endpoint+'<canvas aria-hidden="true"></canvas>'+endpoint;
+  const [origin,canvas,result] = stream.children;
+  origin.id = 'awName';
+  function icon(node,shape,text) {
+    node.setAttribute('aria-label',text);
+    node.querySelector('path').setAttribute('d',marks[shape]);
+  }
+  const controls = meter.parentElement;
+  controls.className = 'pulseControls';
+  controls.insertAdjacentHTML('beforeend',`
+    <div class="pulseReadout" role="status"></div>
+    <div id="pauseRow" hidden><button id="awPause" title="暂停同步后，ActivityWatch 仍可记录">暂停同步</button></div>`);
+  const readout = controls.querySelector('.pulseReadout');
+  readout.append(meter,time);
+  controls.append(button,$('#chooseSource'));
+  head.prepend(stream);
   message.after(Object.assign(document.createElement('div'), {id:'awOptions'}));
   const options = $('#awOptions');
   options.innerHTML = `
-    <div class="option" id="pauseRow"><span>同步管理</span>
-      <button class="settingAction" id="awPause" title="暂停同步后，ActivityWatch 仍可记录">暂停同步</button></div>
-    <section id="awAdvanced"><div class="serviceGroup"><h3>读取权限与连接详情</h3>
-        <span id="awStopHint" tabindex="0" aria-label="怎样停止记录？">ⓘ</span></div>
-      <p class="settingNote" id="awInfo"></p>
-      <div class="settingActions">
+    <section id="awAdvanced">
+      <div class="serviceGroup"><h3>连接与权限</h3>
+        <span id="awStopHint" tabindex="0" aria-label="怎样停止记录？">ⓘ</span>
         <button class="settingAction" id="awCheck">重新检测</button>
-        <button class="settingAction" id="awInstall" hidden>安装 ActivityWatch</button>
-        <button class="settingAction" id="awOfficial">官方安装页 ↗</button>
+      </div>
+      <div id="awInfo">
+        <div class="option"><span>本机服务</span><span id="awServer"></span></div>
+        <div class="option"><span>最近记录</span><span id="awLatest"></span></div>
+      </div>
+      <div class="option"><span>读取权限</span>
         <button class="settingAction" id="awAccess" title="收回权限后保留已存记录，重新授权时可能补读期间的活动">收回读取权限</button>
       </div>
+      <div class="settingActions">
+        <button class="settingAction" id="awInstall" hidden>安装 ActivityWatch</button>
+        <button class="settingAction" id="awOfficial">官方安装页 ↗</button>
+      </div>
     </section>`;
+  const interval = document.createElement('div');
+  interval.className = 'option syncInterval';
+  interval.innerHTML = '<span>同步间隔</span>';
+  $('#syncMinutes').before(interval);
+  interval.append($('#syncMinutes'));
   const advanced = $('#awAdvanced');
   message.insertAdjacentHTML('beforebegin','<p class="settingNote" id="awState" role="status"></p>');
-  options.prepend($('#serviceOptions'));
-  advanced.before($('#source').closest('.option'),$('#includeEstimates').closest('.option'));
+  options.prepend($('#source').closest('.option'),$('#serviceOptions'));
+  advanced.before($('#includeEstimates').closest('.option'));
   const frequency = $('#automatic').closest('label').firstElementChild;
   frequency.append($('#nextSync'));
   $('#serviceOptions .serviceGroup').remove();
@@ -42,16 +74,30 @@
   confirm.innerHTML = '<p></p><div class="settingActions"><button class="settingAction">取消</button><button class="settingAction"></button></div>';
   head.after(confirm);
   let confirmAction, action, busy = false, serial = 0, timer;
+  const prompts = {
+    grant:['允许 FocusTrace 读取 ActivityWatch 的前台应用、窗口标题和空闲记录并保存在本机？首次读取最近 48 小时，恢复授权后可能补读更早的未同步记录。','允许读取并连接'],
+    install:['安装并启动官方 ActivityWatch 0.14.4？它会在本机记录前台应用、窗口标题和空闲状态，退出 FocusTrace 后仍可记录。下次登录不自动启动。','安装并开始记录'],
+    revoke:['收回读取权限？已保存的记录会保留，ActivityWatch 仍可继续记录。','确认收回']
+  };
   function ask(key) {
     confirmAction = key;
     confirm.hidden = false;
-    confirm.querySelector('p').textContent = key === 'grant' ?
-      '允许 FocusTrace 读取 ActivityWatch 的前台应用、窗口标题和空闲记录并保存在本机？首次读取最近 48 小时，恢复授权后可能补读更早的未同步记录。' :
-      '安装并启动官方 ActivityWatch 0.14.4？它会在本机记录前台应用、窗口标题和空闲状态，退出 FocusTrace 后仍可记录。下次登录不自动启动。';
-    confirm.querySelector('button:last-child').textContent = key === 'grant' ? '允许读取并连接' : '安装并开始记录';
+    confirm.querySelector('p').textContent = prompts[key][0];
+    confirm.querySelector('button:last-child').textContent = prompts[key][1];
     confirm.querySelector('button').focus();
   }
-  confirm.querySelector('button').onclick = () => { confirm.hidden = true; button.focus(); };
+  function cancelAction() {
+    confirm.hidden = true;
+    const origin = {revoke:$('#awAccess'), install:$('#awInstall')}[confirmAction];
+    (origin && !origin.hidden ? origin : button).focus();
+  }
+  confirm.querySelector('button').onclick = cancelAction;
+  sheet.addEventListener('cancel', event => {
+    if (!confirm.hidden && !panel.hidden) {
+      event.preventDefault();
+      cancelAction();
+    }
+  });
   confirm.querySelector('button:last-child').onclick = () => { confirm.hidden = true; control(confirmAction); };
   const shown = () => !document.hidden && sheet.open && !panel.hidden;
   const stamp = value => value ? new Date(value).toLocaleString('zh-CN',{
@@ -92,16 +138,32 @@
     if ((!sync.successAt || now-sync.successAt > 300000) && !h.window) return ['已连接','idle','sync','立即同步'];
     return ['记录正常','live','sync','立即同步'];
   }
+  // 星流表达连接情况。历史有缺口时即使仍在传输，也不显示正常对勾。
+  function pulseStatus(text,mode,key) {
+    if (key === 'sample') return 'sample';
+    if (key === 'grant') return 'locked';
+    if (key === 'resume') return 'pause';
+    if (mode === 'down') return 'down';
+    if (text === '记录正常') return 'live';
+    if (['正在检查','已恢复','已连接','等待首条记录','核对记录','记录待更新'].includes(text)) return 'ready';
+    return 'issue';
+  }
   function render(s, pending) {
     const [text,mode,key,title] = describe(s);
     const sync = s?.sync, h = s?.health;
     if (s && !pending && !sync.failure && !sync.pending && !sync.stale && !sync.missing &&
         !busy && s.authorized) message.textContent = '';
     action = key;
-    meter.textContent = text;
-    meter.toggleAttribute('data-offline',mode !== 'live');
-    time.textContent = sample ? '' : sync?.at ? '已确认至 '+stamp(sync.at) : '尚无确认记录';
-    $('#awName').textContent = sample || s?.paused ? 'FocusTrace' : 'ActivityWatch';
+    const state = pulseStatus(text,mode,key);
+    stream.dataset.status = state;
+    icon(origin,sample ? 'sample' : 'pulse',sample ? '示例数据' : 'ActivityWatch');
+    icon(result,state,text);
+    if (meter.textContent !== text) meter.textContent = text;
+    meter.hidden = state === 'live';
+    time.hidden = !meter.hidden;
+    const confirmed = !sample && s?.authorized && sync?.at ? '已确认至 '+stamp(sync.at) : '';
+    if (time.textContent !== confirmed) time.textContent = confirmed;
+    readout.title = time.hidden && confirmed ? text+' · '+confirmed : text;
     button.hidden = false;
     button.disabled = busy || !!pending || key==='wait' || (key==='sync' && s?.syncing);
     button.dataset.actionLabel = title;
@@ -109,7 +171,7 @@
     if (title !== '立即同步') delete button.dataset.receipt;
     if (!button.dataset.receipt && pending !== 'sync') label.textContent = busy ? '请稍候' : title;
     button.setAttribute('aria-label',label.textContent);
-    $('#pauseRow').hidden = !s?.authorized || s.paused;
+    $('#pauseRow').hidden = sample || !s?.authorized || s.paused;
     $('#awCheck').disabled = !!s?.paused;
     $('#awInstall').hidden = h?.installation !== 'absent';
     $('#awOfficial').hidden = mode !== 'down';
@@ -119,11 +181,14 @@
       ? '停止记录可在 FocusTrace 托盘菜单选择「退出并停止记录」。'
       : '独立运行时，在 ActivityWatch 托盘菜单选择 Quit ActivityWatch 可停止记录。';
     stopHint.setAttribute('aria-label',stopHint.title);
-    $('#awInfo').textContent = !s?.authorized ? '未读取 ActivityWatch 活动记录。' :
-      s.paused ? '暂停期间不会自动导入。' :
-      (h?.state === 'online' ? '本机服务 '+h.version : text)+'　检查 '+stamp(h?.checked)+
-      '\n窗口 '+evidence(h?.window ?? sync?.channels?.window)+'　空闲 '+evidence(h?.afk ?? sync?.channels?.afk)+
-      (sync?.successAt ? '\n上次成功同步 '+stamp(sync.successAt) : '');
+    if (!advanced.hidden) {
+      const server = $('#awServer'), latest = $('#awLatest');
+      server.textContent = h?.state === 'online' ? 'ActivityWatch ' + h.version : text;
+      server.title = h?.checked ? '上次检查 ' + stamp(h.checked) : '';
+      latest.textContent = s.paused ? '同步已暂停' :
+        '窗口 ' + evidence(h?.window ?? sync.channels?.window) + '　空闲 ' + evidence(h?.afk ?? sync.channels?.afk);
+      latest.title = sync.successAt ? '上次成功同步 ' + stamp(sync.successAt) : '';
+    }
     $('#awState').textContent = h?.state === 'unknown' ? '本机 5600 端口未识别为 ActivityWatch，请检查占用。' :
       h?.state === 'denied' ? '本机服务拒绝访问，请检查访问权限。' :
       h?.installation === 'absent' ? '如有便携版，请先启动它，再重新检测。' :
@@ -165,7 +230,7 @@
     if (action === 'help') { $('#awCheck').focus(); return; }
     if (action && action !== 'wait') control(action);
   }
-  $('#awAccess').onclick = () => control('revoke');
+  $('#awAccess').onclick = () => ask('revoke');
   $('#awPause').onclick = () => control('pause');
   $('#awCheck').onclick = () => action === 'help' && runtime.current()?.health?.state === 'online' ?
     runtime.run() : control('details');
@@ -192,7 +257,7 @@
     },now ? 0 : delay);
   }
 
-  const stars = syncStars(canvas, shown);
+  const stars = syncStars(stream, shown);
   new MutationObserver(()=>{ confirm.hidden = true; stars(); schedule(shown()); })
     .observe(panel,{attributes:true,attributeFilter:['hidden']});
   sheet.addEventListener('close',()=>{ confirm.hidden = true; stars(); schedule(); });
@@ -204,7 +269,8 @@
 })();
 
 // 只在同步栏可见时绘制，服务检查和窗口隐藏都不重置星流的相位。
-function syncStars(canvas, shown) {
+function syncStars(stream, shown) {
+  const [origin,canvas,result] = stream.children;
   const root = document.documentElement;
   const ctx = canvas.getContext('2d'), reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const tick = syncStardust.createClock('pause');
@@ -224,6 +290,10 @@ function syncStars(canvas, shown) {
     ctx.setTransform(scale,0,0,scale,0,scale*h/2);
     ctx.clearRect(0,-h/2,w,h);
     syncStardust.draw(ctx,w,h,time,flow,gap,root.dataset.theme === 'dark');
+    const strength = moving && stream.dataset.status === 'live' ? flow : 0;
+    const beat = Math.cos(time*Math.PI/2.25);
+    origin.style.setProperty('--beat',strength*Math.max(0,beat)**5);
+    result.style.setProperty('--beat',strength*Math.max(0,-beat)**5);
     if (moving) frame = requestAnimationFrame(draw);
   }
   function update(mode=state) {

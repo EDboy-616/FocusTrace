@@ -59,6 +59,15 @@ try {
   await p.waitForSelector('#settings[open]');
   assert.equal(await p.locator('#displaySettings small:visible').count(),0);
   await shot('appearance');
+  await p.waitForFunction(()=>document.querySelector('#settings').getBoundingClientRect().right<=innerWidth+1);
+  assert.equal(await p.locator('#settings details').count(),0);
+  assert.equal(await p.textContent('#settingsTitle'),'外观与显示');
+  assert.ok(await p.isVisible('main'));
+  assert.ok(await p.evaluate(()=>getComputedStyle(document.querySelector('#settings'),'::backdrop').backdropFilter.includes('blur')));
+  await p.mouse.click(10,220);
+  await p.waitForSelector('#settings[open]',{state:'detached'});
+  assert.equal(await p.evaluate(()=>document.activeElement.id),'settingsButton');
+  await click('#settingsButton');
   const skin = () => p.getAttribute('html','data-skin');
   let prior = await skin();
   for (let i=0; i<3; i++) {
@@ -79,6 +88,7 @@ try {
   await p.waitForSelector('#exitMode:enabled',{state:'attached'});
   for (const [index,mode] of [[3,'stop'],[2,'keep'],[4,'linked'],[1,'ask']]) {
     await click('#exitModeTrigger');
+    await p.waitForSelector('#exitModeTriggerPanel:popover-open');
     await click('#exitModeTriggerPanel [role=option]:nth-child('+index+')');
     await p.waitForFunction(value=>document.querySelector('#exitMode').value===value,mode);
     assert.equal((await app.evaluate(({app})=>app.timeTraceQA.exitMode())),mode);
@@ -87,7 +97,9 @@ try {
     if(mode==='linked') await shot('linked');
   }
   await p.focus('#backgroundTab');
-  assert.ok(await p.isHidden('#powerSection'));
+  await p.waitForSelector('#powerSection');
+  assert.ok(await p.isVisible('#background') && await p.isDisabled('#background'));
+  assert.ok(await p.isVisible('#desktopBattery') && await p.isDisabled('#desktopBattery'));
   await shot('background');
   await p.keyboard.press('ArrowDown');
   await p.waitForSelector('#awOptions');
@@ -116,15 +128,13 @@ try {
   await p.waitForFunction(()=>document.querySelector('#awState').textContent === '请检查本机连接，或重新启动 ActivityWatch。');
   assert.match(await p.getAttribute('#awStopHint','title'), /独立运行.*Quit ActivityWatch/);
   await saved('#automatic');
+  assert.ok(await p.isVisible('#syncMinutes') && await p.isDisabled('#syncMinutes button:first-child'));
   const summary = () => app.evaluate(async ({app}) => (await app.timeTraceQA.summary()).summary);
   assert.equal((await summary()).offline, true);
   await click('#privacyTab');
   await p.waitForSelector('#createBackup:enabled');
   assert.ok(await p.isHidden('#storageHint'));
-  assert.ok(await p.isHidden('#dbPath'));
-  await click('#dbLocation summary');
   assert.ok(await p.isVisible('#dbPath'));
-  await click('#dbLocation summary');
   await click('#createBackup');
   await p.waitForFunction(()=>document.querySelector('#storageMessage').textContent.includes('通过校验'));
   const dir = join(profile,'backups');
@@ -141,7 +151,8 @@ try {
   await click('#backupList [data-backup-action="restore"]');
   await p.waitForSelector('#backupList .backupConfirm');
   assert.equal(await p.evaluate(()=>document.activeElement.dataset.backupAction),'cancel');
-  await click('#backupList [data-backup-action="cancel"]');
+  await p.keyboard.press('Escape');
+  assert.ok(await p.isVisible('#settings[open]'));
   await p.waitForSelector('#backupList .backupConfirm',{state:'detached'});
   assert.equal(await p.evaluate(()=>document.activeElement.dataset.backupAction),'restore');
   assert.equal((await p.evaluate(()=>timeTrace.desktop.preferences('restore','../x'))).error.code,'INVALID_ARGUMENT');
@@ -202,6 +213,18 @@ try {
             tab.click();
             const body=document.querySelector('.sheetBody:not([hidden])');
             const r=document.querySelector('#settings').getBoundingClientRect();
+            if (tab.id==='backgroundTab') {
+              const trigger = document.querySelector('#exitModeTrigger');
+              trigger.scrollIntoView({block:'nearest'});
+              trigger.click();
+              const panel = document.querySelector('#exitModeTriggerPanel');
+              const menu = panel.getBoundingClientRect(), field = trigger.getBoundingClientRect();
+              if (!panel.matches(':popover-open') || menu.right>r.right+1 || menu.bottom>r.bottom+1 ||
+                  menu.left<r.left-1 || menu.top<r.top-1 || menu.width<field.width-1 ||
+                  panel.scrollWidth>panel.clientWidth+1)
+                issues.push([view,font,'exitMode',menu.x,menu.y,menu.width,menu.height]);
+              pickers.close();
+            }
             if(r.top<55 || r.bottom>innerHeight+1 || body.scrollWidth>body.clientWidth+1 ||
                !body.clientHeight || document.querySelectorAll('.sheetBody:not([hidden])').length!==1)
               issues.push([view,font,body.id,r.top,r.bottom,body.clientWidth,body.scrollWidth]);

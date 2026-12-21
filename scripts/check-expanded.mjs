@@ -26,7 +26,9 @@ async function layout(selector, short = false) {
   const problems = await page.locator(selector).evaluate((panel, short) => {
     const issues = [];
     const box = panel.getBoundingClientRect();
-    if (!box.width || Math.abs(box.left + box.width / 2 - innerWidth / 2) > 2) issues.push('未居中');
+    if (panel.id === 'settings') {
+      if (box.left <= 0 || Math.abs(box.right - innerWidth) > 2) issues.push('抽屉未贴右侧');
+    } else if (!box.width || Math.abs(box.left + box.width / 2 - innerWidth / 2) > 2) issues.push('未居中');
     if (box.top < -1 || box.bottom > innerHeight + 1) issues.push('超出窗口');
     for (const el of [panel, ...panel.querySelectorAll('#detailPane,#appResults,#entries,#analysisBody,#reportTable,.sheetBody')]) {
       if (!el.offsetWidth) continue;

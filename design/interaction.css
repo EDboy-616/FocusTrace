@@ -17,7 +17,7 @@ dialog:modal { overscroll-behavior: contain; box-shadow: 0 18px 64px rgb(5 15 28
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   :root:not([data-motion='reduce']) dialog[open]::backdrop { animation: softenBackdrop 220ms ease-out; }
   /* 关闭时用离散过渡保留顶层与布局，淡出并轻微回落后再真正移除；打开沿用各自的入场。
-     设置在主界面中独立显示，不参与模态层过渡。 */
+     设置侧栏使用单独的水平过渡。 */
   :root:not([data-motion='reduce']) dialog:is(#analysis, #applications, #details) {
     opacity: 0; translate: 0 6px;
     transition:

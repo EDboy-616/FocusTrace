@@ -38,14 +38,22 @@ const pickers = (() => {
     const { anchor, panel } = active;
     const box = anchor.getBoundingClientRect();
     active.anchorTop = box.top;
-    const width = Math.min(document.body.clientWidth, document.documentElement.clientWidth);
+    const list = panel.matches('.pickList');
+    // 顶层 popover 用视口坐标。抽屉内的菜单仍以抽屉的可见范围决定对齐与上下翻转。
+    const modal = list && panel.parentElement.matches('dialog:modal') ? panel.parentElement.getBoundingClientRect() : null;
+    const viewport = document.documentElement.clientWidth;
+    const width = modal ? Math.min(viewport, modal.width) : Math.min(document.body.clientWidth, viewport);
+    const height = modal ? Math.min(innerHeight, modal.height) : innerHeight;
+    const x = modal ? Math.max(0, Math.min(modal.left, viewport - width)) : 0;
+    const y = modal ? Math.max(0, Math.min(modal.top, innerHeight - height)) : 0;
+    const relative = { left: box.left - x, right: box.right - x, top: box.top - y, bottom: box.bottom - y };
     panel.style.minWidth = Math.min(box.width, width - edge * 2) + 'px';
     panel.style.maxWidth = width - edge * 2 + 'px';
     panel.style.maxHeight = '';
-    const pos = placement(box, panel.getBoundingClientRect(), width, innerHeight, panel.matches('.pickList'));
+    const pos = placement(relative, panel.getBoundingClientRect(), width, height, list);
     panel.style.maxHeight = pos.maxHeight + 'px';
-    panel.style.left = pos.left + 'px';
-    panel.style.top = pos.top + 'px';
+    panel.style.left = pos.left + x + 'px';
+    panel.style.top = pos.top + y + 'px';
     panel.dataset.side = pos.side;
   }
   function open(anchor, kind, label, build) {
@@ -63,15 +71,27 @@ const pickers = (() => {
     anchor.setAttribute('aria-expanded', 'true');
     active = { anchor, panel };
     panel.addEventListener('click', (event) => event.stopPropagation());
-    (anchor.closest('dialog') || document.body).append(panel);
+    const dialog = anchor.closest('dialog');
+    (dialog || document.body).append(panel);
     const ready = build(panel);
     panel.showPopover?.();
     place();
     ready?.();
+    if (dialog && kind === 'pickList') {
+      // 键盘可在抽屉滑入或面板切换完成前打开下拉，顶层菜单不会自动跟随 transform。
+      const moving = [dialog, anchor.closest('.sheetBody, [role="tabpanel"]')].flatMap((el) => el?.getAnimations() || []);
+      function follow() {
+        if (active?.panel !== panel) return;
+        place();
+        if (moving.some((a) => a.playState === 'running')) requestAnimationFrame(follow);
+      }
+      if (moving.length) requestAnimationFrame(follow);
+    }
   }
 
   // 焦点留在组合框，方向键只移动候选，确认后才刷新图表或切换数据源。
   function list(field, trigger, label) {
+    trigger.focus({ preventScroll: true });
     open(trigger, 'pickList', label, (panel) => {
       let index = field.selectedIndex;
       const items = Array.from(field.options, (option, i) => {
@@ -344,8 +364,9 @@ const pickers = (() => {
   }
 
   function init() {
-    $('#calendar').onclick = () => open($('#calendar'), 'calendarPanel', '选择日期', calendar);
-    $('#range').onclick = () => open($('#range'), 'rangePanel', '编辑时段', timeRange);
+    const calendarButton = $('#calendar'), rangeButton = $('#range');
+    if (calendarButton) calendarButton.onclick = () => open(calendarButton, 'calendarPanel', '选择日期', calendar);
+    if (rangeButton) rangeButton.onclick = () => open(rangeButton, 'rangePanel', '编辑时段', timeRange);
     document.addEventListener(
       'keydown',
       (e) => {

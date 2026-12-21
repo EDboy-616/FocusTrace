@@ -73,8 +73,12 @@ try {
       await settle();
     }
     await click('#settingsButton');
-    assert.ok(await page.evaluate(() => $('#settings').open && !$('#settings').matches(':modal') &&
-      !$('main').getClientRects().length && $('#settings').getBoundingClientRect().bottom >= innerHeight - 1));
+    await page.waitForFunction(() => $('#settings').getBoundingClientRect().right <= innerWidth + 1);
+    assert.ok(await page.evaluate(() => {
+      const sheet = $('#settings'), box = sheet.getBoundingClientRect();
+      return sheet.matches(':modal') && $('main').getClientRects().length && box.left > 0 &&
+        box.bottom >= innerHeight - 1 && getComputedStyle(sheet,'::backdrop').backdropFilter.includes('blur');
+    }));
     await click('#backgroundTab');
     await page.waitForSelector('#desktopStartup:enabled');
     await click('#desktopStartup');

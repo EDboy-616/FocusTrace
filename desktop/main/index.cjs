@@ -65,7 +65,7 @@ function localOnly(ses = session.defaultSession) {
           Object.entries({view,theme,skin,font,motion,material}).map(([k,v]) => 'data-'+k+'="'+v+'"').join(' ') + '>');
       }
       if (file === 'today-v4.html') body = body.toString().replace('</head>',
-        '<link rel="stylesheet" href="desktop.css"><script defer src="desktop.js"></script><script defer src="desktop-settings.js"></script><script defer src="sync-stardust.js"></script><script defer src="activity.js"></script><script defer src="guide.js"></script></head>');
+        '<link rel="stylesheet" href="desktop.css"><link rel="stylesheet" href="sync-pulse.css"><script defer src="desktop.js"></script><script defer src="desktop-settings.js"></script><script defer src="sync-stardust.js"></script><script defer src="activity.js"></script><script defer src="guide.js"></script></head>');
       return new Response(body, { headers: {
         'Content-Type': types[extname(file)],
         'Content-Security-Policy': policy,

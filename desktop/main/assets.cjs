@@ -1,5 +1,5 @@
 const files = [
-  'today-v4.html', 'desktop.css', 'desktop.js', 'desktop-settings.js', 'sync-stardust.js', 'activity.js', 'guide.js', 'sample.js', 'quick.html', 'quick.js', 'quick.css', 'assets/timetrace.ico',
+  'today-v4.html', 'desktop.css', 'sync-pulse.css', 'desktop.js', 'desktop-settings.js', 'sync-stardust.js', 'activity.js', 'guide.js', 'sample.js', 'quick.html', 'quick.js', 'quick.css', 'assets/timetrace.ico',
   'appearance', 'motion', 'brand', 'comparison', 'overview-deltas', 'tide', 'journal', 'orbit',
   'sun-patterns', 'mosaic', 'transport', 'day', 'analysis', 'interaction', 'period-data', 'pickers',
   'workspace', 'runtime', 'range-charts', 'trends', 'applications', 'review-visual', 'review',

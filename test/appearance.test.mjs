@@ -15,7 +15,7 @@ function elements() {
     style: { setProperty(key, value) { this[key] = String(value); } },
     replaceChildren() { this.children = []; },
     append(child) { this.children.push(child); },
-    prepend() {}, after() {}, closest: () => ({}),
+    cloneNode: () => element(), prepend() {}, after() {}, closest: () => ({}),
     setAttribute(key, value) { this[key] = String(value); },
     addEventListener(type, callback) { this['on' + type] = callback; },
     querySelector: key => $(key),

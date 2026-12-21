@@ -136,7 +136,8 @@ html:has(dialog:modal) body { scrollbar-gutter: auto; }
   .bar #themeToggle svg { display:none; }
 }
 
-#settings { app-region:no-drag; }
+#settings { app-region:no-drag; --drawer-top:env(titlebar-area-height, 56px); }
+body:has(#settings[open]) > header { app-region:no-drag; }
 @keyframes settingsIn { from { opacity:0; transform:translateY(5px); } }
 #settings .loginControls { display:flex; align-items:center; gap:0.75rem; }
 #settings .settingNote, #settings .sheetBody small { font-size:var(--caption); color:var(--muted); line-height:1.6; }
@@ -167,17 +168,7 @@ html:has(dialog:modal) body { scrollbar-gutter: auto; }
 }
 
 /* v0.6 备份列表与内联恢复确认。 */
-#dbLocation summary { display:flex; align-items:center; gap:.4rem; font-size:var(--small); color:var(--accent); cursor:pointer; width:fit-content; }
-#settings #privacySettings:not([hidden]) { display:flex; flex-direction:column; }
-#settings #privacySettings > :not(.backupList) { flex:none; }
-#settings .backupList {
-  display:flex; flex-direction:column; gap:0.45rem; margin:0.2rem 0 0.4rem;
-  overflow:auto; scrollbar-width:thin;
-}
-#settings .backupList:has(.backupItem) { min-height:min(8rem, 18dvh); }
-@media (max-height:680px), (max-width:760px) {
-  #settings .backupList { overflow:visible; flex:none; }
-}
+#settings .backupList { display:flex; flex-direction:column; gap:.45rem; margin:.2rem 0 .4rem; }
 #settings .backupEmpty { margin:0; font-size:var(--caption); color:var(--muted); }
 #settings .backupItem {
   display:flex; flex:none; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:0.4rem 0.7rem;
@@ -234,39 +225,29 @@ html:has(dialog:modal) body { scrollbar-gutter: auto; }
 /* 本机连接状态 */
 #runtimeSettings { container-name: settings activity; }
 #settings #runtimeSettings > .serviceGroup:first-child { margin-top:0; }
-#settings .subSettings { border-top:1px solid var(--line); margin:0; }
-#settings .subSettings summary { display:flex; align-items:center; gap:.65rem; padding-block:1rem; cursor:pointer; }
-#settings .subSettings summary::after { margin-left:auto; }
-#settings #awOptions { margin-top:.5rem; }
-#settings #awOptions .option { min-height:3.65rem; }
+#settings #awOptions > .option:first-child { border-top:0; }
 #settings #awOptions #nextSync { display:block; font-size:var(--caption); color:var(--muted); margin-top:.15rem; }
 #settings #awOptions #nextSync:empty, #settings #serviceMessage:empty { display:none; }
 #settings #diagnostics { line-height:1.65; }
 #settings #backgroundSettings > .serviceGroup:first-child { margin-bottom:0; }
-#runtimeSettings #serviceTime { margin:0 0 0 auto; font-variant-numeric:tabular-nums; }
-.serviceHead { gap:.65rem; padding:.85rem; white-space:nowrap; font-size:var(--small); }
-.serviceHead canvas { height:44px; width:1px; flex:auto; min-width:0; }
-#serviceState { font-size:var(--small); display:inline-block; text-align:center; min-width:6em; }
-#serviceState::before { display:none; }
-#syncNow { justify-content:center; width:8em; padding-inline:.3rem; }
 #awAdvanced .serviceGroup { justify-content:flex-start; gap:.45rem; }
 #awAdvanced #awStopHint { cursor:help; font-size:var(--size); }
-#awInfo { white-space:pre-line; font-variant-numeric:tabular-nums; }
+#awCheck { margin-left:auto; }
+#settings #awAdvanced .serviceGroup { margin-bottom:0; }
+#settings #awInfo .option { grid-template-columns:auto minmax(0,1fr); }
+#awInfo .option span:last-child { color:var(--muted); font-size:var(--small); text-align:right; font-variant-numeric:tabular-nums; }
+#settings .syncInterval { cursor:default; grid-template-columns:auto minmax(0,1fr); }
+#settings #syncMinutes { margin:0; width:min(100%, 23rem); justify-self:end; }
+#settings #syncMinutes button:disabled { opacity:.63; }
+@container settings (max-width:25rem) {
+  #settings .syncInterval { grid-template-columns:minmax(0,1fr); gap:.3rem; }
+  #settings #syncMinutes { width:100%; }
+}
 .awConfirm { font-size:var(--small); padding:1rem; line-height:1.55; }
 .awConfirm p { margin:0 0 .7rem; }
 #sourceLabel[data-health=down]::before { background:#d89135; }
 #sourceLabel[data-health=live]::before { background:var(--accent); }
 #sourceLabel[data-health=idle]::before { background:var(--muted); }
-@container activity (max-width:27rem) {
-  .serviceHead { flex-wrap:wrap; gap:.45rem; padding:.5rem; }
-  .serviceHead canvas { display:none; }
-  #syncNow { width:auto; padding-inline:.55rem; }
-}
-@container activity (max-width:20rem) {
-  #syncNow { width:100%; }
-  #serviceState { text-align:right; }
-}
-
 /* 首次使用和主动重看共用一个轻提示。 */
 #ftGuide {
   position:fixed; inset:auto; margin:0; padding:1rem 1.1rem; overflow:visible;

@@ -102,7 +102,6 @@ const appearance = (() => {
     for (const [key,value] of Object.entries(next))
       if (current[key] !== value) current[key] = value;
     if (finish) {
-      document.getElementById('settings')?.classList.remove('opening');
       // 无限旋转的同步图标没有结束帧，finish() 会抛出 InvalidStateError。
       for (const a of document.getAnimations()) {
         if (a.effect?.getComputedTiming().endTime === Infinity) a.cancel();
@@ -234,41 +233,23 @@ const appearance = (() => {
     reduced.addEventListener('change', update);
     sync();
     const trigger = document.getElementById('settingsButton');
-    const main = document.querySelector('main');
-    let top, inner;
+    const logo = document.querySelector('#identity .sign');
+    if (logo) sheet.querySelector('.settingsBrand').prepend(logo.cloneNode(true));
     function back() {
-      if (!sheet.open) return;
+      pickers.close();
       sheet.close();
-      main.scrollTop = inner;
-      window.scrollTo(0, top);
-      trigger.focus({ preventScroll: true });
-      if (html.dataset.motion !== 'reduce')
-        main.animate({ opacity: [.6, 1] }, { duration: 200, easing: 'ease-out' });
     }
     trigger.onclick = () => {
       if (sheet.open) return back();
-      top = window.scrollY;
-      inner = main.scrollTop;
-      sheet.classList.toggle('opening', html.dataset.motion !== 'reduce');
-      sheet.show();
+      pickers.close();
+      if (document.activeElement?.id !== 'sourceLabel') trigger.focus({ preventScroll: true });
+      sheet.showModal();
       trigger.setAttribute('aria-expanded','true');
-      sheet.querySelector('.sheetBody').scrollTop = 0;
     };
     sheet.addEventListener('close', () => {
-      if (!sheet.open) trigger.setAttribute('aria-expanded','false');
-    });
-    document.getElementById('pages').addEventListener('click', e => {
-      if (sheet.open && e.target.closest('button')) sheet.close();
-    }, true);
-    document.addEventListener('keydown', e => {
-      if (e.key === 'Escape' && sheet.open && !e.defaultPrevented && !e.isComposing &&
-          !document.querySelector('.toolPanel:not([hidden]), dialog:modal')) {
-        e.preventDefault();
-        back();
-      }
-    });
-    sheet.addEventListener('animationend', (e) => {
-      if (e.target === sheet) sheet.classList.remove('opening');
+      if (sheet.open) return;
+      pickers.close();
+      trigger.setAttribute('aria-expanded','false');
     });
     sheet.querySelector('#closeSettings').onclick = back;
     function fixColor(value) {

@@ -52,14 +52,27 @@ async function open(){
 }
 try {
   let p=await open();
-  const status=text=>p.waitForFunction(value=>document.querySelector('#serviceState').textContent===value,text);
+  const status=(text,state)=>p.waitForFunction(([value,expected])=>{
+    const panel=document.querySelector('.serviceHead');
+    const stream=panel.querySelector('.pulseStream');
+    return panel.querySelector('#serviceState').textContent===value &&
+      stream?.dataset.status===expected && stream.lastElementChild.getAttribute('aria-label')===value &&
+      panel.querySelector('#serviceState').hidden===(expected==='live') &&
+      panel.querySelector('#serviceTime').hidden===(expected!=='live');
+  },[text,state]);
   const reply=text=>p.waitForFunction(value=>document.querySelector('#syncNow span').textContent===value,text);
-  await status('已连接');
+  await status('已连接','ready');
   assert.equal(reads,0);
   await p.click('#syncNow');
   await reply('已同步');
-  await status('记录正常');
+  await status('记录正常','live');
   await reply('立即同步');
+  assert.ok(await p.evaluate(()=>{
+    const rect=id=>document.querySelector(id).getBoundingClientRect();
+    const bar=rect('.pulseStream'), time=rect('#serviceTime'), pause=rect('#awPause'), now=rect('#syncNow');
+    return bar.width>0 && time.top>=bar.bottom && time.right<=pause.left && pause.right<=now.left &&
+      Math.max(time.top,pause.top,now.top)<Math.min(time.bottom,pause.bottom,now.bottom);
+  }),'确认时间、暂停和同步操作应在星流下方同一行');
   const snap = () => p.evaluate(()=>document.querySelector('.serviceHead canvas').toDataURL());
   // 按横向位置采样色带，排除透明区域与星点周围的光晕。
   const colors = () => p.evaluate(() => {
@@ -100,14 +113,15 @@ try {
   await p.emulateMedia({reducedMotion:'no-preference'});
   assert.equal(await p.locator('#runtimeSettings details, #awToggle').count(),0);
   await p.click('#awPause');
-  await status('同步已暂停');
+  await status('同步已暂停','pause');
+  assert.ok(await p.isHidden('#awPause'));
   await p.waitForTimeout(850);
   const paused=await snap();
   await p.waitForTimeout(260);
   assert.equal(await snap(),paused);
   assert.equal((await p.evaluate(()=>timeTrace.sync.run())).error.code,'PAUSED');
   await p.click('#syncNow');
-  await status('记录正常');
+  await status('记录正常','live');
   assert.equal((await p.evaluate(()=>timeTrace.sync.getStatus())).data.automatic,false);
   await p.locator('#settings').screenshot({path:fileURLToPath(new URL('../dist/activity-options.png',import.meta.url)),scale:'css'});
   assert.ok(await p.isVisible('#awAccess'));
@@ -115,16 +129,16 @@ try {
     offline=true;
     await p.waitForTimeout(1300);
     await p.click('#awCheck');
-    await status('正在重连');
-    await status('连接失败');
+    await status('正在重连','down');
+    await status('连接失败','down');
     const split=await colors();
     assert.deepEqual(split.slice(5,7),[-1,-1]);
     assert.ok(split[2]>=0 && split[9]>=0);
     offline=false;
     await p.waitForTimeout(1300);
     await p.click('#syncNow');
-    await status('已恢复');
-    await status('记录正常');
+    await status('已恢复','ready');
+    await status('记录正常','live');
   }
   assert.equal(reads,2);
   console.log('手动模式、两种回执、减少动效、暂停恢复、三轮断线重连通过');
@@ -136,7 +150,13 @@ try {
   for(let i=0;i<100 && reads<3;i++) await p.waitForTimeout(25);
   assert.equal(reads,3);
   await p.click('#awAccess');
-  await status('未授权');
+  await p.keyboard.press('Escape');
+  assert.ok(await p.isVisible('#settings[open]') && await p.isHidden('.awConfirm'));
+  assert.equal(await p.evaluate(()=>document.activeElement.id),'awAccess');
+  await p.click('#awAccess');
+  await p.click('.awConfirm button:last-child');
+  await status('未授权','locked');
+  assert.ok(await p.isHidden('#awPause'));
   hold.resolve();
   await p.waitForTimeout(500);
   const count=infos;
@@ -146,7 +166,7 @@ try {
   assert.equal(Date.parse(db.prepare("SELECT value FROM sync_state WHERE key='confirmed_until'").pluck().get()),oldEnd);
   db.close();
   p=await open();
-  await status('未授权');
+  await status('未授权','locked');
   await p.waitForTimeout(1300);
   assert.equal(infos,count);
   assert.equal(reads,3);

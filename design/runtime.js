@@ -109,8 +109,8 @@
         (sync.ok === false ? '上次同步未完成' : sync.at ? '记录更新到 ' + clockText(sync.at) : '暂无同步记录');
     }
     if (window.timeTrace?.desktop && $('#backgroundSettings')) {
-      $('#powerSection').hidden = sample || !!available && !status.automatic;
-      $('#backgroundOptions').hidden = !available || !status.automatic;
+      $('#powerSection').hidden = sample;
+      $('#backgroundOptions').hidden = !available;
       $('#powerHint').textContent = !available ? (loading ? '正在读取电源策略…' : '暂时无法读取同步策略。') :
         status.paused ? '同步已暂停' : '';
       $('#powerMessage').textContent = message.textContent;
@@ -121,12 +121,12 @@
       !status.background ? '查看记录时同步' :
       status.next > Date.now() ? '下次 ' + clockText(status.next) : '等待同步';
     setSwitch('automatic', status.automatic, locked);
-    $('#syncMinutes').hidden = !status.automatic;
+    $('#syncMinutes').hidden = !local && !status.automatic;
     setSwitch('background', status.background, locked || !status.automatic);
     if (local) {
-      $('#background').closest('label').hidden = !status.automatic;
-      $('#desktopBattery').closest('label').hidden = !status.automatic || !status.background;
-      setSwitch('desktopBattery',status.battery,locked);
+      $('#background').closest('label').hidden = false;
+      $('#desktopBattery').closest('label').hidden = false;
+      setSwitch('desktopBattery', status.battery, locked || !status.automatic || !status.background);
     }
     for (const button of minutes) {
       button.setAttribute('aria-pressed', +button.dataset.minutes === status.minutes);
@@ -217,7 +217,10 @@
       button.setAttribute('aria-pressed',active);
       const body = document.getElementById(button.getAttribute('aria-controls'));
       body.hidden = !active;
-      if (active) body.scrollTop = 0;
+      if (active) {
+        body.scrollTop = 0;
+        $('#settingsTitle').textContent = body.getAttribute('aria-label') || tab.textContent;
+      }
     }
     // 切换分类时新内容原位淡入；只动透明度与极小位移，不影响布局测量。
     if (moved) {

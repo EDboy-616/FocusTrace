@@ -242,7 +242,7 @@ try {
     assert.ok(await page.isVisible('#syncMinutes'));
     await page.click('#backgroundTab');
     await page.waitForSelector('#background:enabled');
-    assert.ok(await page.isVisible('#background') && await page.isHidden('#desktopBattery'));
+    assert.ok(await page.isVisible('#background') && await page.isVisible('#desktopBattery') && await page.isDisabled('#desktopBattery'));
     await page.click('#runtimeTab');
     await page.waitForSelector('#automatic:enabled');
     const front = await api('sync.visible');
@@ -250,7 +250,7 @@ try {
     assert.equal(reads, 2); // 手动同步未满一个周期
     await page.click('#automatic');
     await page.waitForFunction(() => !document.querySelector('#automatic').disabled);
-    assert.ok(await page.isHidden('#syncMinutes'));
+    assert.ok(await page.isVisible('#syncMinutes') && await page.isDisabled('#syncMinutes button:first-child'));
     await page.click('#closeSettings');
     await app.evaluate(({app})=>app.timeTraceQA.pause());
     assert.equal((await api('sync.run')).error.code,'PAUSED');

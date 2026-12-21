@@ -25,24 +25,6 @@
 }
 #sourceLabel[data-source='sample']:before { background: #d29a55; }
 #sourceLabel[data-source='offline']:before { background: var(--muted); }
-/* 设置与正文共用顶栏。保留原页面节点、滚动区和筛选，返回时不重新请求数据。 */
-body:has(> #settings[open]) {
-  height: 100dvh; display: flex; flex-direction: column; overflow: hidden;
-}
-body:has(> #settings[open]) > :is(header,main) { flex: none; }
-body:has(> #settings[open]) > main { display: none; }
-body:has(> #settings[open]) #pages .pageMark { visibility: hidden; }
-body:has(> #settings[open]) #pages button[aria-current] { color: var(--muted); font-weight: 550; }
-body:has(> #settings[open]) #settingsButton { background: var(--wash); color: var(--accent); }
-#settings {
-  position: static; flex: 1; min-height: 0; min-width: 0;
-  margin: 0 auto; width: min(100%, 70rem); max-width: 100%; max-height: none;
-  background: transparent; border: 0; border-radius: 0; box-shadow: none;
-  padding: 0; overflow: hidden;
-  grid-template-columns: clamp(11rem, 22%, 15rem) minmax(0, 1fr);
-  grid-template-rows: auto minmax(0, 1fr);
-}
-#settings[open] { display: grid; }
 .sheetHead { display: flex; align-items: center; gap: 12px; }
 #settings :is(#resetSettings, #reloadService) {
   margin-inline-start: auto;
@@ -136,16 +118,6 @@ body:has(> #settings[open]) #settingsButton { background: var(--wash); color: va
   mask: var(--check) center / 75% no-repeat;
 }
 [data-view='b'] #settings :is(h2, h3, legend, .settingsPages button) { font-family: Cambria, var(--serif); }
-@container settings (min-width: 18.25rem) {
-  #displaySettings .viewChoices button {
-    grid-template-columns: minmax(0, 36%) 1fr; align-items: center;
-    gap: 0 0.65rem;
-    padding-block: 0.85rem;
-    text-align: left;
-  }
-  #displaySettings .viewChoices button svg { width: 100%; margin: 0; }
-  #displaySettings .viewChoices button strong { justify-self: start; }
-}
 .skins legend { width: 100%; }
 #hueValue {
   float: right; font-size: var(--caption); color: var(--accent); font-weight: 550;
@@ -346,9 +318,6 @@ html:has(dialog[open]) { overflow: hidden; }
     &[data-view='d'] rect:nth-child(5) { animation-delay: 120ms; }
   }
 }
-@keyframes enterSettings {
-  from { opacity: .48; translate: 0 6px; }
-}
 @media (prefers-reduced-motion: no-preference) {
   :root:not([data-motion='reduce']) {
     button,
@@ -363,7 +332,6 @@ html:has(dialog[open]) { overflow: hidden; }
         transform 0.22s var(--ease);
     }
     body,
-    #settings,
     .sheetHead,
     header,
     .modes {
@@ -373,16 +341,13 @@ html:has(dialog[open]) { overflow: hidden; }
         border-color 0.22s;
     }
     &:is([data-recolor], [data-preview-hue]) :is(button, select, .choices span, .option [role='switch'], body,
-      #settings, .sheetHead, header, .modes),
+      .sheetHead, header, .modes),
     &[data-recolor] .option [role='switch']::before {
       transition-property: transform;
     }
     /* 按下时只改变明暗，宽按钮和整行时间刻度不向中心收缩。 */
     button:active:not(:disabled) {
       opacity: 0.8;
-    }
-    #settings[open].opening {
-      animation: enterSettings 230ms var(--ease);
     }
   }
 }

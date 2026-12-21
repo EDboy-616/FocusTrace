@@ -44,6 +44,13 @@ try {
       const button=document.getElementById(id+'Trigger');
       const panel=document.getElementById(button.getAttribute('aria-controls'));
       const items=panel.querySelectorAll('[role=option]');
+      if (id==='source' || id==='trayMemory') {
+        const a=button.getBoundingClientRect(), b=panel.getBoundingClientRect();
+        const gap=panel.dataset.side==='above' ? a.top-b.bottom : b.top-a.bottom;
+        if (!panel.matches(':popover-open') || Math.abs(gap-6)>1 ||
+          Math.min(Math.abs(a.right-b.right),Math.abs(a.left-b.left))>1)
+          issues.push(['菜单定位',id,gap,a.x,b.x]);
+      }
       if(button.textContent!==input.selectedOptions[0].text || items.length!==input.options.length ||
          items[input.selectedIndex].getAttribute('aria-selected')!=='true' ||
          button.getAttribute('aria-expanded')!=='true' || getComputedStyle(button,'::after').maskImage==='none')
@@ -82,6 +89,28 @@ try {
   await click(field);
   await click(list+' [role=option]:nth-child(2)');
   await click('#closeSettings');
+  await click('#settingsButton');
+  await click('#runtimeTab');
+  await check('source');
+  await click('#sourceTriggerPanel [role=option]:first-child');
+  await p.waitForFunction(()=>!sample && document.querySelector('#serviceState').textContent==='未授权');
+  assert.ok(await p.isHidden('#serviceOptions'));
+  await click('#syncNow');
+  await p.keyboard.press('Escape');
+  assert.ok(await p.isHidden('.awConfirm') && await p.isVisible('#settings[open]'));
+  await click('#syncNow');
+  await click('.awConfirm button:last-child');
+  await p.waitForSelector('#automatic:enabled');
+  if (await p.isChecked('#automatic')) await click('#automatic');
+  await p.waitForSelector('#automatic:enabled');
+  async function switchSource(item) {
+    await p.waitForSelector('#sourceTrigger:enabled');
+    await click('#sourceTrigger');
+    await click('#sourceTriggerPanel [role=option]:'+item+'-child');
+    await p.waitForFunction(item=>sample===(item==='last'),item);
+  }
+  await switchSource('last');
+  await click('#closeSettings');
   let count = 0;
   for (const view of 'dabc') {
     await p.evaluate(v=>workspace.changeTheme(v),view);
@@ -93,21 +122,29 @@ try {
     await cancel('reportSort');
     await click('#closeAnalysis');
     await click('#settingsButton');
+    await click('#runtimeTab');
+    await switchSource('first');
     for(const theme of ['light','dark']) for(const font of ['normal','small','large','xl']) {
       await p.evaluate(([theme,font])=>{
         for(const [key,value] of Object.entries({theme,font}))
           document.querySelector('input[name='+key+'][value='+value+']').click();
       },[theme,font]);
       await click('#runtimeTab');
+      await p.waitForSelector('#sourceTrigger:enabled');
+      assert.equal(await p.textContent('#sourceTrigger'),'本机记录');
       await check('source');
       await cancel('source');
+      assert.ok(await p.isVisible('#settings[open]'));
       await click('#backgroundTab');
       await check('trayMemory');
       assert.equal(await p.textContent(field),'保留 1 分钟');
       await cancel('trayMemory');
       count++;
     }
+    await click('#runtimeTab');
+    await switchSource('last');
     await click('#closeSettings');
+    await p.waitForSelector('#screen .big');
   }
   await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setContentSize(800,570));
   if(await p.isVisible('#partTrigger')) {await check('part');await cancel('part');}
@@ -117,7 +154,7 @@ try {
   await click('#sourceTriggerPanel [role=option]:first-child');
   await click('#runtimeTab');
   await p.waitForSelector('#automatic:enabled');
-  assert.ok(await p.isHidden('#syncMinutes'));
+  assert.ok(await p.isVisible('#syncMinutes') && await p.isDisabled('#syncMinutes button:first-child'));
   await click('#backgroundTab');
   await check('trayMemory');
   await click('#runtimeTab');

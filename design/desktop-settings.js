@@ -11,17 +11,19 @@
   } catch {}
   const sheet = $('#settings'), nav = sheet.querySelector('.settingsPages');
   const tabs = [
-    ['appearance','外观与显示','M4 4h16v12H4zM12 16v4m-4 0h8M7 8h5'],
-    ['background','启动与后台','M12 2v10M6.3 5.8a9 9 0 1 0 11.4 0'],
-    ['runtime','数据与同步','M4 10a8 8 0 0 1 14-4l2 3m0-5v5h-5M20 14a8 8 0 0 1-14 4l-2-3m0 5v-5h5'],
-    ['privacy','隐私与存储','M12 2 4 5v6q0 7 8 11 8-4 8-11V5zM9 12l2 2 4-5'],
-    ['about','关于 FocusTrace','M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 11v5m0-9v.5']
+    ['appearance','外观','外观与显示','M4 4h16v12H4zM12 16v4m-4 0h8M7 8h5'],
+    ['background','启动','启动与后台','M12 2v10M6.3 5.8a9 9 0 1 0 11.4 0'],
+    ['runtime','同步','数据与同步','M4 10a8 8 0 0 1 14-4l2 3m0-5v5h-5M20 14a8 8 0 0 1-14 4l-2-3m0 5v-5h5'],
+    ['privacy','存储','存储与备份','M12 2 4 5v6q0 7 8 11 8-4 8-11V5zM9 12l2 2 4-5'],
+    ['about','关于','关于与诊断','M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 11v5m0-9v.5']
   ];
-  for (const [key,label,path] of tabs) {
+  for (const [key,short,label,path] of tabs) {
     const id = key + 'Tab', panelId = key === 'appearance' ? 'displaySettings' : key + 'Settings';
     const tab = $('#'+id) || document.createElement('button');
     tab.id = id;
-    tab.innerHTML = '<svg class="uiIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="'+path+'"/></svg>'+label;
+    tab.title = label;
+    tab.setAttribute('aria-label', label);
+    tab.innerHTML = '<svg class="uiIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="'+path+'"/></svg>'+short;
     tab.setAttribute('aria-controls',panelId);
     tab.setAttribute('aria-pressed',key === 'appearance');
     nav.append(tab);
@@ -54,7 +56,7 @@
   $('#privacySettings').innerHTML = `
     <div class="serviceGroup"><h3>本机存储</h3><span id="dbSize"></span></div>
     <div class="option"><div><span>数据位置</span><small id="storageHint"></small>
-      <details id="dbLocation" hidden><summary>查看完整路径</summary><small id="dbPath"></small></details></div>
+      <div id="dbLocation" hidden><small id="dbPath"></small></div></div>
       <button class="settingAction" id="openData">打开目录</button></div>
 
     <div class="option" id="iconUsage" hidden><span>已缓存应用图标</span><span id="iconCount"></span></div>
@@ -72,14 +74,14 @@
     <div class="option"><span>使用入门</span><button class="settingAction" id="replayGuide">重看引导</button></div>
     <div class="option"><span>版本更新</span>
       <button class="settingAction" id="updates">查看发布页 ↗</button></div>
-    <details class="subSettings"><summary>开源许可与组件</summary>
+    <section><div class="serviceGroup"><h3>开源许可与组件</h3></div>
       <p class="settingNote">FocusTrace · MIT · © 2026 EDboy-616<br>ActivityWatch 0.14.4 · MPL 2.0</p>
-    </details>
-    <details class="subSettings"><summary>诊断信息</summary>
+    </section>
+    <section><div class="serviceGroup"><h3>诊断信息</h3></div>
       <div class="option"><span><small id="diagnostics"></small></span>
         <button class="settingAction" id="copyDiagnostic" title="仅复制版本、显示环境与连接状态">复制信息</button></div>
       <div class="serviceMessage" role="status" id="copyMessage"></div>
-    </details>
+    </section>
     <div class="serviceMessage" role="status" id="aboutMessage"></div>`;
 
   const request = (action, arg) => api.preferences(action, arg).catch(()=>({ok:false}));
@@ -89,6 +91,12 @@
       ? `${dateKey(date)} ${pad(date.getHours())}:${pad(date.getMinutes())}` : '';
   };
   let backups = [], pendingRestore = '', busy = false;
+  sheet.addEventListener('cancel', event => {
+    if (pendingRestore && !$('#privacySettings').hidden) {
+      event.preventDefault();
+      $('#backupList [data-backup-action="cancel"]')?.click();
+    }
+  });
   const storageMessage = $('#storageMessage');
   const create = $('#createBackup');
   async function runBackup(action, message, name) {
@@ -146,7 +154,6 @@
     $('#backupList').replaceChildren();
     const actions = [create,$('#openBackups'),$('#openData')];
     for (const button of actions) button.disabled = true;
-    $('#dbLocation').open = false;
     $('#dbLocation').hidden = true;
     $('#iconUsage').hidden = true;
     $('#dbPath').textContent = '';
