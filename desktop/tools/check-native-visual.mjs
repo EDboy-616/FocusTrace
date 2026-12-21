@@ -98,7 +98,7 @@ async function readCard(q,display,view,theme) {
   // 给 #total 或应用行加上 7% 底色，干扰与旧版的逐像素对照。截图前让页面不响应指针并合成移动一次，清掉悬停状态。
   await q.evaluate(() => { document.documentElement.style.pointerEvents = 'none'; });
   await q.mouse.move(4,4);
-  await q.waitForFunction(() => !document.querySelector('#total:hover, #open:hover, #close:hover, #apps button:hover'), null, { timeout: 2000 });
+  await q.waitForFunction(() => !document.querySelector('#total:hover, .rail button:hover, #apps button:hover'), null, { timeout: 2000 });
   await q.keyboard.press('PageDown');
   const info = await q.evaluate(async () => {
     await document.fonts.ready;
@@ -133,6 +133,7 @@ async function checkColors(app,page) {
     const root = document.documentElement;
     const css = getComputedStyle(root);
     return [root.dataset.view,root.dataset.theme,root.dataset.skin,
+      getComputedStyle(document.querySelector('#identity .sign, #logo')).color,
       ...['--ink','--canvas','--accent','--c0','--c1','--c2','--c3'].map(key=>css.getPropertyValue(key))];
   };
   const system = theme => app.evaluate(({nativeTheme},value)=>{nativeTheme.themeSource=value;},theme);
@@ -145,16 +146,18 @@ async function checkColors(app,page) {
   };
   for (const view of 'abcd') {
     await page.evaluate(v=>workspace.changeTheme(v),view);
-    for (const theme of ['light','dark']) for (const skin of ['auto','jade','blue','amber','violet']) {
+    for (const theme of ['light','dark']) for (const skin of ['jade','blue','amber','violet']) {
       const result=await page.evaluate(([t,s])=>{
         document.querySelector('input[name=theme][value='+t+']').click();
         document.querySelector('input[name=skin][value='+s+']').click();
         const bg=getComputedStyle(document.body).backgroundColor;
         const canvas=getComputedStyle(document.documentElement).getPropertyValue('--canvas').trim();
         const rgb=canvas.slice(1).match(/../g).map(hex=>parseInt(hex,16)).join(', ');
-        return [bg==='rgb('+rgb+')',document.getAnimations().filter(a=>a.transitionProperty?.includes('color')).length];
+        const logo=getComputedStyle(document.querySelector('#identity .sign')).color;
+        const trace=getComputedStyle(document.querySelector('#identity .word path:last-child')).stroke;
+        return [bg==='rgb('+rgb+')',logo===trace,document.getAnimations().filter(a=>a.transitionProperty?.includes('color')).length];
       },[theme,skin]);
-      assert.deepEqual(result,[true,0],view+'/'+theme+'/'+skin);
+      assert.deepEqual(result,[true,true,0],view+'/'+theme+'/'+skin);
       await compare(view,theme,skin);
     }
   }
@@ -172,7 +175,7 @@ async function checkColors(app,page) {
   const closed=q.waitForEvent('close');
   await q.keyboard.press('Escape');
   await closed;
-  console.log('四主题 × 两种明暗 × 五种强调色即时应用，跟随系统和固定浅色均与速览一致');
+  console.log('四主题 × 两种明暗 × 四种强调色即时应用，跟随系统和固定浅色均与速览一致');
 }
 
 // Exercise only the QA window. No global mouse input or desktop capture.
@@ -312,7 +315,7 @@ async function check(version, baseline) {
   }
 }
 await check('0.4.0',true);
-await check('0.5.3',false);
+await check('0.8.6',false);
 assert.ok(results.length && results.length === reference.size);
 console.table(results);
 console.log(results.length * 2, '个画面对照通过。Pixels 列为各画面逐像素差异数。');

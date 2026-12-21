@@ -15,7 +15,16 @@ function showTrends(panel, { state, model, selectedDay: current, scope, go, chan
   const stamp = (d) => short(d.date) + '　' + weekday(d.date);
   const daily = (d) => (d.minutes ? duration(d.minutes) : esc(d.status || '无记录'));
   const reading = duration(minutes, true);
-  const coverage = esc(scope) + ' · ' + count + ' 天有记录';
+  // 最大变化只在相邻两天都有可比读数时显示，不把漏采算作下降。
+  let biggest, magnitude = 0;
+  for (const [i, d] of days.entries()) {
+    if (!difference(d)) continue;
+    const delta = Math.abs(Math.round(d.minutes * 60000) - Math.round(days[i-1].minutes * 60000));
+    if (delta > magnitude) { biggest = d; magnitude = delta; }
+  }
+  const movement = biggest ? `<button type="button" class="trChange" data-day="${biggest.date}"
+    title="定位变化最大的一天">变化最大 · ${short(biggest.date)} ${difference(biggest)}</button>` : '';
+  const coverage = esc(scope) + ' · ' + count + ' 天有记录' + movement;
   const stats = `<span class="trStats"><span>${coverage}</span><span>累计 ${duration(minutes)}</span></span>`;
   const selected = key && apps.find((a) => a.key === key);
   const actions = `<div class="trActions">
@@ -40,13 +49,7 @@ function showTrends(panel, { state, model, selectedDay: current, scope, go, chan
       ? '与前日相同'
       : '比前日' + (changeMs > 0 ? '多 ' : '少 ') + duration(Math.abs(changeMs) / 60000);
   }
-  const flags = [];
-  if (model.estimated) flags.push('含估算 ' + exactDuration(model.estimated));
-  for (const d of days) if (d.note) flags.push(short(d.date) + ' ' + d.note);
-  const failed = days.filter((d) => d.status === '读取失败');
-  if (failed.length) flags.push(failed.map((d) => short(d.date)).join('、') + ' 读取失败，仅汇总已读取日期');
-  if (key && !selected) flags.push('所选范围未见该应用');
-  const notes = flags.length ? `<p class="trNotes">${flags.map(esc).join('　·　')}</p>` : '';
+  const notes = rangeNotice(model, 'trNotes', key && !selected && '所选范围未见该应用');
 
   const header = (title) => `<header><div><h2>${range}${title}</h2>${stats}</div>${pin}${actions}</header>${notes}`;
   function tide() {
@@ -94,7 +97,7 @@ function showTrends(panel, { state, model, selectedDay: current, scope, go, chan
         <span class="trFolio"><b>${pad(+d.date.slice(8))}</b>${weekday(d.date)}</span>
         <span>${lead}</span><i></i><small>${difference(d)}</small><strong>${daily(d)}</strong></button>`;
     }
-    // 每周的日期索引保持在原位，切换日期只更新这一周末尾的摘录。
+    // 日期索引与选日摘录各自占一栏，切换日期不会把后面的日期往下推。
     function excerpt(d) {
       return `<div class="trOpened"><aside>
         <b>${short(d.date)}</b><p>${d.minutes ? d.apps.length + ' 个应用' : daily(d)}</p>
@@ -107,7 +110,7 @@ function showTrends(panel, { state, model, selectedDay: current, scope, go, chan
       .map((week, i) => {
         const columns = `<div class="trHeadings"><span>日期</span>
           <span>${key ? '所选应用' : '用时最多的应用'}</span><i></i><span>合计用时变化</span><span>合计用时</span></div>`;
-        const lines = columns + week.map(entry).join('') + (week.includes(current) ? excerpt(current) : '');
+        const lines = columns + week.map(entry).join('');
         if (!month) return lines;
         const records = week.filter((d) => d.minutes);
         const sum = records.reduce((v, d) => v + Math.round(d.minutes * 60000), 0) / 60000;
@@ -122,7 +125,10 @@ function showTrends(panel, { state, model, selectedDay: current, scope, go, chan
       <header><div><h2>${month ? +date.slice(5, 7) + ' 月手札' : '七日手札'}</h2><span>${coverage}</span></div>
         ${pin}
         <div class="big">${reading}</div></header>
-      ${notes}${book}</article>`;
+      ${notes}<div class="trSpread">
+        <div class="trIndex" data-scroll-id="book-${days[0].date}">${book}</div>
+        ${excerpt(current)}
+      </div></article>`;
   }
 
   function orbit() {
@@ -207,6 +213,11 @@ function showTrends(panel, { state, model, selectedDay: current, scope, go, chan
   }
 
   panel.innerHTML = `<div class="trends">${{ a: tide, b: journal, c: orbit, d: mosaic }[view]()}</div>`;
+  const index = panel.querySelector?.('.trIndex');
+  const chosen = index?.querySelector?.('.trLine[aria-pressed=true]');
+  if (chosen && index.scrollHeight > index.clientHeight)
+    restoreScroll(index, index.scrollTop + chosen.getBoundingClientRect().top -
+      index.getBoundingClientRect().top - (index.clientHeight - chosen.offsetHeight) / 2);
   bindRangeCharts(panel, { go, change }, (d) => {
     if ('appPage' in d) return go('apps');
     if ('longest' in d) return change({ date: d.longest, focus: null });

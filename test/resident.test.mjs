@@ -240,31 +240,54 @@ test('后台同步无需预热图标，前台同步保持原有行为',async t=>
   assert.equal(warmed,1);
 });
 
-test('登录启动只允许开关，QA 隔离模式完全不调用 Windows',()=>{
+test('登录启动只允许开关，QA 隔离模式完全不调用 Windows',async ()=>{
   const fake={getLoginItemSettings(){assert.fail()},setLoginItemSettings(){assert.fail()}};
   const change=startup(fake,true,contract);
-  assert.deepEqual(change(),contract.ok({enabled:false}));
-  assert.deepEqual(change({path:'other'}),contract.error('INVALID_ARGUMENT'));
-  assert.equal(change(true).data.enabled,true);
-  assert.equal(change().data.enabled,true);
-  assert.equal(change(false).data.enabled,false);
+  assert.deepEqual((await change()),contract.ok({enabled:false}));
+  assert.deepEqual((await change({path:'other'})),contract.error('INVALID_ARGUMENT'));
+  assert.equal((await change(true)).data.enabled,true);
+  assert.equal((await change()).data.enabled,true);
+  assert.equal((await change(false)).data.enabled,false);
 });
 
-test('登录启动固定路径和静默参数，写后回读，异路径冲突拒绝覆盖',{skip:process.platform!=='win32'},()=>{
+test('登录启动固定路径和静默参数，写后回读，异路径冲突拒绝覆盖',{skip:process.platform!=='win32'},async ()=>{
   let items=[],written;
   const fake={isPackaged:true,getLoginItemSettings:()=>({launchItems:items}),setLoginItemSettings(opts){
     written=opts;
     items=opts.openAtLogin?[{...opts,scope:'user'}]:[];
   }};
   const change=startup(fake,false,contract);
-  assert.equal(change(true).data.enabled,true);
+  assert.equal((await change(true)).data.enabled,true);
   assert.equal(written.path,process.execPath);
   assert.deepEqual(written.args,['--tray']);
-  assert.equal(change(false).data.enabled,false);
+  assert.equal((await change(false)).data.enabled,false);
   items=[{...written,scope:'user',path:'another.exe',enabled:true}];
   written=null;
-  assert.equal(change(false).ok,false);
+  assert.equal((await change(false)).ok,false);
   assert.equal(written,null);
+});
+
+
+test('安装器静默参数被 Electron 省略时必须核对完整命令行', {skip:process.platform!=='win32'}, async () => {
+  const path = 'C:/应用/Focus Trace/TimeTrace.exe';
+  let item = {name:'FocusTrace',scope:'user',path,args:[],enabled:true};
+  let exact = false, writes = 0;
+  const change = startup({
+    isPackaged:true, getLoginItemSettings:()=>({launchItems:item ? [item] : []}),
+    setLoginItemSettings(options) {
+      writes++;
+      item = options.openAtLogin ? {...options,scope:'user',args:[]} : null;
+    }
+  },false,contract,{path,matchesRun:async exe => exe===path && exact});
+  assert.equal((await change(false)).ok,false);
+  assert.equal(writes,0);
+  exact = true;
+  assert.equal((await change()).data.enabled,true);
+  assert.equal((await change(false)).data.enabled,false);
+  assert.equal((await change(true)).data.enabled,true);
+  item.args = ['--other'];
+  assert.equal((await change(false)).ok,false);
+  assert.equal(writes,2);
 });
 
 const windowPlan = require('../desktop/main/window-plan.cjs');

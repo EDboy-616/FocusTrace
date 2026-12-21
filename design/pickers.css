@@ -128,6 +128,14 @@ summary::-webkit-details-marker { display: none; }
 }
 .pickList [aria-selected='true']::after { visibility: visible; }
 .pickList .candidate { outline: 2px solid var(--accent); outline-offset: -2px; }
+@media (forced-colors: active) {
+  /* 遮罩图标保留背景填充，前景色跟随系统高对比度配色。 */
+  :root .pickTrigger:enabled::after { color: ButtonText; }
+  :root .pickTrigger:disabled::after { color: GrayText; }
+  .pickList [aria-selected='true']::after { color: CanvasText; }
+  .pickList [role='option']:is(:hover, .candidate) { outline: 2px solid Highlight; outline-offset: -2px; }
+  .pickerPanel { scrollbar-width: auto; }
+}
 #lightList label > span { border-radius: var(--item-radius); }
 #lightList label:hover > span { background: var(--hover); }
 #lightList input:checked + span::after {
@@ -147,8 +155,7 @@ summary::-webkit-details-marker { display: none; }
   #themeList { width: min(22rem, 100% - 2 * var(--space)); }
 }
 @media (max-width: 425px) {
-  :root[data-font='xl'] .brand i, #lightToggle::after { display: none; }
-  :root[data-font='xl'] .brand strong { margin: 0; }
+  #lightToggle::after { display: none; }
   #lightToggle { justify-content: center; width: var(--control); }
 }
 @media (max-width: 370px) {

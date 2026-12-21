@@ -71,6 +71,7 @@ try {
     await wait(250);
     await page.evaluate(()=>document.querySelector('#screen .big[data-total]').click());
     await page.fill('#search','WPS');
+    const sizesByDisplay = new Map();
     for(let cycle=0;cycle<4;cycle++) for(const d of screens) {
       const a=d.workArea;
       await app.evaluate(({BrowserWindow},a)=>BrowserWindow.getAllWindows()[0].setPosition(a.x+54,a.y+42),a);
@@ -79,6 +80,10 @@ try {
       const b=await bounds();
       console.log(cycle,d.scaleFactor,b);
       assert.ok(Math.abs(b.width-width)<=2 && Math.abs(b.height-height)<=2,'cross-display size drift');
+
+      const size = [b.width,b.height];
+      if (cycle) assert.deepEqual(size,sizesByDisplay.get(d.id),'repeated move changed logical size');
+      else sizesByDisplay.set(d.id,size);
 
       assert.equal(await page.inputValue('#search'),'WPS');
       assert.ok(await page.evaluate(()=>{
@@ -105,5 +110,6 @@ try {
   assert.ok(await invoke(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].isMaximized()));
   for(const k of Object.keys(before)) assert.ok(Math.abs(restored[k]-before[k])<=1,k);
   assert.deepEqual(errors,[]);
-  console.log('跨屏、系统按钮、搜索、速览与最大化恢复通过');
+  console.log(screens.length>1 ? '跨屏往返通过' : '单屏往返通过，未验证跨屏');
+  console.log('系统按钮、搜索、速览与最大化恢复通过');
 } finally {await app?.close();}

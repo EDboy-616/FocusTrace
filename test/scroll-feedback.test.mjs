@@ -39,7 +39,7 @@ function fixture({ forced = false, custom = true } = {}) {
   return { page, list: new Pane(), scroll, restore };
 }
 
-test('页面和内层列表首次触底分别回弹，反向滚动立即取消，不改写真实滚动位置', () => {
+test('页面和内层列表首次触底或触顶轻弹正文内容，反向滚动立即取消，不改写真实滚动位置', () => {
   const { page, list, scroll } = fixture();
   scroll(page, 535);
   assert.equal(page.animations.length, 0);
@@ -49,11 +49,24 @@ test('页面和内层列表首次触底分别回弹，反向滚动立即取消�
   assert.equal(page.animations.length, 1);
   assert.equal(list.animations.length, 1);
   const pulse = Array.from(list.animations[0].frames, (frame) => parseFloat(frame['--scroll-pulse']));
-  assert.ok(pulse[0] === 0 && pulse[1] > 0 && pulse[2] < 0 && pulse.at(-1) === 0);
+  assert.ok(pulse[0] === 0 && pulse[1] < 0 && pulse[2] > 0 && pulse.at(-1) === 0);
+  assert.ok(Math.max(...pulse.map(Math.abs)) <= 5);
   assert.equal(list.scrollTop, 540);
   scroll(list, 300);
   assert.equal(list.animations[0].canceled, true);
   assert.ok(!page.animations[0].canceled);
+
+  const top = fixture();
+  top.scroll(top.page, 300);
+  assert.equal(top.page.animations.length, 0);
+  top.scroll(top.page, 1);
+  assert.equal(top.page.animations.length, 1);
+  const lift = Array.from(top.page.animations[0].frames, (frame) => parseFloat(frame['--scroll-pulse']));
+  assert.ok(lift[0] === 0 && lift[1] > 0 && lift[2] < 0 && lift.at(-1) === 0);
+  assert.ok(Math.max(...lift.map(Math.abs)) <= 5);
+  top.scroll(top.page, 40);
+  assert.equal(top.page.animations[0].canceled, true);
+  assert.equal(top.page.scrollTop, 40);
 });
 
 test('恢复阅读位置、横向滑动、减少动态效果和系统高对比度都不触发回弹', () => {

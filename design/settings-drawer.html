@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FocusTrace · 侧滑设置提案</title>
+  <link rel="stylesheet" href="pickers.css">
+  <link rel="stylesheet" href="settings-drawer.css">
+  <link rel="stylesheet" href="sync-symbols.css">
+  <script defer src="sync-stardust.js"></script>
+  <script defer src="sync-symbols.js"></script>
+  <script defer src="motion.js"></script>
+  <script defer src="pickers.js"></script>
+  <script defer src="settings-drawer.js"></script>
+</head>
+<body>
+  <iframe id="home" title="FocusTrace 示例总览" src="today-v4.html?demo"></iframe>
+  <dialog aria-label="设置">
+    <aside>
+      <h1><span id="logo"></span>设置</h1>
+      <nav aria-label="设置分类" role="tablist" aria-orientation="vertical">
+        <button role="tab" aria-controls="display"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c3.5 0 2-3.5 1.4-4.7-.6-1.3.4-2.6 2-2.6h2.8C24.5 13.7 20.6 3 12 3Z"/><path stroke-width="3" d="M7.4 13h0M8.2 8.9h0M12.5 7h0M16.9 9h0"/></svg>外观</button>
+        <button role="tab" aria-controls="launch"><svg viewBox="0 0 24 24"><path d="M12 2v10M6.2 5.6a9 9 0 1 0 11.6 0"/></svg>启动</button>
+        <button role="tab" aria-controls="sync"><svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 0 1 14-4l2 3m0-5v5h-5M20 14a8 8 0 0 1-14 4l-2-3m0 5v-5h5"/></svg>同步</button>
+        <button role="tab" aria-controls="storage"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="8.5" ry="3.5"/><path d="M3.5 5.5v13c0 4.5 17 4.5 17 0v-13m-17 6.3c0 4.6 17 4.6 17 0"/></svg>存储</button>
+        <button role="tab" aria-controls="about"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.4"/></svg>关于</button>
+      </nav>
+    </aside>
+    <header>
+      <h2 tabindex="-1"></h2>
+      <button id="reset" class="link">重置外观</button>
+      <button id="shade" class="link" aria-label="切换明暗" hidden></button>
+      <button id="compare" class="link" hidden>图标对比</button>
+      <button id="close" aria-label="收起设置" title="收起设置 (Esc)"></button>
+    </header>
+    <section id="display" role="tabpanel" aria-label="外观与显示">
+      <h3>界面主题</h3>
+      <div class="views" role="group" aria-label="界面主题"></div>
+      <div class="row">
+        明暗模式
+        <div class="group" id="theme" role="group" aria-label="明暗模式">
+          <button data-value="light"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.3"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5"/></svg>浅色</button>
+          <button data-value="dark"><svg viewBox="0 0 24 24"><path d="M20.6 14.1A9 9 0 0 1 9.8 3.4a9 9 0 1 0 10.8 10.7Z"/></svg>深色</button>
+          <button data-value="system">跟随系统</button>
+        </div>
+      </div>
+      <div class="hue">
+        <h3><label for="hue">强调色</label><button class="link" id="random"><svg viewBox="0 0 24 24"><path d="M3 6h2c6 0 7 12 13 12h3m-3-3 3 3-3 3M3 18h2c2 0 3-1 5-3m4-6c1-2 2-3 4-3h3m-3-3 3 3-3 3"/></svg>随机</button></h3>
+        <input type="range" id="hue" min="0" max="359">
+        <div class="swatches" role="group" aria-label="预设强调色">
+          <button data-hue="165">松青</button><button data-hue="262">晴蓝</button>
+          <button data-hue="38">秋棠</button><button data-hue="302">藤紫</button>
+        </div>
+      </div>
+      <div class="row">文字大小<div class="group" id="font" role="group" aria-label="文字大小">
+        <button data-value="small">小</button><button data-value="normal">标准</button>
+        <button data-value="large">大</button><button data-value="xl">特大</button>
+      </div></div>
+      <label class="row">减少动态效果<input type="checkbox" role="switch" id="reduce"></label>
+      <div class="row">窗口位置与大小<button class="action" data-demo="重置窗口">重置窗口</button></div>
+    </section>
+    <section id="launch" role="tabpanel" aria-label="启动与后台" hidden>
+      <h3>启动与退出</h3>
+      <label class="row">登录 Windows 时启动<input type="checkbox" role="switch" checked></label>
+      <label class="row">关闭窗口后保留托盘图标<input type="checkbox" role="switch" checked></label>
+      <div class="row">
+        <label for="exitModeTrigger">退出 FocusTrace 时</label>
+        <select id="exitMode" aria-label="退出 FocusTrace 时" hidden>
+          <option value="ask">每次询问</option><option value="keep">继续记录</option>
+          <option value="stop">停止记录</option><option value="linked" selected>随应用启停</option>
+        </select>
+      </div>
+      <h3>后台同步</h3>
+      <label class="row">在后台同步记录<input type="checkbox" role="switch" checked id="background"></label>
+      <label class="row">电池供电时也同步<input type="checkbox" role="switch" id="battery"></label>
+      <button class="link" id="goSync" hidden>前往同步，开启自动同步 →</button>
+    </section>
+    <section id="symbolStudy" aria-label="同步图标对比" hidden>
+      <div id="simulate" class="group" role="group" aria-label="模拟状态"></div>
+      <div id="alternatives"></div>
+    </section>
+    <section id="sync" role="tabpanel" aria-label="数据与同步" hidden>
+      <div id="stream"></div>
+      <div class="row" id="last">
+        <span id="readout" role="status"></span>
+        <button class="link" id="pause">暂停同步</button><button class="action" id="now">立即同步</button>
+      </div>
+      <div class="row">
+        <label for="sourceTrigger">数据来源</label>
+        <select id="source" aria-label="数据来源" hidden>
+          <option value="local">本机记录</option><option value="sample">示例数据</option>
+        </select>
+      </div>
+      <label class="row">自动同步<input id="auto" type="checkbox" role="switch" checked></label>
+      <div class="row">同步间隔<div id="interval" class="group" role="group" aria-label="同步间隔">
+        <button>1 分钟</button><button aria-pressed="true">5 分钟</button><button>15 分钟</button><button>30 分钟</button>
+      </div></div>
+      <label class="row">估算漏记的用时<input type="checkbox" role="switch" checked></label>
+      <h3>连接与权限<button class="link" id="detect">重新检测</button></h3>
+      <div class="row">本机服务<span>ActivityWatch 0.14.4</span></div>
+      <div class="row">最近记录<span>窗口 14:36　空闲 14:35</span></div>
+      <div class="row">读取权限<button class="link caution" data-confirm="收回权限后将停止读取，已保存的记录会保留。">收回权限</button></div>
+    </section>
+    <section id="storage" role="tabpanel" aria-label="存储与备份" hidden>
+      <h3>本机存储</h3>
+      <div class="row">记录库大小<span>42.6 MB</span></div>
+      <div class="row">已缓存应用图标<span>86 个</span></div>
+      <div class="row path"><span>%LOCALAPPDATA%\TimeTrace\data\events.db</span><button class="action" data-demo="打开目录">打开目录</button></div>
+      <h3>备份与恢复<button class="link" data-demo="打开备份目录">打开备份目录 ↗</button></h3>
+      <div id="list">
+        <div class="row"><span>12 月 21 日　09:20</span><button class="link" data-demo="校验备份">校验</button><button class="action" data-confirm="恢复会覆盖当前记录，原记录将先自动备份。">恢复</button></div>
+        <div class="row"><span>12 月 18 日　17:30</span><button class="link" data-demo="校验备份">校验</button><button class="action" data-confirm="恢复会覆盖当前记录，原记录将先自动备份。">恢复</button></div>
+      </div>
+      <button class="action primary" data-demo="创建备份">创建备份</button>
+    </section>
+    <section id="about" role="tabpanel" aria-label="关于与诊断" hidden>
+      <div class="brand"><span id="product"></span>v0.8.6</div>
+      <div class="row">使用入门<button class="action" data-demo="重看引导">重看引导</button></div>
+      <div class="row">版本更新<button class="link" data-demo="查看发布页">查看发布页 ↗</button></div>
+      <h3>开源许可与组件</h3>
+      <div class="row">FocusTrace<span>MIT · © 2026 EDboy-616</span></div>
+      <div class="row">ActivityWatch 0.14.4<span>MPL 2.0</span></div>
+      <h3>诊断信息<button class="link" data-demo="复制诊断信息">复制信息</button></h3>
+      <div class="row">显示环境<span id="size"></span></div>
+      <div class="row">本机连接<span id="connection">记录正常</span></div>
+    </section>
+    <div id="confirm" hidden><p></p><button class="action">取消</button><button class="action caution">确认</button></div>
+    <output hidden></output>
+  </dialog>
+</body>
+</html>

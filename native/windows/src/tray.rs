@@ -174,6 +174,32 @@ fn sync_command(id: usize) -> Option<&'static str> {
     }
 }
 
+thread_local! { static FOLLOWING: Cell<bool> = const { Cell::new(false) }; }
+
+pub fn following(active: bool) {
+    FOLLOWING.set(active);
+    let hwnd = WINDOW.get();
+    if hwnd.is_null() {
+        return;
+    }
+    let mut info = NOTIFYICONDATAW {
+        cbSize: size_of::<NOTIFYICONDATAW>() as u32,
+        hWnd: hwnd,
+        uID: 1,
+        uFlags: NIF_TIP,
+        ..Default::default()
+    };
+    let tip = wide(if active {
+        "FocusTrace · ActivityWatch 随应用运行"
+    } else {
+        "FocusTrace · 单击看速览，双击打开"
+    });
+    info.szTip[..tip.len()].copy_from_slice(&tip);
+    unsafe {
+        Shell_NotifyIconW(NIM_MODIFY, &info);
+    }
+}
+
 fn make_menu(state: MenuState) -> HMENU {
     unsafe {
         let menu = CreatePopupMenu();
@@ -202,7 +228,12 @@ fn make_menu(state: MenuState) -> HMENU {
         AppendMenuW(menu, enabled(state.local), id, wide(text).as_ptr());
         AppendMenuW(menu, MF_SEPARATOR, 0, null());
         AppendMenuW(menu, MF_STRING, 6, wide("设置").as_ptr());
-        AppendMenuW(menu, MF_STRING, 5, wide("退出").as_ptr());
+        let label = if FOLLOWING.get() {
+            "退出并停止记录"
+        } else {
+            "退出"
+        };
+        AppendMenuW(menu, MF_STRING, 5, wide(label).as_ptr());
         menu
     }
 }
@@ -228,7 +259,7 @@ fn popup(hwnd: HWND) -> Option<&'static str> {
         PostMessageW(hwnd, WM_NULL, 0, 0);
         DestroyMenu(menu);
         match selected {
-            5 => Some("quit"),
+            5 => Some("request-exit"),
             6 => Some("settings"),
             7 => Some("main"),
             id => sync_command(id as usize),
@@ -323,6 +354,9 @@ fn pump(
                 },
                 WM_TIMER if w == RESTORE => {
                     add_icon(icon);
+                    if FOLLOWING.get() {
+                        following(true);
+                    }
                     None
                 }
                 LAUNCH => command(w, false),
@@ -351,6 +385,7 @@ pub fn run(
     icon: &Path,
     initial: &str,
     qa: bool,
+    prepare: impl FnOnce() -> Result<(), String>,
     mut handler: impl FnMut(&str) -> bool + 'static,
 ) -> Result<(), String> {
     let Some(_instance) = acquire(class, initial)? else {
@@ -407,9 +442,13 @@ pub fn run(
         };
         let result = if data.hIcon.is_null() {
             Err(io::Error::last_os_error().to_string())
+        } else if let Err(error) = prepare() {
+            // 只有单实例锁持有者可以迁移。其他启动请求会排入隐藏窗口的消息队列。
+            DestroyIcon(data.hIcon);
+            Err(error)
         } else {
             WINDOW.set(hwnd);
-            let tip = wide("FocusTrace · Rust 原型 · 单击看速览，双击打开");
+            let tip = wide("FocusTrace · 单击看速览，双击打开");
             data.szTip[..tip.len()].copy_from_slice(&tip);
             add_icon(&data);
             let result = if handler(initial) {
@@ -434,6 +473,19 @@ pub fn run(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn tray_identifies_collection_on_exit() {
+        for (active, text) in [(true, "退出并停止记录"), (false, "退出")] {
+            following(active);
+            unsafe {
+                let menu = make_menu(MenuState::default());
+                let mut buf = [0u16; 40];
+                let len = GetMenuStringW(menu, 5, buf.as_mut_ptr(), 40, MF_BYCOMMAND);
+                DestroyMenu(menu);
+                assert_eq!(String::from_utf16_lossy(&buf[..len as usize]), text);
+            }
+        }
+    }
 
     #[test]
     fn double_click_suppresses_the_last_release_only() {

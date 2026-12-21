@@ -43,3 +43,23 @@ test('趋势和应用共用图表导航，切换钟点保留阅读位置，换�
     assert.equal(click({ key: 'msedge' }).key, page === 'apps' ? 'msedge' : '');
   }
 });
+
+test('星轨回拨钟点累加两段但只算一天，换应用或重新读取后更新读数与回看位置', () => {
+  const run = preview();
+  run(`
+    const date = '2024-11-03';
+    const snapshot = {
+      date, startMs:Date.parse(date + 'T00:00:00Z'), dayMinutes:1500,
+      offsets:[{at:0,offset:0},{at:120,offset:-60}],
+      events:[[60,65,'a.exe'],[80,95,'b.exe'],[125,145,'a.exe']]
+    };
+    const readSnapshot = () => periodData.model([snapshot], 0, [0,1440], date).days;
+    let days = readSnapshot();
+    const chart = (key, period = 'day') => rangeCharts({ view:'c', days, date, key, period, hour:1 });
+  `);
+  assert.match(run("chart('a')"), /01:00 – 02:00 · 25分/);
+  assert.match(run("chart('a', 'month')"), /01:00 – 02:00 · 1 天有记录/);
+  assert.match(run("chart('b')"), /data-minute="80"/);
+  assert.match(run("chart('a')"), /data-minute="60"/);
+  assert.match(run("snapshot.events.shift(); days = readSnapshot(); chart('a')"), /data-minute="125"/);
+});

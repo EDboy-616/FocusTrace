@@ -9,30 +9,31 @@ function summarize(day, prior, estimates = false) {
   const apps = new Map();
   const hourly = Array(24).fill(0);
   const periods = [new Map(),new Map(),new Map()];
-  const hours = hourly.map((_,h) => clock.period([h*60,h*60+60]));
-  let total = 0, yesterday = 0;
+  // 按真实时间排好墙钟小时。只遍历与当前片段相交的格子，回拨时同一小时可有多段。
+  const hours = hourly.flatMap((_, h) => clock.period([h*60, h*60+60])
+    .map(([s,e]) => ({ h, start:ms(s), end:ms(e) }))).sort((a,b) => a.start-b.start);
+  let total = 0, yesterday = 0, first = 0;
   function rows(source) {
     const map = ([s,e,exe]) => ({ s, e, exe });
     const list = compare.timeline(source.events.map(map));
     return estimates ? list.concat((source.sampling?.estimates || []).map(map)).sort((a,b) => a.s-b.s) : list;
   }
   for (const {s,e,exe} of rows(day)) {
-    const until = Math.min(e, end ?? clock.dayMinutes);
-    const n = ms(until) - ms(s);
+    const start = ms(s), until = ms(Math.min(e, end ?? clock.dayMinutes));
+    const n = until - start;
     if (n <= 0) continue;
     const base = appBase(exe), key = base.toLowerCase();
     if (!apps.has(key)) apps.set(key, { key, name: names[key] || base, ms: 0 });
     const app = apps.get(key);
     app.ms += n;
     total += n;
-    for (let h = 0; h < 24; h++) {
-      for (const [a,b] of hours[h]) {
-        const overlap = ms(Math.min(until,b)) - ms(Math.max(s,a));
-        if (overlap <= 0) continue;
-        hourly[h] += overlap;
-        const part = periods[h < 12 ? 0 : h < 18 ? 1 : 2];
-        part.set(app,(part.get(app) || 0) + overlap);
-      }
+    while (first < hours.length && hours[first].end <= start) first++;
+    for (let i = first; i < hours.length && hours[i].start < until; i++) {
+      const { h, start:a, end:b } = hours[i];
+      const overlap = Math.min(until,b) - Math.max(start,a);
+      hourly[h] += overlap;
+      const part = periods[h < 12 ? 0 : h < 18 ? 1 : 2];
+      part.set(app,(part.get(app) || 0) + overlap);
     }
   }
   for (const {s,e} of rows(prior)) {

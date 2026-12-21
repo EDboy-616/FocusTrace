@@ -13,9 +13,11 @@ contextBridge.exposeInMainWorld('timeTrace', {
   version: 1,
   desktop: {
     prototype: process.argv.includes('--timetrace-prototype'),
+    installed: process.argv.includes('--timetrace-installed'),
     qa: process.argv.includes('--timetrace-qa'),
+    guide: process.argv.includes('--timetrace-guide'),
     intro: process.argv.includes('--timetrace-intro'),
-    preferences: action => ipcRenderer.invoke('window.preferences', action),
+    preferences: (action, arg) => ipcRenderer.invoke('window.preferences', action, arg),
     startup: value => ipcRenderer.invoke('window.startup',value),
     update: invoke('window.desktop'),
     listen(callback) {
@@ -33,7 +35,7 @@ contextBridge.exposeInMainWorld('timeTrace', {
   }),
   sync: {
     getStatus: invoke('sync.getStatus'),
-    ...(local && { run: invoke('sync.run'), visible: invoke('sync.visible'),
+    ...(local && { control: invoke('sync.control'), run: invoke('sync.run'), visible: invoke('sync.visible'),
       setPreferences: invoke('sync.setPreferences') }),
   },
   window: { openMain: invoke('window.openMain') },

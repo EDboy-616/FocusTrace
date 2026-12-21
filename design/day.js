@@ -175,10 +175,13 @@ function timeBins(rows, start, end, step) {
   for (const bin of bins) bin.value = total(bin.rows);
   return bins;
 }
+function ranked(counts) {
+  return Array.from(counts, ([key, ms]) => ({ key, m: ms / 60000 })).sort((a, b) => b.m - a.m);
+}
 function rank(rows) {
   const counts = new Map();
   for (const r of rows) counts.set(r.key, (counts.get(r.key) || 0) + elapsedMs(r));
-  return Array.from(counts, ([key, ms]) => ({ key, m: ms / 60000 })).sort((a, b) => b.m - a.m);
+  return ranked(counts);
 }
 function sessions(rows, limit) {
   const blocks = [];
@@ -255,16 +258,21 @@ async function loadAppIcons(id, checkOnly = false, attempt = 0) {
     render('silent');
     if ($('#analysis').open) $('#reportSort')?.onchange();
     if ($('#applications').open) drawApps(true);
-    if ($('#details').open) drawPopup(true);
+    if (detailVisible()) drawPopup(true);
   } catch {
     // 本机服务或图标助手暂不可用时保留首字。
   }
 }
 function records(list, estimated = false) {
+  const keys = new Map();
   return (list ?? []).map(([s, e, exe, title], sourceIndex) => {
-    const base = appBase(exe);
-    const key = base.toLowerCase();
-    if (!names[key]) names[key] = base;
+    let key = keys.get(exe);
+    if (!key) {
+      const base = appBase(exe);
+      key = base.toLowerCase();
+      keys.set(exe, key);
+      names[key] ||= base;
+    }
     return { s, e, key, title, sourceIndex, estimated };
   });
 }
@@ -277,6 +285,7 @@ function dayRows(dayData) {
   return { measured, estimates, combined, overlap: dayData?.overlapMs || measured !== original };
 }
 function byRange(list, ranges) {
+  if (ranges.length === 1 && ranges[0][0] < ranges[0][1]) return clip(list, ...ranges[0]);
   return ranges.flatMap(([s, e]) => (s < e ? clip(list, s, e) : []));
 }
 function filterRange() {
@@ -295,23 +304,23 @@ function prepare() {
   const until = dayCompare.confirmedEnd(data);
   const confirmed = (rows) => (until === null || until >= timeline.dayMinutes ? rows : clip(rows, 0, until));
   all = confirmed(current.combined);
-  events = byRange(all, ranges);
+  events = fullDay() ? all : byRange(all, ranges);
   coverage = null;
   if (data.sampling && !sample) {
-    const selected = (rows) => byRange(confirmed(rows), ranges);
+    const selected = (rows) => fullDay() ? confirmed(rows) : byRange(confirmed(rows), ranges);
     coverage = dayCompare.coverage(
       selected(data.sampling.active.map(([s, e]) => ({ s, e }))),
-      selected(current.measured),
+      current.combined === current.measured ? events : selected(current.measured),
       selected(current.estimates),
       estimateSwitch.checked,
     );
   }
   const match = dayCompare.match(data, previousDay, ranges, wallRange);
   const reference = dayRows(previousDay);
-  if (current.overlap || reference.overlap) $('#status').textContent += ' · 重叠时间只计入较晚开始的应用';
+  if (current.overlap || reference.overlap) $('#sourceLabel').title += ' · 重叠时间只计入较晚开始的应用';
   const prior = byRange(reference.combined, match.ranges);
   if (coverage?.enabled && coverage.estimatedMs)
-    $('#status').textContent += ' · 含估算 ' + exactDuration(coverage.estimatedMs / 60000);
+    $('#sourceLabel').title += ' · 含估算 ' + exactDuration(coverage.estimatedMs / 60000);
   const reason =
     until === null
       ? '还不知道记录更新到了何时，暂时无法比较'
@@ -360,7 +369,8 @@ function scopeLabel() {
 const aggregate = () => sunAtlas.group(apps, 5);
 function appLine({ key, index, m, pct }) {
   const title = `${esc(name(key))} · ${exactDuration(m)} · ${pct}`;
-  return `<button class="appLine" style="--tone:${color(index)}" data-app="${index}" aria-haspopup="dialog" title="${title}">
+  const current = detailOrigin?.host.id === 'applications' && popup[0]?.key === key;
+  return `<button class="appLine" style="--tone:${color(index)}" data-app="${index}" aria-controls="detailPane" ${current ? 'aria-current="true"' : ''} title="${title}">
     ${appLabel(key)}<i class="meter"><i style="width:${100 * m / minutes}%"></i></i>
     <span class="duration">${duration(m)}</span><span class="pct">${pct}</span></button>`;
 }
@@ -368,7 +378,8 @@ function appLine({ key, index, m, pct }) {
 function showList(dialog) {
   dialog.style.removeProperty('--initial-height');
   dialog.showModal();
-  dialog.style.setProperty('--initial-height', dialog.offsetHeight + 'px');
+  // 居中弹窗的高度取整会改变顶边位置，保留布局的小数像素。
+  dialog.style.setProperty('--initial-height', dialog.getBoundingClientRect().height + 'px');
   dayMotion.list(dialog);
 }
 function drawApps(keepPosition = false) {
@@ -388,6 +399,11 @@ function drawApps(keepPosition = false) {
     (query || other ? ' · 占' + (fullDay() ? '全天 ' : '所选时段 ') + ratio.replace('&lt;', '<') : '');
   result.innerHTML = list.map(appLine).join('') || '<div class="empty">没有匹配的应用</div>';
   restoreScroll(result, top);
+  if (detailOrigin?.host.id === 'applications') {
+    // 分栏内重新筛选会替换原按钮。返回时优先定位同一应用，已被过滤则留在搜索框。
+    detailOrigin.focus = result.querySelector('[aria-current]') || $('#appSearch');
+    if (!keepPosition) detailOrigin.top = 0;
+  }
 }
 function openApps(other = false) {
   $('#applications').dataset.group = other ? 'other' : 'all';
@@ -439,16 +455,6 @@ function timelineSlots(l, r, position) {
   }
   return slots;
 }
-function rail(list, l, r) {
-  const position = (s, e) => `left:${100 * (s - l) / (r - l)}%;width:${100 * (e - s) / (r - l)}%`;
-  const bars = clip(list, l, r).map(({ s, e, key, app, estimated }) => {
-    const title = `${esc(name(key))} ${exactClock(s)} – ${exactClock(e)} · ${exactDuration(e - s)}`;
-    return `<i data-rank="${app.index}" data-tone="${sunAtlas.railTone(app.index)}"
-      title="${title}${estimated ? ' · 估算' : ''}" style="${position(s, e)}"></i>`;
-  });
-  return `<div class="rail" ${bars.length > 150 ? 'data-dense ' : ''}role="group" aria-label="使用时间线，可用左右方向键查看时段">
-    ${bars.join('')}${timelineSlots(l, r, position)}${nowLine(l, r)}</div>`;
-}
 function tickStep(l, r) {
   return [15, 30, 60, 120, 180, 240].find((s) => (r - l) / s <= 7) || 240;
 }
@@ -475,7 +481,7 @@ function syncPlan(sync) {
   return (sync.background === false ? '打开时每 ' : '每 ') + (sync.minutes ?? 5) + ' 分钟同步';
 }
 function syncCaption(sync, disconnected) {
-  if (sample) return '仅供预览';
+  if (sample) return '';
   const stamp = sync?.at && new Date(sync.at);
   const synced = stamp && Number.isFinite(+stamp)
     ? (dateKey(stamp) === today() ? '' : dateKey(stamp) + ' ') + stamp.toTimeString().slice(0, 5)
@@ -490,18 +496,23 @@ function syncCaption(sync, disconnected) {
   else if (sync.pending) parts.push('最近几条记录还在核对');
   return parts.join(' · ');
 }
+function showSyncStatus(sync, disconnected) {
+  const caption = syncCaption(sync, disconnected);
+  $('#sourceLabel').title = caption;
+  $('#status').textContent = disconnected || sync?.missing || sync?.ok === false ? caption : '';
+}
 function updateStatus() {
   const sourceLabel = $('#sourceLabel');
   sourceLabel.dataset.source = sample ? 'sample' : !offline && (data?.sync?.ok || data?.sync?.automatic === false) ? 'local' : 'offline';
   sourceLabel.textContent = sample ? '示例数据' : offline ? (data ? '离线记录' : '未连接') : '本机记录';
-  const status = $('#status');
-  status.textContent = invalidDate ? '日期或时区无效' : syncCaption(data?.sync, offline);
-  if (data && timeline.repeated) status.textContent += ' · 拨慢时钟后，¹ 和 ² 区分首次和再次出现的时刻';
+  showSyncStatus(data?.sync, offline);
+  if (invalidDate) $('#status').textContent = '日期或时区无效';
+  if (data && timeline.repeated) sourceLabel.title += ' · 拨慢时钟后，¹ 和 ² 区分首次和再次出现的时刻';
   const zoneHint = data?.timeZone
     ? '本地时区 ' + data.timeZone + ' · 当天共 ' + exactDuration(timeline.dayMinutes)
     : '';
   $('#calendar').title = zoneHint;
-  sourceLabel.title = [status.textContent, zoneHint].filter(Boolean).join(' · ');
+  sourceLabel.title = [sourceLabel.title, zoneHint].filter(Boolean).join(' · ');
 }
 // 空白页沿用当前主题的标记。没有可比较的数据时不重复绘制空表格和坐标轴。
 function blankState(headline, note = '', action = '') {
@@ -556,22 +567,29 @@ function setWindowMoving(moving) {
   if (read) refresh();
 }
 function render(reason = 'load', action) {
+  if (calendarRead === request && workspace.overview) {
+    if (['part','start','end','estimates'].includes(reason)) workspace.filterChanged();
+    return;
+  }
   if (reason === 'silent' && windowMoving) {
     redrawAfterMove = true;
     return;
   }
   if (['part','start','end','estimates'].includes(reason)) workspace.filterChanged();
   workspace.frame();
-  dayMotion.update(reason, () => drawScreen(reason, action));
+  return dayMotion.update(reason, () => drawScreen(reason, action));
 }
 function drawScreen(reason, action) {
   if (!workspace.overview) return workspace.draw(reason, action);
+  $('#analyze').inert = false;
   $('#analyze').disabled = true;
   const active = document.activeElement;
   const atlas = reason === 'silent' && view === 'd' && sunAtlas.capture(active);
   const focusId = $('#screen').contains(active) ? active.id : '';
   updateStatus();
   const screen = $('#screen');
+  screen.inert = false;
+  screen.removeAttribute('aria-busy');
   if (!data) {
     screen.innerHTML = invalidDate
       ? '<div class="empty">日期或时区无效，请选择其他日期或检查系统时区</div>'
@@ -600,13 +618,27 @@ function drawScreen(reason, action) {
     screen.querySelector('[data-move="' + active.dataset.move + '"]')?.focus({ preventScroll: true });
   else if (active.matches('.parts button'))
     screen.querySelector('.parts [data-part="' + active.dataset.part + '"]')?.focus({ preventScroll: true });
-  dayMotion.screen(screen, reason, view);
+  dayMotion.screen(screen, reason, view, 'overview', action);
 }
 function apiDayUrl(titles = false, date = currentDate) {
   const query = new URLSearchParams({ date, tz: zone });
   if (titles) query.set('titles', '1');
   return '/api/day?' + query;
 }
+// 同步截止点相同仍可能有补录。直接比较接口返回的 JSON 值，避免每分钟把整月记录转成两份长字符串。
+function sameSnapshot(a, b) {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+  if (Array.isArray(a)) {
+    if (!Array.isArray(b) || a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) if (!sameSnapshot(a[i], b[i])) return false;
+    return true;
+  }
+  const keys = Object.keys(a);
+  return !Array.isArray(b) && keys.length === Object.keys(b).length &&
+    keys.every(k => Object.hasOwn(b, k) && sameSnapshot(a[k], b[k]));
+}
+let calendarRead;
 async function loadDay(reason = 'load') {
   const silent = reason === 'silent';
   // 检查到相同快照时，让上一轮仍在下载的图标继续生效。
@@ -615,18 +647,36 @@ async function loadDay(reason = 'load') {
   invalidDate = false;
   if (!silent) offline = false;
   currentDate = day;
+  const hold = reason === 'calendar' && data && $('#screen').childElementCount;
+  const direction = data?.date > day ? 'backward' : 'forward';
+  calendarRead = hold && !sample ? id : null;
+  if (hold) {
+    // 连续换日时，上一轮尚未执行的绘图回调不能在新请求中途把图表清空。
+    dayMotion.cancelTransition();
+    $('#screen').inert = true;
+    $('#screen').setAttribute('aria-busy', 'true');
+    $('#analyze').inert = true;
+  }
   if (sample) {
     data = periodData.example(day);
     const previous = periodData.example(periodData.shift(day, -1));
     previousDay = previous.events.length ? previous : null;
     previousUnavailable = false;
     timeline = dayClock(data);
-    render(reason);
-    return;
+    return render(reason, direction);
   }
+  let loading;
   if (!silent) {
-    data = null;
-    render();
+    if (hold) {
+      // 标题与图形一起保留，慢请求也只在页脚提示，不清空旧内容。
+      $('#status').textContent = '';
+      loading = setTimeout(() => {
+        if (id === request && calendarRead === id) $('#status').textContent = '正在读取 ' + day + ' 的记录…';
+      }, 220);
+    } else {
+      data = null;
+      render();
+    }
   }
   try {
     const res = await requestData(apiDayUrl(), {
@@ -635,6 +685,7 @@ async function loadDay(reason = 'load') {
     });
     if (id !== request) return;
     if (res.status === 400) {
+      if (hold) throw Error('date');
       data = null;
       offline = false;
       invalidDate = true;
@@ -645,17 +696,14 @@ async function loadDay(reason = 'load') {
     const next = await res.json();
     if (id !== request) return;
     next.date ??= currentDate;
-    // 同一截止时间内仍可能补到窗口记录、估算和空闲修正，不能只对比时间戳。
-    if (silent && !offline && !previousUnavailable && data?.sync?.at === next.sync?.at &&
-        JSON.stringify(data) === JSON.stringify(next)) return;
+    if (next.date !== currentDate) throw Error('date');
+    if (silent && !offline && !previousUnavailable && data?.sync?.at === next.sync?.at && sameSnapshot(data, next)) return;
     // 仅在前日有记录时，读取同一时区下不含窗口标题的前日明细。
     let prior = null,
       failed = false;
     if ((next.yesterday > 0 || next.yesterdayHasEstimates) && dayCompare.confirmedEnd(next) !== null) {
-      const prev = new Date(currentDate + 'T00:00:00Z');
-      prev.setUTCDate(prev.getUTCDate() - 1);
       try {
-        const prevDate = prev.toISOString().slice(0, 10);
+        const prevDate = periodData.shift(currentDate, -1);
         const res = await requestData(apiDayUrl(false, prevDate), {
           cache: 'no-store',
           signal: AbortSignal.timeout(3500),
@@ -682,69 +730,175 @@ async function loadDay(reason = 'load') {
     timeline = dayClock(next);
   } catch {
     if (id !== request) return;
+    if (hold) {
+      const retry = $('#retryDate');
+      const attempted = day;
+      day = currentDate = data.date;
+      workspace.follow(day);
+      calendarRead = null;
+      render('silent');
+      retry.dataset.date = attempted;
+      retry.hidden = false;
+      $('#status').textContent = '未能读取 ' + attempted + '，仍显示 ' + day + '。';
+      return;
+    }
     offline = true;
     if (data) updateStatus();
     else render('silent');
     return;
+  } finally {
+    clearTimeout(loading);
+    if (calendarRead === id) calendarRead = null;
   }
-  render(reason);
+  await render(reason, direction);
+  if (id !== request) return;
   if (silent) ++request;
   if (data.appIcons && data.events.length) void loadAppIcons(request);
+}
+// 长列表按块留好滚动空间。搜索和统计始终读取完整记录，拖动滑块或 End 可直接跳到末尾。
+let detailsObserver;
+function showRecords(container, rows, longest, at) {
+  detailsObserver?.disconnect();
+  detailsObserver = null;
+  const scale = longest && exactDuration(longest / 60000);
+  const line = (r) => {
+    const time = popupClock.label(r.s, 'seconds') + ' – ' + popupClock.label(r.e, 'seconds');
+    const note = r.estimated ? '同一应用的短暂空白 · 估算' : r.title;
+    const info = longest
+      ? `<i class="meter" aria-hidden="true" title="最长一条为 ${scale}"><i style="width:${(100 * elapsedMs(r)) / longest}%"></i></i>`
+      : esc(name(r.key));
+    return `<div class="line" data-at="${r.s}"><span>${time}</span>${longest ? '' : icon(r.key)}
+      <span class="recordInfo">${info}${note ? '<small>' + esc(note) + '</small>' : ''}</span>
+      <span>${exactDuration(r.e - r.s)}</span></div>`;
+  };
+  const size = 48;
+  if (rows.length <= size * 2 || typeof IntersectionObserver === 'undefined') {
+    container.innerHTML = rows.map(line).join('') || '<div class="empty">没有匹配记录</div>';
+    return;
+  }
+  const chunk = (i) => rows.slice(i, i + size).map(line).join('');
+  const anchor = at == null ? 0 : rows.findIndex((r) => r.s === +at);
+  let html = chunk(0);
+  for (let i = size; i < rows.length; i += size) {
+    const count = Math.min(size, rows.length - i);
+    html += i <= anchor && anchor < i + size ? chunk(i)
+      : `<div data-chunk="${i}" style="--count:${count}" aria-hidden="true"></div>`;
+  }
+  container.innerHTML = html;
+  detailsObserver = new IntersectionObserver((entries, observer) => {
+    for (const { isIntersecting, target } of entries) {
+      if (!isIntersecting || !target.isConnected || observer !== detailsObserver) continue;
+      observer.unobserve(target);
+      target.outerHTML = chunk(+target.dataset.chunk);
+    }
+  }, { scrollMargin: '700px' });
+  for (const block of container.querySelectorAll('[data-chunk]')) detailsObserver.observe(block);
 }
 function drawPopup(keepPosition = false) {
   const container = $('#entries');
   const position = keepPosition ? container.scrollTop : 0;
-  const anchor = position && [...container.children].find((row) => row.offsetTop + row.offsetHeight > position);
+  const anchor = position && Array.from(container.children).find((r) => r.offsetTop + r.offsetHeight > position);
   const delta = anchor ? position - anchor.offsetTop : 0;
-  const needle = ($('#search').value || '').trim().toLowerCase();
-  const moment = /^([01]?\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?$/.exec(needle);
-  const from = moment && +moment[1] * 60 + Number(moment[2]) + Number(moment[3] || 0) / 60;
-  const ranges = moment ? popupClock.period([from, from + (moment[3] ? 1 / 60 : 1)]) : [];
-  const filtered = popup.filter((r) =>
-    moment
-      ? ranges.some(([s, e]) => r.s < e && r.e > s)
-      : (name(r.key) + ' ' + r.key + ' ' + popupClock.label(r.s, 'seconds') + ' ' + (r.title || ''))
-          .toLowerCase()
-          .includes(needle),
-  );
-  const subtotal = total(filtered);
-  const estimatedCount = filtered.filter((r) => r.estimated).length;
-  $('#matches').textContent = needle
-    ? '匹配 ' +
-      filtered.length +
-      ' 条 · ' +
-      exactDuration(subtotal) +
-      ' · 占所查记录 ' +
-      percent(subtotal, total(popup))
-    : estimatedCount
-      ? '实测 ' + (popup.length - estimatedCount) + ' 条 · 估算 ' + estimatedCount + ' 条'
-      : popup.length === 1 ? '' : '共 ' + popup.length + ' 条记录';
-  // 单应用详情用最长一条作固定标尺，筛选后也可直接比较时长。
+  const needle = $('#search').value.trim().toLowerCase();
+  const moment = periodData.parseTime(needle);
+  const ranges = moment && popupClock.period(moment);
+  const filtered = !needle ? popup : popup.filter((r) => ranges
+    ? ranges.some(([s, e]) => r.s < e && r.e > s)
+    : (name(r.key) + ' ' + r.key + ' ' + popupClock.label(r.s, 'seconds') + ' ' + (r.title || ''))
+        .toLowerCase().includes(needle));
+  workspace.detailLinks(popup, popupDay, filtered);
+  const subtotal = needle && total(filtered);
+  const estimated = !needle && filtered.filter((r) => r.estimated).length;
   const longest = container.classList.contains('sameApp')
-    ? popup.reduce((max, row) => Math.max(max, elapsedMs(row)), 0)
-    : 0;
-  if (longest && !needle) $('#matches').textContent += ' · 最长 ' + exactDuration(longest / 60000);
-  container.innerHTML =
-    filtered
-      .map((r) => {
-        const time = popupClock.label(r.s, 'seconds') + ' – ' + popupClock.label(r.e, 'seconds');
-        const note = r.estimated ? '同一应用的短暂空白 · 估算' : r.title;
-        const info = longest
-          ? `<i class="meter" aria-hidden="true" title="最长一条为 ${exactDuration(longest / 60000)}"><i style="width:${(100 * elapsedMs(r)) / longest}%"></i></i>`
-          : esc(name(r.key));
-        return `<div class="line" data-at="${r.s}"><span>${time}</span>${longest ? '' : icon(r.key)}
-          <span class="recordInfo">${info}${note ? '<small>' + esc(note) + '</small>' : ''}</span>
-          <span>${exactDuration(r.e - r.s)}</span></div>`;
-      })
-      .join('') || '<div class="empty">没有匹配记录</div>';
-  const nextAnchor = anchor && container.querySelector('[data-at="' + anchor.dataset.at + '"]');
-  restoreScroll(container, nextAnchor ? nextAnchor.offsetTop + delta : position);
+    ? popup.reduce((max, row) => Math.max(max, elapsedMs(row)), 0) : 0;
+  const count = estimated ? `实测 ${popup.length - estimated} 条 · 估算 ${estimated} 条`
+    : popup.length === 1 ? '' : `共 ${popup.length} 条记录`;
+  $('#matches').textContent = needle
+    ? `匹配 ${filtered.length} 条 · ${exactDuration(subtotal)} · 占所查记录 ${percent(subtotal, total(popup))}`
+    : count + (longest ? ' · 最长 ' + exactDuration(longest / 60000) : '');
+  const at = anchor ? anchor.dataset.at : undefined;
+  showRecords(container, filtered, longest, at);
+  const next = anchor && container.querySelector('[data-at="' + at + '"]');
+  restoreScroll(container, next ? next.offsetTop + delta : position);
+}
+// 同一个明细区在独立打开、应用列表分栏、分析下钻之间复用。始终只保留一层模态。
+let detailOrigin;
+function detailVisible() {
+  return $('#details').open || !!detailOrigin?.host.open;
+}
+function revealCurrentApp() {
+  if (detailOrigin?.host.id !== 'applications') return;
+  const row = $('#appResults .appLine[aria-current]');
+  if (row?.offsetWidth) row.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+window.addEventListener('resize', revealCurrentApp);
+function clearDetails() {
+  titleRequest++;
+  detailsObserver?.disconnect();
+  detailsObserver = null;
+  popup = [];
+  popupDay = popupClock = null;
+  $('#detailApp').onclick = $('#detailReview').onclick = null;
+  $('#entries').replaceChildren();
+  $('#search').value = '';
+  $('#titles').checked = false;
+}
+function returnToList(restore = true) {
+  if (!detailOrigin) return;
+  const { host, focus, scroll, top } = detailOrigin;
+  detailOrigin = null;
+  $('#details').append($('#detailPane'));
+  host.classList.remove('withDetail');
+  host.querySelector('.appLine[aria-current]')?.removeAttribute('aria-current');
+  $('#close').setAttribute('aria-label', '关闭明细');
+  clearDetails();
+  if (restore && host.open) {
+    restoreScroll(scroll, top);
+    if (focus?.isConnected && focus.getClientRects().length) {
+      focus.focus({ preventScroll: true });
+      // 分栏切换应用或调整窗口后，原来的滚动坐标可能已看不到当前行。
+      focus.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    } else {
+      (host.querySelector('input[type=search]') || host.querySelector('button'))?.focus({ preventScroll: true });
+    }
+  }
+}
+// 原生搜索框会先消费 Esc 清空文字。这里和关闭按钮一样只返回一级。
+for (const input of [$('#search'), $('#appSearch')]) {
+  input.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || event.isComposing || event.defaultPrevented) return;
+    event.preventDefault();
+    if (detailOrigin) returnToList();
+    else input.closest('dialog').close();
+  });
+}
+for (const host of [$('#applications'), $('#analysis')]) {
+  host.addEventListener('cancel', (event) => {
+    if (event.defaultPrevented || detailOrigin?.host !== host) return;
+    event.preventDefault();
+    returnToList();
+  });
+  host.addEventListener('close', () => {
+    if (!host.open && detailOrigin?.host === host) returnToList(false);
+  });
 }
 function openDetails(rows, title, source = data) {
+  const host = [$('#applications'), $('#analysis')].find(d => d.open);
+  if (detailOrigin && host !== detailOrigin.host) returnToList(false);
+  if (host) {
+    const scroll = host.id === 'applications' ? $('#appResults') :
+      ($('#reportTable').scrollTop ? $('#reportTable') : $('#analysisBody'));
+    const focus = document.activeElement;
+    detailOrigin = { host, focus, scroll, top: detailOrigin?.top ?? scroll.scrollTop };
+    host.classList.add('withDetail');
+    host.querySelector('.appLine[aria-current]')?.removeAttribute('aria-current');
+    if (focus?.matches('.appLine')) focus.setAttribute('aria-current', 'true');
+    host.append($('#detailPane'));
+    $('#close').setAttribute('aria-label', host.id === 'applications' ? '返回应用列表' : '返回用时分析');
+  }
   popupDay = source;
   popupClock = source === data ? timeline : dayClock(source);
   popup = rows.map((r) => ({ ...r }));
-  workspace.detailLinks(popup, source);
   $('#titles').checked = false;
   $('#privacy').hidden = sample || rows.every((row) => row.estimated);
   const extra = total(rows.filter((row) => row.estimated));
@@ -755,16 +909,22 @@ function openDetails(rows, title, source = data) {
     rows.length > 1 && rows.every((row) => row.key === rows[0].key) && title.includes(name(rows[0].key));
   $('#entries').classList.toggle('sameApp', single);
   $('#search').placeholder = single ? '查找时刻，如 10:30' : '查找应用或时刻，如 10:30';
-  $('#details .searchField').hidden = rows.length === 1;
+  $('#detailPane .searchField').hidden = rows.length === 1;
   $('#search').oninput = () => drawPopup();
   drawPopup();
-  showList($('#details'));
+  if (!host) return showList($('#details'));
+  // 详情插入后才有最终列宽和可用高度。
+  revealCurrentApp();
+  $('#close').focus({ preventScroll: true });
+  dayMotion.list($('#detailPane'));
 }
+let titleRequest = 0;
 $('#titles').onchange = async () => {
+  const id = ++titleRequest;
   if (sample) return;
   if (zone !== browserZone() || lastToday !== today()) {
     refresh();
-    if (!$('#details').open) return;
+    if (!detailVisible()) return;
   }
   const rows = popup;
   if ($('#titles').checked) {
@@ -775,13 +935,13 @@ $('#titles').onchange = async () => {
       });
       if (!res.ok) throw Error();
       const full = await res.json();
-      if (popup !== rows || !$('#titles').checked) return;
+      if (id !== titleRequest || popup !== rows || !detailVisible()) return;
       if (full.startMs !== popupDay.startMs || full.timeZone !== popupDay.timeZone) throw Error();
       if (full.date && full.date !== popupDay.date) throw Error();
       const titles = dayCompare.titlesFor(rows, popupDay.events, full.events);
       rows.forEach((r, i) => (r.title = titles[i]));
     } catch {
-      if (popup !== rows || !$('#titles').checked) return;
+      if (id !== titleRequest || popup !== rows || !detailVisible()) return;
       $('#titles').checked = false;
       $('#matches').textContent = '标题加载失败，请重新打开明细后再试';
       return;
@@ -789,14 +949,10 @@ $('#titles').onchange = async () => {
   } else for (const r of rows) delete r.title;
   drawPopup(true);
 };
-$('#close').onclick = () => $('#details').close();
+$('#close').onclick = () => detailOrigin ? returnToList() : $('#details').close();
 $('#details').onclose = () => {
   dayMotion.closed($('#details'), () => {
-    popup = [];
-    popupDay = popupClock = null;
-    $('#entries').replaceChildren();
-    $('#search').value = '';
-    $('#titles').checked = false;
+    if (!detailOrigin) clearDetails();
   });
 };
 estimateSwitch.onchange = () => {
@@ -829,10 +985,8 @@ document.addEventListener('click', (e) => {
   const d = b.dataset;
   if ('analysis' in d) return openAnalysis();
   if ('total' in d) return openDetails(events, '使用明细');
-  if (d.view) {
-    $('#settings').close();
-    return workspace.changeTheme(d.view);
-  } else if ('more' in d || 'others' in d) return openApps('others' in d);
+  if (d.view) return workspace.changeTheme(d.view);
+  if ('more' in d || 'others' in d) return openApps('others' in d);
   else if ('previous' in d) {
     $('#part').selectedIndex = 0;
     return $('#prev').click();

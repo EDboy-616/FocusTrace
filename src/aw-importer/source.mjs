@@ -1,11 +1,14 @@
 // ActivityWatch 只读接口。查询区间和事件起止在此统一转换为 UTC 毫秒。
+import { get as httpGet } from 'node:http';
+import { get as httpsGet } from 'node:https';
+import { json } from 'node:stream/consumers';
 import { hostname } from 'node:os';
 const iso = (ms) => new Date(ms).toISOString();
 const base = process.env.AW_BASE || 'http://127.0.0.1:5600';
 export const hostName = process.env.COMPUTERNAME || hostname();
 export const syncInterval = 5 * 60 * 1000;
 
-export function localBuckets(buckets, host = hostName) {
+export function localBuckets(buckets, host = hostName, partial = false) {
   const name = host.toLowerCase();
   return ['window', 'afk'].map((kind) => {
     const prefix = 'aw-watcher-' + kind;
@@ -16,40 +19,75 @@ export function localBuckets(buckets, host = hostName) {
       return id.toLowerCase() === canonical || (owner === name && id.startsWith(prefix + '_'));
     });
     const id = matches.find((v) => v.toLowerCase() === canonical) ?? (matches.length === 1 ? matches[0] : null);
-    if (!id) throw Error('无法确定本机 ' + kind + ' 数据桶。');
+    if (!id && !partial) throw Error('无法确定本机 ' + kind + ' 数据桶。');
     return id;
   });
 }
 
-async function get(url, signal = AbortSignal.timeout(15000)) {
-  const res = await fetch(url, { signal, redirect: 'error' });
-  if (!res.ok) throw Error('ActivityWatch 接口返回 HTTP ' + res.status);
-  return res.json();
+async function get(url, signal = AbortSignal.timeout(15000), headers) {
+  // 每次无窗口同步都是新进程。直接读取本机 JSON 流，避免反复初始化 Fetch。
+  // 原生 GET 不跟随重定向。中断响应会使 json 拒绝，不能提交半截记录。
+  const target = new URL(url);
+  const request = target.protocol === 'https:' ? httpsGet : httpGet;
+  return new Promise((resolve, reject) => {
+    request(target, { signal, headers }, res => {
+      const status = res.statusCode;
+      if (status >= 200 && status < 300) return resolve(json(res));
+      res.destroy();
+      reject(Object.assign(Error('ActivityWatch 接口返回 HTTP ' + status), {status}));
+    }).on('error', reject);
+  });
 }
 
-// Only the windowless desktop job shares one deadline across all GET requests.
-export async function watchers(signal) {
-  const local = new URL(base);
-  if (
-    !['127.0.0.1', 'localhost', '[::1]'].includes(local.hostname) ||
-    !['http:', 'https:'].includes(local.protocol)
-  )
+// 探测和同步共用身份检查。未知服务、重定向或授权错误不得继续查询事件。
+export async function connect(signal, address = base, checking = false) {
+  const local = new URL(address);
+  if (!['127.0.0.1','localhost','[::1]'].includes(local.hostname) ||
+      !['http:','https:'].includes(local.protocol) || local.username || local.password)
     throw Error('ActivityWatch 只允许使用本机回环地址。');
-  let api;
   for (const prefix of ['/api/0', '/api/1']) {
     try {
-      await get(new URL(prefix + '/info', base), signal);
-      api = new URL(prefix + '/buckets/', base);
-      break;
-    } catch {
-      /* 兼容另一版接口 */
+      const info = await get(new URL(prefix + '/info', local), signal, checking ? {'X-FocusTrace-Check':'1'} : undefined);
+      if (!/^v?\d+\.\d+(?:\.\d+)?[\w.-]*$/.test(info?.version) ||
+          typeof info.hostname !== 'string' || !(typeof info.testing === 'boolean' || info.device_id))
+        throw SyntaxError();
+      return { api:new URL(prefix + '/buckets/', local), version:info.version };
+    } catch (error) {
+      signal?.throwIfAborted();
+      if (error.status === 404 && prefix === '/api/0') continue;
+      const reason = [401,403].includes(error.status) ? 'denied' :
+        error instanceof SyntaxError || error.status === 404 || (error.status >= 300 && error.status < 400) ? 'unknown' :
+        error.code === 'ECONNREFUSED' ? 'offline' : 'unavailable';
+      throw Object.assign(Error('无法连接本机 ActivityWatch。'), {reason});
     }
   }
-  if (!api) throw Error('无法连接本机 ActivityWatch。');
-  return localBuckets(await get(api, signal)).map((id) => {
+}
+
+export async function watchers(signal, connection, partial = false) {
+  const { api } = connection ?? await connect(signal);
+  return localBuckets(await get(api, signal), hostName, partial).map(id => {
+    if (!id) return null;
     const url = new URL(encodeURIComponent(id) + '/events', api);
-    return (params) => get(url + '?' + new URLSearchParams(params), signal);
+    return params => get(url + '?' + new URLSearchParams(params), signal);
   });
+}
+
+export async function inspectService(address, signal, details) {
+  const connection = await connect(signal, address, true);
+  const result = { state:'online', version:connection.version };
+  if (details) {
+    const buckets = await watchers(signal, connection, true);
+    const times = await Promise.all(buckets.map(async read => {
+      if (!read) return 'missing';
+      const rows = await read({limit:1});
+      if (!Array.isArray(rows)) throw Error('无效的记录');
+      if (!rows.length) return 'empty';
+      const time = Date.parse(rows[0].timestamp) + Math.floor(rows[0].duration * 1000);
+      return Number.isSafeInteger(time) ? time : 'invalid';
+    }));
+    [result.window, result.afk] = times;
+  }
+  return result;
 }
 
 // AW 会裁掉请求区间外的时间。分页和回看时要按原事件 ID 拼回被切开的窗口。

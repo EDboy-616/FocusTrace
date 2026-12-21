@@ -1,21 +1,12 @@
 /* 四个入口和筛选始终在原位。页签、日期和时段沿用当前视图的版式。 */
-.brand { flex: none; }
-.brand strong, #themeToggle strong { width: 2.2em; white-space: nowrap; }
+#themeToggle strong { width: 2.2em; white-space: nowrap; }
 #lightToggle span { width: 4em; text-align: center; }
 #pages, .scopeControls, #period, .periodPicker, #analyze, #calendar, .toolMenu > button, #detailLinks {
   display: flex; align-items: center;
 }
 #pages {
   gap: 0.5rem;
-  margin-right: auto; padding-left: 1.45rem;
   position: relative;
-}
-#pages::before {
-  content: '';
-  position: absolute;
-  height: 1.15rem;
-  left: 0.55rem;
-  border-left: 1px solid var(--line);
 }
 #pages button {
   font-size: 1rem;
@@ -41,7 +32,7 @@
   height: 0.4em;
 }
 [data-view='b'] #pages .pageMark { background: none; border-block: 1px solid; height: 2px; }
-[data-view='b'] :is(#pages button, .brand strong, #themeToggle strong) {
+[data-view='b'] :is(#pages button, #themeToggle strong) {
   font-family: Cambria, var(--serif); letter-spacing: 0.08em;
 }
 [data-view='b'] #pages button { font-size: 1.08rem; }
@@ -299,13 +290,13 @@
   background: var(--canvas);
   mask-image: linear-gradient(90deg, transparent 46%, black 54%);
   mask-size: 225% 100%;
-  animation: replaceTime 355ms cubic-bezier(.23, .51, .2, 1) both;
+  animation: replaceTime 215ms cubic-bezier(.23, .51, .2, 1) both;
 }
 @keyframes replaceTime {
   from { mask-position: 100% 0; }
   to { mask-position: 0 0; }
 }
-#explore { min-height: 60vh; }
+#explore { min-width: 0; }
 #explore .muted, .reportNotice { color: var(--muted); font-size: var(--small); }
 .reportNotice { margin: 0 0 1rem; overflow-wrap: anywhere; }
 
@@ -339,7 +330,6 @@
   #sourceLabel::before { margin-right: 0.25rem; }
 }
 @media (max-width: 31rem) {
-  .bar .brand { font-size: 1.15rem; }
   #themeToggle { font-size: 0.82rem; }
 }
 @media (max-height: 480px) {
@@ -347,7 +337,54 @@
   #themeList button { padding-block: 0.4rem; }
   #themeList button svg { height: 1.75rem; grid-row: auto; }
 }
-@media (max-width: 370px) {
-  .brand i { display: none; }
-  .brand strong { margin: 0; }
+
+/* 窗口中线与正文中线重合。两边工具占用不同宽度时不挤动中间导航。 */
+html { scrollbar-gutter: stable both-edges; }
+html:has(dialog:modal) body { scrollbar-gutter: stable both-edges; }
+body > header .bar { min-height: 3.5rem; }
+@media (min-width: 58rem) {
+  .bar {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) auto minmax(0,1fr);
+    align-items: center;
+  }
+  .bar > #identity { justify-self: start; }
+  .bar > .tools { justify-self: end; }
+}
+@media (min-width: 57rem) and (max-width: 80rem) {
+  .bar #lightToggle span, .bar #settingsButton span { display: none; }
+  .bar #settingsButton { width: var(--control); padding: 0; }
+  .bar .tools { gap: .35rem; }
+}
+@media (min-width: 57rem) and (max-width: 65rem) {
+  .bar #themeToggle svg { display: none; }
+}
+@media (max-width: 58rem) {
+  body > header .bar { display: flex; flex-wrap: wrap; gap: .35rem; padding-block: .5rem; }
+  #pages { order: 3; width: 100%; }
+  #pages button { flex: 1; width: auto; }
+}
+:root { --space: clamp(14px,2.6vw,40px); }
+main > .page {
+  max-width: 1440px;
+  margin-inline: auto;
+  --header-height: 3.56rem;
+  --stage-space: calc(100dvh - var(--header-height) - var(--page-trim, 7.25rem));
+  min-height: calc(100dvh - var(--header-height));
+  display: flex;
+  flex-direction: column;
+}
+.page .toolbar { padding-block: clamp(10px,1.65dvh,19px); }
+.page > :is(#screen,#explore) { min-height: 0; margin-block: auto; display: flow-root; }
+.page > footer {
+  gap: .25rem 1rem; flex-wrap: wrap;
+  margin: 0;
+  padding-block: .55rem;
+  border-top: 0;
+}
+.page > footer:has(#status:empty):has(#retryDate[hidden]) { display: none; }
+#retryDate { padding-block: 0; }
+@media (max-height: 800px) {
+  .page .toolbar { padding-block: .58rem; }
+  .page > footer { padding-block: .35rem; }
 }

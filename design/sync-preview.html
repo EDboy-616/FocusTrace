@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FocusTrace · 同步动效预览</title>
+<style>
+  * { box-sizing:border-box }
+  :root { --bg:#f5f9fc; --ink:#14283a; --sub:#536777; --wash:#e6f1fa; --accent:#076aca; --panel:#fff; --line:#dce6ed }
+  :root[data-theme=dark] { --bg:#12181f; --ink:#edf4fa; --sub:#abbaca; --wash:#202d3d; --accent:#87c7ff; --panel:#2e4057; --line:#2b3745 }
+  body { margin:0; font:15px/1.5 "Segoe UI","Microsoft YaHei",sans-serif; color:var(--ink); background:var(--bg) }
+  main { width:min(860px,92%); margin:clamp(24px,8vh,86px) auto }
+  header,nav,.example,footer,h2 { display:flex; align-items:center; gap:12px }
+  header,footer { justify-content:space-between; flex-wrap:wrap }
+  h1 { font-size:24px; margin:0 }
+  h2 { font-size:16px; margin:0 0 10px }
+  h2 span { color:var(--sub); font-size:13px; font-weight:500 }
+  h2 em { font:normal 12px "Microsoft YaHei",sans-serif; color:var(--accent); border:1px solid; border-radius:6px; padding:2px 7px }
+  section { margin:28px 0 }
+  .example { padding:14px; background:var(--wash); border-radius:12px; font-size:14px }
+  .example strong { min-width:6em; text-align:center; color:var(--accent) }
+  canvas { flex:1; min-width:0; width:1px; height:44px; color:var(--accent) }
+  #large { height:58px }
+  main:not([data-state=live]) :is(canvas,.example strong) { color:var(--sub) }
+  nav { padding:4px; background:var(--wash); border-radius:10px; gap:2px }
+  button { border:0; color:inherit; background:none; padding:8px 16px; border-radius:7px; font:inherit; cursor:pointer }
+  button[aria-pressed=true],button:hover { color:var(--accent); background:var(--panel) }
+  footer { padding-top:18px; border-top:1px solid var(--line); color:var(--sub); font-size:13px }
+  @media(max-width:520px) {
+    .example { flex-wrap:wrap; justify-content:space-between; gap:2px }
+    canvas { flex:1 0 100%; order:1 }
+    .example strong { text-align:right }
+    button { padding:7px 11px }
+  }
+</style>
+<main data-state="live">
+  <header>
+    <h1>同步动效</h1>
+    <nav aria-label="模拟连接状态">
+      <button data-state="live" aria-pressed="true">正常</button>
+      <button data-state="idle" aria-pressed="false">暂停</button>
+      <button data-state="down" aria-pressed="false">断开</button>
+    </nav>
+  </header>
+  <section>
+    <h2>A　轻柔 <span>4 条线 · 10 px</span></h2>
+    <div class="example"><b>ActivityWatch</b><canvas data-peak="10" data-lanes="2"></canvas><strong></strong></div>
+  </section>
+  <section>
+    <h2>B　适中 <span>8 条线 · 15 px</span></h2>
+    <div class="example"><b>ActivityWatch</b><canvas></canvas><strong></strong></div>
+  </section>
+  <section>
+    <h2>C　舒展 <span>12 条线 · 22 px</span></h2>
+    <div class="example"><b>ActivityWatch</b><canvas id="large" data-peak="22" data-lanes="6"></canvas><strong></strong></div>
+  </section>
+  <footer>FocusTrace · 本地动效预览<button id="theme">切换深色</button></footer>
+</main>
+<script src="sync-wave.js"></script>
+<script>
+  const root = document.documentElement, main = document.querySelector('main');
+  const waves = Array.from(document.querySelectorAll('canvas'), c =>
+    syncWave(c, () => !document.hidden, Number(c.dataset.peak) || undefined, Number(c.dataset.lanes) || undefined));
+  function show(state) {
+    main.dataset.state = state;
+    for (const button of document.querySelectorAll('nav button'))
+      button.setAttribute('aria-pressed', button.dataset.state === state);
+    for (const label of document.querySelectorAll('.example strong'))
+      label.textContent = {live:'记录正常',idle:'同步已暂停',down:'连接失败'}[state];
+    for (const wave of waves) wave(state);
+  }
+  for (const button of document.querySelectorAll('nav button'))
+    button.onclick = () => show(button.dataset.state);
+  document.querySelector('#theme').onclick = e => {
+    const dark = root.dataset.theme === 'light';
+    root.dataset.theme = dark ? 'dark' : 'light';
+    e.currentTarget.textContent = dark ? '切换浅色' : '切换深色';
+  };
+  document.addEventListener('visibilitychange', () => show(main.dataset.state));
+  show('live');
+</script>
+</html>

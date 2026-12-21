@@ -1,4 +1,5 @@
-import { Temporal } from '@js-temporal/polyfill';
+// 桌面运行时已有原生 Temporal，较旧的 Node 仍共用原来的兼容实现。
+export const Temporal = globalThis.Temporal ?? (await import('@js-temporal/polyfill')).Temporal;
 
 const MS_PER_MINUTE = 60_000;
 const NS_PER_MINUTE = 60_000_000_000;
@@ -25,8 +26,21 @@ function calendarDay(date, timeZone) {
   return { day, start };
 }
 
-/** 返回本地日期的半开区间 [startMs, endMs)，以及日内 UTC 偏移变化。 */
+// 页面切换、标题搜索和速览会重复换算同一批日期。只缓存日界，不缓存记录。
+const recentDays = new Map();
 export function dayBounds(date, timeZone = systemZone()) {
+  const key = typeof date === 'string' && typeof timeZone === 'string' && date + '|' + timeZone;
+  let bounds = recentDays.get(key);
+  if (!bounds) {
+    bounds = calculateBounds(date, timeZone);
+    if (recentDays.size >= 64) recentDays.delete(recentDays.keys().next().value);
+    recentDays.set(key, bounds);
+  }
+  return { ...bounds, offsets: bounds.offsets.map(offset => ({ ...offset })) };
+}
+
+/** 返回本地日期的半开区间 [startMs, endMs)，以及日内 UTC 偏移变化。 */
+function calculateBounds(date, timeZone) {
   const { day, start } = calendarDay(date, timeZone);
   const startMs = start.epochMilliseconds;
   const endMs = day.add({ days: 1 }).toZonedDateTime(timeZone).epochMilliseconds;

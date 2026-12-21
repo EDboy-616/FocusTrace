@@ -3,29 +3,56 @@
 .traySettings .serviceGroup { margin-top: 0; }
 .memoryChoice { row-gap: 0.15rem; cursor: default; }
 .memoryChoice small { grid-column: 1 / -1; }
-#trayMemoryTrigger { min-width: 8.75em; }
+#exitModeTrigger, #trayMemoryTrigger { min-width: 8.75em; }
 .memoryChoice:has(:disabled) label { color: var(--muted); cursor: default; }
 @container settings (max-width: 16rem) {
   .memoryChoice { grid-template-columns: minmax(0,1fr); row-gap: 0.4rem; }
 }
-/* 仅由桌面协议加载。Windows 在这一行绘制原生标题按钮。 */
+/* 仅由桌面协议加载。Windows 在顶栏右侧绘制原生标题按钮。 */
+:root { --space: clamp(14px, 1.6vw, 30px); }
+html { scrollbar-gutter: auto; }
+body {
+  height: 100dvh; overflow: hidden;
+  display: flex; flex-direction: column;
+  background:
+    radial-gradient(1100px 520px at 8% -12%, color-mix(in srgb, var(--accent) 9%, transparent), transparent 68%),
+    radial-gradient(900px 460px at 100% 0%, color-mix(in srgb, var(--c2) 6%, transparent), transparent 64%),
+    var(--canvas);
+}
 body > header {
-  position: sticky; top: 0; z-index: 25;
+  flex: none; position: relative; z-index: 25;
+  background: linear-gradient(180deg, var(--bg), color-mix(in srgb, var(--bg) 82%, var(--canvas)));
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
   app-region: drag;
   user-select: none;
 }
-html { scroll-padding-top: 64px; }
+/* 正文已是独立滚动区，模态层锁定 body 时不再给它保留原生滚动条槽，避免打开设置时整窗横向跳动。 */
+body:has(dialog:modal) { scrollbar-gutter: auto; }
+/* 正文独立滚动：滚动条只在顶栏下方出现，不会穿过原生窗口按钮。 */
+main {
+  flex: 1 1 auto; min-height: 0;
+  width: 100%; max-width: none; margin: 0;
+  padding-inline: var(--space); padding-bottom: 0;
+  overflow-x: hidden; overflow-y: auto;
+  scrollbar-gutter: stable both-edges;
+  overscroll-behavior: contain;
+}
 .bar {
-  --caption-space: max(158px, calc(100vw - env(titlebar-area-width, 100vw) + 18px));
+  --caption-space: max(152px, calc(100vw - env(titlebar-area-width, 100vw) + 16px));
+  width: 100%; max-width: none; margin: 0;
   min-height: 56px; padding-block: 0;
-  padding-right: max(var(--space), var(--caption-space));
+  padding-inline: var(--space);
+}
+html:has(dialog:modal) body { scrollbar-gutter: auto; }
+@media (min-width: 1041px) {
+  .bar .tools { margin-right: max(0px, calc(var(--caption-space) - var(--space))); }
+}
+@media (min-width: 1041px) and (max-width: 1180px) {
+  .bar #themeToggle svg { display: none; }
+  .bar #sourceLabel { padding-inline: .2rem; }
 }
 .bar :is(button, input, label, .toolPanel) { app-region: no-drag; }
-.brand { font-size: 1.3rem; }
-.brand i { display: none; }
 @media (max-width: 1350px) {
-  #lightToggle span, #settingsButton span { display: none; }
-  #settingsButton { width: var(--control); padding: 0; }
   #pages { gap: 0.1rem; }
   #pages button { width: 3.4rem; }
 }
@@ -33,17 +60,14 @@ html { scroll-padding-top: 64px; }
   :root:is([data-font=large],[data-font=xl]) #sourceLabel { display: none; }
 }
 @media (max-width: 1040px) {
-  .bar { flex-wrap: wrap; gap: 0; padding-right: var(--space); }
-  .bar .tools { margin-right: max(0px, calc(var(--caption-space) - var(--space))); min-height: 56px; }
+  body > header .bar { display: flex; flex-wrap: wrap; gap: 0; padding-block: 0; }
   #pages { order: 3; width: 100%; padding: 0; margin: 0; }
   #pages::before { display: none; }
   #pages button { width: auto; flex: 1; min-height: 2.25rem; }
   #pages .pageMark { bottom: 0; }
-  html { scroll-padding-top: 108px; }
 }
 @media (max-width: 810px) {
   #sourceLabel { display: none; }
-  .tools { gap: 6px; }
   .toolMenu > button { padding-inline: 0.45rem; }
 }
 @media (min-width: 591px) and (max-width: 59rem) {
@@ -56,29 +80,54 @@ html { scroll-padding-top: 64px; }
 /* At a very narrow snap width, keep the native buttons on their own row. */
 @media (max-width: 440px) {
   .bar #identity { min-height: 56px; width: 100%; }
-  .bar .tools { min-height: var(--control); margin: 0 0 0.2rem auto; }
   .bar .toolPanel { top: calc(56px + var(--control) + 0.25rem); }
-  html { scroll-padding-top: calc(64px + var(--control) + 2.25rem); }
 }
 
-/* 让工具按钮与窗口控制区分开，中间空白保留原生拖动。 */
-.bar .tools { gap: 0.25rem; flex: none; }
+/* 工具按钮收进一个轻量胶囊容器，和右侧原生窗口按钮保持安全距离。 */
+.bar .tools {
+  gap: 2px; flex: none;
+  padding: 3px;
+  min-height: 40px;
+  border-radius: calc(var(--field-radius) + 4px);
+  border: 1px solid color-mix(in srgb, var(--line) 62%, transparent);
+  background: color-mix(in srgb, var(--soft) 66%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--bg) 45%, transparent);
+}
 .bar :is(.toolMenu > button,#settingsButton,#sourceLabel) {
   border: 1px solid transparent; border-radius: var(--field-radius);
-  min-height: min(40px,var(--control)); background: transparent;
+  min-height: 32px; background: transparent;
 }
 .bar :is(.toolMenu > button,#settingsButton,#sourceLabel):is(:hover,[aria-expanded=true]) {
-  background: var(--wash); color: var(--accent);
+  background: var(--bg); color: var(--accent);
+  box-shadow: 0 1px 4px color-mix(in srgb, var(--canvas) 30%, transparent);
 }
-.bar #sourceLabel { padding-inline: 0.62rem; margin-inline-end: 0.55rem; position:relative; }
+.bar #sourceLabel {
+  padding-inline: 0.55rem 0.62rem; margin: 0; position: relative;
+  font-size: 0.78rem; letter-spacing: 0.01em;
+}
+.bar #sourceLabel::before { margin-right: 6px; vertical-align: 0; }
 .bar #sourceLabel::after {
-  content:''; position:absolute; right:-0.45rem; top:25%; height:50%; border-right:1px solid var(--line);
+  content:''; position:absolute; right:-1px; top:26%; height:48%; border-right:1px solid var(--line);
 }
 .bar :is(#lightToggle,#settingsButton) {
-  width:min(40px,var(--control)); padding:0; justify-content:center;
+  width: min(36px,var(--control)); padding: 0; justify-content: center;
 }
-.bar #lightToggle::after, .bar :is(#lightToggle,#settingsButton) span { display:none; }
-.bar #themeToggle { background: var(--wash); padding-inline:0.65rem; }
+.bar #lightToggle::after, .bar :is(#lightToggle,#settingsButton) span { display: none; }
+.bar #themeToggle {
+  background: transparent; padding-inline: 0.6rem;
+  color: var(--accent);
+}
+.bar #themeToggle:is(:hover, [aria-expanded=true]) { background: var(--bg); }
+@media (max-width: 1040px) {
+  .bar .tools {
+    min-height: 56px; margin-right: max(0px, calc(var(--caption-space) - var(--space)));
+    padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none;
+  }
+  .bar #themeToggle[aria-expanded=true], .bar .tools button[aria-expanded=true] { background: var(--wash); }
+}
+@media (max-width: 440px) {
+  .bar .tools { min-height: var(--control); margin: 0 0 0.2rem auto; }
+}
 #pages button:focus-visible, .bar .tools button:focus-visible, #settings button:focus-visible {
   outline:2px solid var(--accent); outline-offset:-2px;
 }
@@ -87,60 +136,10 @@ html { scroll-padding-top: 64px; }
   .bar #themeToggle svg { display:none; }
 }
 
-/* 设置始终避开系统标题按钮，仅当前页滚动。 */
-#settings {
-  inset: 56px 0 0; margin:auto;
-  width:min(54rem,100vw - 2rem); height:min(44rem,100dvh - 80px);
-  border:1px solid var(--line); border-radius:var(--menu-radius);
-  box-shadow:0 20px 75px rgb(10 23 38 / 0.22); app-region:no-drag;
-}
-#settings {
-  grid-template-columns: 12rem minmax(0,1fr);
-  grid-template-rows:auto minmax(0,1fr) auto;
-}
-:root:not([data-motion='reduce']) #settings[open].opening { animation:settingsIn 160ms var(--ease); }
+#settings { app-region:no-drag; --drawer-top:env(titlebar-area-height, 56px); }
+body:has(#settings[open]) > header { app-region:no-drag; }
 @keyframes settingsIn { from { opacity:0; transform:translateY(5px); } }
-#settings .sheetHead, #settings .sheetFoot { grid-column:1/-1; padding-block:0.68rem; }
-#settings .sheetHead { border-bottom:1px solid var(--line); }
-#settingsTitle { font-size:1.22rem; margin:0; }
-#settings .settingsPages {
-  display:flex; flex-direction:column; gap:0.28rem;
-  overflow:auto; scrollbar-gutter:auto;
-  border:0; border-right:1px solid var(--line);
-  background:var(--canvas); padding:1rem 0.7rem;
-}
-#settings .settingsPages::after { display:none; }
-#settings .settingsPages button {
-  display:flex; align-items:center; flex:none; gap:0.72rem;
-  min-height:2.8rem; padding-inline:0.85rem; white-space:nowrap;
-}
-#settings .settingsPages button[aria-pressed=true] { background:var(--wash); font-weight:650; }
-#settings .settingsPages svg, .schemeSettings svg { width:1.12rem; height:1.12rem; }
-#settings .sheetBody { padding-block:0.18rem 0.4rem; min-height:0; }
-#settings .sheetBody .serviceGroup { margin:1.25rem 0 0.6rem; }
-#settings .sheetBody .serviceGroup + .option, #settings .sheetBody > .option:first-child {
-  border-top:none;
-}
-#settings .sheetBody fieldset { margin:0.75rem 0; }
-#settings .sheetBody legend { margin-bottom:0.45rem; }
-#settings .schemeSettings > div {
-  display:flex; border-radius:var(--field-radius); padding:4px; background:var(--soft);
-}
-.schemeSettings button {
-  display:flex; align-items:center; justify-content:center; flex:1; gap:0.45rem;
-  font-size:var(--small); border-radius:var(--item-radius); min-height:var(--control);
-}
-.schemeSettings [aria-pressed=true] {
-  color:var(--accent); background:var(--bg); font-weight:600; box-shadow:0 1px 4px #10192312;
-}
-@container settings (min-width:30rem) {
-  #displaySettings .viewChoices { grid-template-columns:repeat(4,minmax(0,1fr)); }
-  #displaySettings .viewChoices button {
-    grid-template-columns:1fr; justify-items:center; padding:0.62rem 0.25rem;
-  }
-  #displaySettings .viewChoices button svg { width:4rem; grid-row:auto; margin:0.1rem 0 0.35rem; }
-  #displaySettings .viewChoices button :is(strong,small) { justify-self:center; }
-}
+#settings .loginControls { display:flex; align-items:center; gap:0.75rem; }
 #settings .settingNote, #settings .sheetBody small { font-size:var(--caption); color:var(--muted); line-height:1.6; }
 #settings .settingNote { margin:0.5rem 0 0.8rem; }
 #settings .option:has(.settingAction), #settings div.option { cursor:default; }
@@ -151,34 +150,124 @@ html { scroll-padding-top: 64px; }
 }
 #settings .settingAction:enabled:hover { background:var(--wash); }
 #settings .settingActions, #settings .product { display:flex; flex-wrap:wrap; gap:0.65rem; align-items:center; }
-#settings .product { padding-block:1.3rem; font-size:var(--small); color:var(--muted); align-items:flex-start; flex-direction:column; gap:0.55rem; }
+#settings .product { padding-block:1.3rem; font-size:var(--small); color:var(--muted); justify-content:center; flex-direction:column; gap:0.55rem; }
 #settings .product .lockup { display:flex; align-items:center; gap:0.55rem; color:var(--ink); }
-#settings .product .sign { width:2.4rem; height:auto; display:block; color:var(--mint); flex:none; }
+#settings .product .sign { width:2.4rem; height:auto; display:block; color:var(--accent); flex:none; }
 #settings .product .word { width:9.2rem; height:auto; display:block; flex:none; }
-#settings .product .tagline { display:flex; flex-wrap:wrap; gap:0.15rem 0.65rem; align-items:baseline; }
+#settings .productName { display:flex; flex-wrap:wrap; gap:0.35rem 0.65rem; align-items:center; justify-content:center; }
 #settings .product #version { font-size:var(--caption); }
 #settings :is(#dbPath,#diagnostics,.option > span) { overflow-wrap:anywhere; }
 #settings #diagnostics { white-space:pre-line; }
 #settings .serviceMessage { padding-top:0.3rem; }
+#settings :is(#aboutMessage, #copyMessage, #storageMessage):empty { display:none; }
 #settings #awState:empty { display:none; }
 #settings #awState:not(:empty) + #serviceMessage:empty { min-height:0; padding:0; }
-@media(max-width:760px) {
-  #settings { width:calc(100vw - 16px); height:min(44rem,100dvh - 68px); --panel-pad:0.9rem; }
-  #settings { grid-template-columns:minmax(0,1fr); grid-template-rows:auto auto minmax(0,1fr) auto; }
-  #settings .settingsPages {
-    flex-direction:row; padding:0.3rem 0.5rem; border-right:0; border-bottom:1px solid var(--line);
-  }
-  #settings .settingsPages button {
-    flex:1 0 auto; justify-content:center; padding-inline:0.4rem; font-size:var(--small); min-height:2.25rem;
-  }
-  #settings .settingsPages svg { display:none; }
-}
-@media(max-height:620px) {
-  #settings .sheetHead, #settings .sheetFoot { padding-block:0.32rem; }
-  #settings #doneSettings { padding-block:0.4rem; }
-}
 @container settings (max-width:21rem) {
-  #settings .option:has(.settingAction) { grid-template-columns:1fr; }
-  .schemeSettings button { font-size:var(--caption); }
-  .schemeSettings svg { display:none; }
+  #settings .option:has(> .settingAction) { grid-template-columns:1fr; }
+  #settings .loginControls { flex-direction:column; gap:0.4rem; }
+}
+
+/* v0.6 备份列表与内联恢复确认。 */
+#settings .backupList { display:flex; flex-direction:column; gap:.45rem; margin:.2rem 0 .4rem; }
+#settings .backupEmpty { margin:0; font-size:var(--caption); color:var(--muted); }
+#settings .backupItem {
+  display:flex; flex:none; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:0.4rem 0.7rem;
+  border:1px solid var(--line); border-radius:var(--field-radius); padding:0.55rem 0.7rem;
+  background:var(--bg);
+}
+#settings .backupInfo { display:flex; flex-direction:column; gap:0.12rem; min-width:0; }
+#settings .backupInfo strong { font-size:var(--small); font-weight:600; }
+#settings .backupInfo small { font-size:var(--caption); color:var(--muted); overflow-wrap:anywhere; }
+#settings .backupActions { display:flex; flex-wrap:wrap; gap:0.4rem; }
+#settings .backupActions .settingAction { padding:0.36rem 0.62rem; }
+#settings .backupConfirm {
+  --warning: #a03222;
+  flex-basis:100%; display:flex; flex-direction:column; gap:0.65rem;
+  padding:0.75rem; font-size:var(--small); border-radius:var(--field-radius);
+  background:color-mix(in srgb, var(--warning) 8%, var(--bg));
+}
+[data-theme='dark'] #settings .backupConfirm { --warning: #ffa48e; }
+#settings .backupConfirm span { line-height:1.55; }
+#settings .backupConfirm [data-backup-action='confirm'] {
+  border-color:var(--warning); color:var(--warning); font-weight:600;
+}
+#settings .backupConfirm [data-backup-action='confirm']:hover {
+  color:var(--bg); background:var(--warning);
+}
+
+/* 工具栏、导航与控件的细节打磨：保持四套主题各自的圆角语言。 */
+.datebar {
+  padding: 3px 4px; gap: 2px;
+  border: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
+  border-radius: calc(var(--field-radius) + 4px);
+  background: color-mix(in srgb, var(--soft) 68%, transparent);
+}
+.datebar #prev, .datebar #next, .datebar #calendar, #today { border-radius: var(--field-radius); }
+.datebar #prev:hover:not(:disabled), .datebar #next:hover:not(:disabled) {
+  background: var(--bg); color: var(--accent);
+  box-shadow: 0 1px 4px color-mix(in srgb, var(--canvas) 28%, transparent);
+}
+.datebar #calendar:hover:not(:disabled) { background: color-mix(in srgb, var(--bg) 72%, transparent); }
+.datebar #today { background: var(--bg); box-shadow: 0 1px 5px color-mix(in srgb, var(--canvas) 28%, transparent); }
+#pages button { border-radius: 10px; }
+#pages button:hover:not(:disabled):not([aria-current='page']) {
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='reduce']) #identity .sign { transition: transform 240ms var(--ease); transform-origin: 42% 56%; }
+  :root:not([data-motion='reduce']) #identity:hover .sign { transform: rotate(-5deg) scale(1.05); }
+  :root:not([data-motion='reduce']) :is(#pages button, .bar button, .toolbar button, .settingAction, .periodPicker button) {
+    transition: color 160ms var(--ease), background-color 160ms var(--ease), border-color 160ms var(--ease), box-shadow 160ms var(--ease), transform 160ms var(--ease);
+  }
+  :root:not([data-motion='reduce']) :is(.bar button, .toolbar button, .settingAction):active:not(:disabled) { transform: translateY(0.5px); }
+}
+
+/* 本机连接状态 */
+#runtimeSettings { container-name: settings activity; }
+#settings #runtimeSettings > .serviceGroup:first-child { margin-top:0; }
+#settings #awOptions > .option:first-child { border-top:0; }
+#settings #awOptions #nextSync { display:block; font-size:var(--caption); color:var(--muted); margin-top:.15rem; }
+#settings #awOptions #nextSync:empty, #settings #serviceMessage:empty { display:none; }
+#settings #diagnostics { line-height:1.65; }
+#settings #backgroundSettings > .serviceGroup:first-child { margin-bottom:0; }
+#awAdvanced .serviceGroup { justify-content:flex-start; gap:.45rem; }
+#awAdvanced #awStopHint { cursor:help; font-size:var(--size); }
+#awCheck { margin-left:auto; }
+#settings #awAdvanced .serviceGroup { margin-bottom:0; }
+#settings #awInfo .option { grid-template-columns:auto minmax(0,1fr); }
+#awInfo .option span:last-child { color:var(--muted); font-size:var(--small); text-align:right; font-variant-numeric:tabular-nums; }
+#settings .syncInterval { cursor:default; grid-template-columns:auto minmax(0,1fr); }
+#settings #syncMinutes { margin:0; width:min(100%, 23rem); justify-self:end; }
+#settings #syncMinutes button:disabled { opacity:.63; }
+@container settings (max-width:25rem) {
+  #settings .syncInterval { grid-template-columns:minmax(0,1fr); gap:.3rem; }
+  #settings #syncMinutes { width:100%; }
+}
+.awConfirm { font-size:var(--small); padding:1rem; line-height:1.55; }
+.awConfirm p { margin:0 0 .7rem; }
+#sourceLabel[data-health=down]::before { background:#d89135; }
+#sourceLabel[data-health=live]::before { background:var(--accent); }
+#sourceLabel[data-health=idle]::before { background:var(--muted); }
+/* 首次使用和主动重看共用一个轻提示。 */
+#ftGuide {
+  position:fixed; inset:auto; margin:0; padding:1rem 1.1rem; overflow:visible;
+  color:var(--ink); background:var(--bg); border:1px solid var(--line);
+  width:min(20rem,100vw - 30px); border-radius:1rem;
+  box-shadow:0 12px 40px rgb(15 35 30 / .18); app-region:no-drag;
+}
+#ftGuide::before {
+  content:''; position:absolute; top:-7px; left:calc(var(--tip) - 7px); width:12px; height:12px;
+  rotate:45deg; background:inherit; border:solid var(--line); border-width:1px 0 0 1px;
+}
+#ftGuide p { color:var(--muted); font-size:var(--small); line-height:1.65; margin:.4rem 0 .8rem; }
+#ftGuide footer { display:flex; align-items:center; justify-content:space-between; gap:.75rem; }
+#ftGuide button { font-size:var(--small); color:var(--muted); padding:.45rem .25rem; }
+#ftGuide button:last-child { padding-inline:1rem; background:var(--wash); color:var(--accent); border-radius:.65rem; font-weight:600; }
+#ftGuide footer span { display:flex; gap:5px; }
+#ftGuide footer span::before, #ftGuide footer span::after {
+  content:''; width:6px; height:6px; border-radius:9px; background:var(--line);
+}
+#ftGuide[data-step="1"] footer span::before, #ftGuide[data-step="2"] footer span::after { width:16px; background:var(--accent); }
+@media (prefers-reduced-motion:no-preference) {
+  :root:not([data-motion=reduce]) #ftGuide:popover-open { animation:settingsIn 180ms var(--ease); }
 }

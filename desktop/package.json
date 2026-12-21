@@ -1,19 +1,26 @@
 {
   "name": "timetrace-preview",
-  "version": "0.5.3",
-  "description": "FocusTrace Windows 桌面测试版（独立数据库）",
+  "version": "0.8.6",
+  "description": "FocusTrace Windows 桌面版（安装包、数据保护、本机数据库）",
   "private": true,
+  "author": "EDboy-616",
   "license": "MIT",
   "main": "main/index.cjs",
   "scripts": {
     "start": "electron .",
     "check:sqlite": "electron tools/sqlite.cjs",
     "pack": "node tools/pack-native.mjs",
+    "pack:installer": "node tools/pack-installer.mjs",
+    "check:install": "node tools/check-install.mjs",
     "check:native": "pwsh -NoProfile -File tools/check-native.ps1",
     "check:fresh": "node tools/check-fresh.mjs",
     "check:handoff": "node tools/check-handoff.mjs",
     "check:visual": "node tools/check-native-visual.mjs",
     "check:settings": "node tools/check-settings.mjs",
+    "check:motion": "node tools/check-motion.mjs",
+    "check:hover": "node tools/check-hover.mjs",
+    "check:activity": "node tools/check-activity.mjs",
+    "check:onboarding": "node tools/check-onboarding.mjs",
     "check:displays": "node tools/check-displays.mjs",
     "check:dpi": "node tools/check-dpi.mjs",
     "check:window": "node tools/window.mjs",
@@ -25,6 +32,7 @@
     "check:pop": "node tools/check-pop.mjs",
     "check:tray": "node tools/check-tray.mjs",
     "check:data": "node tools/check-data.mjs",
+    "check:protect": "node tools/check-protect.mjs",
     "seed:copy": "node tools/seed.mjs",
     "bench": "pwsh -NoProfile -File tools/bench.ps1"
   },
@@ -35,6 +43,7 @@
   "devDependencies": {
     "electron": "45.5.0",
     "electron-builder": "26.18.0",
+    "esbuild": "0.27.2",
     "playwright": "1.65.1"
   }
 }

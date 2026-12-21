@@ -1,7 +1,6 @@
 /* FocusTrace 品牌标识：C2 符号与 D3 字标，开场与轻量反馈。 */
 :root { --trace: var(--accent); }
 html:has(#ft-stage:not([hidden])) { scrollbar-gutter: auto; }
-.brand { color: var(--ink); }
 #identity {
   position: relative; display: inline-flex; align-items: center; gap: 10px;
   min-height: 38px; padding: 0 4px 0 0; border-radius: 10px; flex: none;
@@ -9,25 +8,26 @@ html:has(#ft-stage:not([hidden])) { scrollbar-gutter: auto; }
 }
 #identity:hover:not(:disabled) { background: none; }
 #identity .sign, #ft-figure .sign {
-  width: 34px; height: auto; display: block; overflow: visible; color: var(--mint); flex: none;
+  width: 34px; height: auto; display: block; overflow: visible; color: var(--trace); flex: none;
 }
 #identity .word { width: 130px; height: auto; display: block; flex: none; }
 #identity .sign path { transform-box: fill-box; transform-origin: center; }
 @media (max-width: 1260px) { #identity .word { width: 112px; } }
 /* 网页布局在 912 px 以下才换行；此前先收起字标，避免特大字号挤出标题栏。 */
 @media (max-width: 59rem) { #identity .word { display: none; } }
-@media (max-width: 620px) { #identity .word { display: none; } }
 
 /* 首次前台打开或点击标识重播时的完整开场。 */
 #ft-stage {
   position: fixed; z-index: 1000; inset: 0; overflow: clip; display: grid; place-items: center;
-  background: radial-gradient(ellipse at 36% 51%, #123449 0%, #0a1b30 44%, #060f1e 100%);
-  color: #f4faff; --trace: #749eff; cursor: pointer;
+  --trace: var(--stage-accent);
+  background: radial-gradient(ellipse at 36% 51%, color-mix(in srgb, var(--trace) 21%, #060f1e), #060f1e 85%);
+  color: #f4faff; cursor: pointer;
 }
+#ft-stage #fg1 stop { stop-color: var(--trace); }
 #paths { position: absolute; width: 100%; height: 100%; inset: 0; }
 #ft-center { text-align: center; position: relative; transform: translateY(1vh); }
 #ft-lockup { display: flex; align-items: center; justify-content: center; gap: clamp(12px, 2vw, 36px); }
-#ft-figure .sign { width: min(14vw, 168px); color: #2ee6bd; }
+#ft-figure .sign { width: min(14vw, 168px); }
 #ft-name { overflow: visible; }
 #ft-name .word { width: min(54vw, 635px); height: auto; display: block; }
 #ft-motto {

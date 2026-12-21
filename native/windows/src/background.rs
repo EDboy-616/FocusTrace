@@ -11,7 +11,7 @@ use std::{
 };
 use windows_sys::Win32::System::{
     Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS},
-    Threading::CREATE_NO_WINDOW,
+    Threading::{BELOW_NORMAL_PRIORITY_CLASS, CREATE_NO_WINDOW},
 };
 
 // The resident is present even when the Electron power monitor is gone.
@@ -213,27 +213,39 @@ fn json(file: PathBuf) -> Option<Value> {
 
 pub struct Background {
     profile: PathBuf,
+    config: PathBuf,
     child: Option<Child>,
     retry_after: Option<Instant>,
 }
 impl Background {
-    pub fn new(profile: PathBuf) -> Self {
+    pub fn new(profile: PathBuf, config: PathBuf) -> Self {
         Self {
             profile,
+            config,
             child: None,
             retry_after: None,
         }
     }
     fn state(&self) -> Option<Value> {
-        let mut state = json(self.profile.join("tray.json"))?;
+        let mut state = json(self.config.join("tray.json"))?;
         if !state.is_null() && !state.is_object() {
             return None;
         }
-        let path = self.profile.join("paused.json");
+        let path = self.config.join("paused.json");
         if path.try_exists().ok()? {
             state["paused"] = Value::Bool(json(path)?.as_bool()?);
         }
+        let access = self.config.join("access.json");
+        if access.try_exists().ok()? && json(access)?["token"].as_str().is_none() {
+            state["sample"] = Value::Bool(true);
+        }
         Some(state)
+    }
+    pub fn can_follow(&self) -> bool {
+        self.state().is_some_and(|state| {
+            state["exitMode"] == "linked" && state["sample"] == false && state["paused"] != true
+        }) && json(self.config.join("access.json"))
+            .is_some_and(|a| a["token"].as_str().is_some_and(|t| t.len() == 36))
     }
     pub fn menu(&self, busy: bool) -> tray::MenuState {
         let Some(state) = self.state() else {
@@ -246,16 +258,16 @@ impl Background {
         }
     }
     pub fn pause(&self, paused: bool) -> io::Result<()> {
-        // Only Rust writes this flag. Appearance saves cannot undo a tray action.
-        let temp = self.profile.join("paused.json.tmp");
+        // Shared with explicit settings actions. Appearance saves cannot undo a tray action.
+        let temp = self.config.join("paused.json.tmp");
         fs::write(&temp, paused.to_string())?;
-        fs::rename(temp, self.profile.join("paused.json"))
+        fs::rename(temp, self.config.join("paused.json"))
     }
     fn wait_ms(&self, now: u64, power: &Power) -> Option<u32> {
         if power.sleeping || !self.profile.join("data/events.db").is_file() {
             return None;
         }
-        let prefs = json(self.profile.join("sync.json"))?;
+        let prefs = json(self.config.join("sync.json"))?;
         let state = self.state()?;
         let wait = delay(&prefs, &state, now, power.battery())?;
         // A wall-clock adjustment must never extend a failed launch's retry delay.
@@ -282,11 +294,17 @@ impl Background {
         let script = exe
             .with_file_name("resources")
             .join("app.asar/workers/pulse.cjs");
+        // 仅定时任务让出前台 CPU，手动同步仍使用正常优先级。
+        let priority = if manual {
+            0
+        } else {
+            BELOW_NORMAL_PRIORITY_CLASS
+        };
         let child = Command::new(exe)
             .env("ELECTRON_RUN_AS_NODE", "1")
             .arg(script)
             .arg(if manual { "--manual" } else { "--scheduled" })
-            .creation_flags(CREATE_NO_WINDOW)
+            .creation_flags(CREATE_NO_WINDOW | priority)
             .spawn()?;
         self.child = Some(child);
         tray::schedule(None);
@@ -314,6 +332,44 @@ impl Background {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn linked_requires_opt_in_live_permission_and_active_local_mode() {
+        let base = std::env::temp_dir().join(format!(
+            "ft-link-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir(&base).unwrap();
+        let bg = Background::new(base.clone(), base.clone());
+        let write =
+            |name: &str, value: Value| fs::write(base.join(name), value.to_string()).unwrap();
+        assert!(!bg.can_follow());
+        write("tray.json", json!({"exitMode":"linked","sample":false}));
+        assert!(!bg.can_follow());
+        write(
+            "access.json",
+            json!({"token":"00000000-0000-4000-8000-000000000000"}),
+        );
+        assert!(bg.can_follow());
+        write("paused.json", json!(true));
+        assert!(!bg.can_follow());
+        write("paused.json", json!(false));
+        write("tray.json", json!({"exitMode":"linked","sample":true}));
+        assert!(!bg.can_follow());
+        write("tray.json", json!({"exitMode":"ask","sample":false}));
+        assert!(!bg.can_follow());
+        write("tray.json", json!({"exitMode":"linked","sample":false}));
+        write("access.json", json!({"token":null}));
+        assert!(!bg.can_follow());
+        for name in ["tray.json", "paused.json", "access.json"] {
+            fs::remove_file(base.join(name)).unwrap();
+        }
+        fs::remove_dir(base).unwrap();
+    }
     #[test]
     fn one_deadline_across_window_release_and_sleep() {
         let p = json!({"automatic":true,"background":true,"minutes":1,"lastStart":100000});

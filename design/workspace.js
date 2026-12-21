@@ -5,6 +5,14 @@ const workspace = (() => {
   const pages = { overview: '总览', trends: '趋势', apps: '应用', review: '回看' };
   const { limits, dateCaption, shift, month, dates } = periodData;
   const panel = $('#explore');
+  // 桌面版正文在 main 内独立滚动；浏览器预览仍由页面本身滚动。
+  const pageScroller = () => {
+    const main = $('main');
+    return main && typeof getComputedStyle === 'function' && getComputedStyle(main).overflowY === 'auto'
+      ? main
+      : document.documentElement;
+  };
+  const pageScrollTop = () => { const s = pageScroller(); return s === document.documentElement ? scrollY : s.scrollTop; };
   const maxDay = () => (sample ? sampleDate : today());
   const page = Object.hasOwn(pages, params.get('page')) ? params.get('page') : 'overview';
   const period =
@@ -18,8 +26,6 @@ const workspace = (() => {
   let localDay = day;
   if (sample) day = validDate(requestedDay) && requestedDay <= sampleDate ? requestedDay : sampleDate;
   let state = { page, period, date: day, anchor: day, key: '', hour: null, focus: null };
-  // 换回同名主题时也不要从更早的浏览历史恢复旧筛选。
-  let themeRevision = history.state?.themeRevision ?? 0;
   let raw, model, controller, problem, sync, pendingScroll;
   const range = () => limits(state.anchor, state.period);
   const overview = () => state.page === 'overview';
@@ -53,13 +59,12 @@ const workspace = (() => {
     const info = {
       timeTrace: true,
       view,
-      themeRevision,
       ...state,
       sample,
       part: $('#part').selectedIndex,
       start: $('#start').value,
       end: $('#end').value,
-      scroll: push ? 0 : scrollY,
+      scroll: push ? 0 : pageScrollTop(),
       inner: push
         ? {}
         : Object.fromEntries(
@@ -97,12 +102,12 @@ const workspace = (() => {
       const top = pendingScroll.inner?.[el.dataset.scrollId];
       if (top != null) restoreScroll(el, top);
     }
-    restoreScroll(document.documentElement, pendingScroll.scroll, 0);
+    restoreScroll(pageScroller(), pendingScroll.scroll, 0);
     pendingScroll = null;
   }
   // 顶栏切页沿用统计范围。正文里的跳转仍由 go 带上目标记录。
-  function resetSelection({ page, period, anchor } = state) {
-    state = { page, period, date: anchor, anchor, key: '', hour: null, focus: null };
+  function resetSelection({ page, period, anchor, date = anchor } = state) {
+    state = { page, period, date, anchor, key: '', hour: null, focus: null };
     day = currentDate = state.date;
     pendingScroll = null;
     pickers.close();
@@ -112,25 +117,16 @@ const workspace = (() => {
     $('#screen').replaceChildren();
     panel.replaceChildren();
     panel.onclick = null;
-    window.scrollTo(0, 0);
+    const scroller = pageScroller();
+    if (scroller === document.documentElement) window.scrollTo(0, 0);
+    else restoreScroll(scroller, 0, 0);
   }
   function startPage(page) {
-    resetSelection();
-    if (page !== state.page) return go(page);
-    remember();
-    render('view');
-  }
-  function resetTheme() {
-    // 保留数据源和外观偏好，日期、时段及所有页内选择恢复初始值。
-    localDay = lastToday = today();
-    const date = sample ? sampleDate : lastToday;
-    const reuse = overview() && state.date === date && data && zone === browserZone();
-    $('#part').selectedIndex = 0;
-    for (const field of [$('#start'), $('#end')]) field.value = field.defaultValue;
-    resetSelection({ page: 'overview', period: 'day', anchor: date });
-    remember();
-    if (reuse) return render('view');
-    return load(null, 'view');
+    // 包括从设置点回正在看的页面，不重置正在读的记录。
+    if (page === state.page) return;
+    // 同一统计区间内保留点选日。顶栏总览仍显示区间基准日，“当天总览”直接进入点选日。
+    resetSelection({ ...state, date: page === 'overview' ? state.anchor : state.date });
+    return go(page);
   }
   function go(page, changes = {}) {
     if (page === state.page) return;
@@ -143,16 +139,28 @@ const workspace = (() => {
     remember(true);
     load({ scroll: 0 });
   }
-  function setDate(date, period = state.period) {
+  function syncDateNavigation(from, to) {
+    const limit = maxDay();
+    $('#date').max = limit;
+    $('#date').value = state.date;
+    $('#date').min = state.period === 'week' ? '0001-01-07' : '0001-01-01';
+    $('#prev').disabled = from <= '0001-01-01';
+    $('#next').disabled = to >= limit;
+    $('#today').hidden = state.date === limit;
+  }
+  function setDate(date, period = state.period, user = false) {
     if (date > maxDay() || !/^\d{4}-\d\d-\d\d$/.test(date) || date.startsWith('0000')) {
       $('#date').value = state.date;
       return;
     }
+    if (user && date === state.date && date === state.anchor && period === state.period) return;
     state = { ...state, date, period, anchor: date, focus: null };
     lastToday = today();
     offset = null;
     remember();
-    return load();
+    // 慢请求期间仍能按目标日期连续前进或后退，正文和可见日期等数据就绪再一起切换。
+    if (user && overview() && !sample) syncDateNavigation(date, date);
+    return load(null, user && overview() ? 'calendar' : 'load');
   }
   function source(useSample) {
     if (!sample) localDay = day;
@@ -164,42 +172,11 @@ const workspace = (() => {
     setDate(sample ? sampleDate : localDay);
   }
 
-  // 正在淡出的菜单仍占原位，但不拦截点击；再次打开或换页时立即归位。
-  const closingMenus = new WeakSet();
-  function settleMenu(panel) {
-    if (!closingMenus.has(panel)) return;
-    closingMenus.delete(panel);
-    for (const a of panel.getAnimations()) a.cancel();
-    panel.inert = false;
-    panel.style.pointerEvents = '';
-  }
   function closeMenus(animate = false) {
-    const reduced = document.documentElement.dataset.motion === 'reduce';
     for (const panel of document.querySelectorAll('.toolPanel')) {
-      if (panel.hidden) continue;
+      if (panel.hidden || panel.inert) continue;
       panel.previousElementSibling.setAttribute('aria-expanded', 'false');
-      settleMenu(panel);
-      const fade = animate && !reduced && typeof panel.animate === 'function' && typeof Element !== 'undefined';
-      if (!fade) {
-        panel.hidden = true;
-        continue;
-      }
-      // 主题与明暗菜单收起时轻轻回落；只动真实面板，不保留副本。
-      closingMenus.add(panel);
-      panel.inert = true;
-      panel.style.pointerEvents = 'none';
-      const settle = () => {
-        if (!closingMenus.has(panel)) return;
-        closingMenus.delete(panel);
-        panel.hidden = true;
-        panel.inert = false;
-        panel.style.pointerEvents = '';
-        for (const a of panel.getAnimations()) a.cancel();
-      };
-      panel.animate(
-        [{ opacity: 1, transform: 'translateY(0)', scale: '1' }, { opacity: 0, transform: 'translateY(-4px)', scale: '.985' }],
-        { duration: 130, easing: 'cubic-bezier(.2,.78,.2,1)', fill: 'forwards' },
-      ).finished.then(settle, settle);
+      dayMotion.dismiss(panel, animate, () => { panel.hidden = true; });
     }
   }
   function initTools() {
@@ -234,10 +211,13 @@ const workspace = (() => {
     for (const menu of document.querySelectorAll('.toolMenu')) {
       const [toggle, list] = menu.children;
       toggle.onclick = () => {
-        const open = list.hidden || closingMenus.has(list);
+        const open = list.hidden || list.inert;
         closeMenus(true);
         if (open) {
-          settleMenu(list);
+          if (list.inert) {
+            list.inert = false;
+            for (const a of list.getAnimations()) a.cancel();
+          }
           toggle.setAttribute('aria-expanded', 'true');
           list.hidden = false;
           list.querySelector('[aria-pressed=true],input:checked')?.focus({ preventScroll: true });
@@ -262,16 +242,11 @@ const workspace = (() => {
       menu.addEventListener('focusout', (e) => {
         // 点击明暗文字时焦点会先短暂落到 body，等 label 把点击转给单选项。
         // 已在淡出的菜单不再立即隐藏，让收起动画播完。
-        if (e.relatedTarget && !menu.contains(e.relatedTarget) && !closingMenus.has(list)) closeMenus();
+        if (e.relatedTarget && !menu.contains(e.relatedTarget) && !list.inert) closeMenus();
       });
     }
     document.addEventListener('pointerdown', (e) => {
-      if (!e.target.closest('.toolMenu')) {
-        for (const panel of document.querySelectorAll('.toolPanel')) {
-          if (closingMenus.has(panel)) settleMenu(panel);
-        }
-        closeMenus(true);
-      }
+      if (!e.target.closest('.toolMenu')) closeMenus(true);
     });
     $('#themeList').addEventListener('click', (e) => {
       if (!e.target.closest('button')) return;
@@ -300,7 +275,7 @@ const workspace = (() => {
     };
     $('#period').onclick = (event) => {
       const next = event.target.closest('button')?.dataset.period;
-      if (next && next !== state.period) setDate(state.date, next);
+      if (next && next !== state.period) setDate(state.date, next, true);
     };
     for (const [id, n] of [
       ['#prev', -1],
@@ -311,26 +286,34 @@ const workspace = (() => {
           state.period === 'month'
             ? month(state.date, n)
             : shift(state.anchor, n * (state.period === 'day' ? 1 : 7));
-        setDate(date > maxDay() ? maxDay() : date);
+        setDate(date > maxDay() ? maxDay() : date, state.period, true);
       };
-    $('#today').onclick = () => setDate(maxDay());
-    $('#date').onchange = (e) => setDate(e.target.value || state.date);
+    $('#today').onclick = () => setDate(maxDay(), state.period, true);
+    $('#date').onchange = (e) => setDate(e.target.value || state.date, state.period, true);
+    $('#retryDate').onclick = () => setDate($('#retryDate').dataset.date, 'day', true);
     $('#source').onchange = (e) => source(e.target.value === 'sample');
   }
 
   function frame() {
     const { page, period, date } = state;
-    root.dataset.page = page;
-    document.title = 'FocusTrace · ' + pages[page];
-    dayMotion.navigate($('#pages'), page);
-    const chosen = $('#themeList [data-view="' + view + '"]');
-    $('#themeToggle').innerHTML =
-      chosen.querySelector('svg').outerHTML + chosen.querySelector('strong').outerHTML;
-    $('#themeToggle').setAttribute(
-      'aria-label',
-      '界面主题，当前' + chosen.querySelector('strong').textContent,
-    );
-    $('#source').value = sample ? 'sample' : 'local';
+    if (root.dataset.page !== page) {
+      root.dataset.page = page;
+      document.title = 'FocusTrace · ' + pages[page];
+      dayMotion.navigate($('#pages'), page);
+    }
+    if (root.dataset.view !== view) {
+      root.dataset.view = view;
+      appearance.viewChanged();
+      const chosen = $('#themeList [data-view="' + view + '"]');
+      const label = chosen.querySelector('strong');
+      $('#themeToggle').innerHTML = chosen.querySelector('svg').outerHTML + label.outerHTML;
+      $('#themeToggle').setAttribute('aria-label', '界面主题，当前' + label.textContent);
+      for (const b of document.querySelectorAll('.viewChoices button'))
+        b.setAttribute('aria-pressed', String(b.dataset.view === view));
+    }
+    const source = sample ? 'sample' : 'local';
+    if (root.dataset.source !== source) root.dataset.source = source;
+    $('#source').value = source;
     pickers.sync($('#source'));
     if (sampleOnly) $('#sourceTrigger').disabled = true;
     pickers.sync($('#part'));
@@ -340,13 +323,8 @@ const workspace = (() => {
     panel.hidden = overview();
     $('#period').hidden = overview();
     $('#analyze').hidden = !overview();
-    $('#date').max = maxDay();
-    $('#date').value = date;
-    $('#date').min = period === 'week' ? '0001-01-07' : '0001-01-01';
     const [from, to] = range();
-    $('#prev').disabled = from <= '0001-01-01';
-    $('#next').disabled = to >= maxDay();
-    $('#today').hidden = date === maxDay();
+    syncDateNavigation(from, to);
     updateClock();
     $('#today').textContent = sample ? '示例日' : '今天';
     $('#today').title = sample ? '回到示例日' : '回到今天';
@@ -361,10 +339,7 @@ const workspace = (() => {
     $('#dateLabel').classList.toggle('compact', caption.length > 12);
     $('#dateLabel').classList.toggle('numeric', caption.includes('/'));
     $('#range').hidden = $('#part').selectedIndex !== 4;
-    root.dataset.view = view;
     $('#chartTip').hidden = true;
-    for (const b of document.querySelectorAll('.viewChoices button'))
-      b.setAttribute('aria-pressed', String(b.dataset.view === view));
     for (const b of document.querySelectorAll('#period button')) {
       b.hidden = b.dataset.period === 'day' && page === 'trends';
       b.setAttribute('aria-pressed', String(b.dataset.period === period));
@@ -375,8 +350,7 @@ const workspace = (() => {
     panel.setAttribute('aria-label', pages[page]);
     $('#sourceLabel').dataset.source = sample ? 'sample' : problem || (sync?.ok === false && sync.automatic !== false) ? 'offline' : 'local';
     $('#sourceLabel').textContent = sample ? '示例数据' : problem ? '未连接' : '本机记录';
-    $('#status').textContent = syncCaption(sync, problem);
-    $('#sourceLabel').title = $('#status').textContent;
+    showSyncStatus(sync, problem);
   }
 
   // 每次切换范围都会取消原请求。只有同一份无标题快照才允许复用。
@@ -388,6 +362,7 @@ const workspace = (() => {
   }
   async function loadPage(back, reason) {
     const silent = reason === 'silent';
+    if (!silent) $('#retryDate').hidden = true;
     pendingScroll = back;
     controller?.abort();
     if (!silent && chartsReady) reviewPage.clear();
@@ -419,7 +394,6 @@ const workspace = (() => {
     }
     const [from, to] = range();
     const identity = [sample, zone, from, to].join('/');
-    const query = new URLSearchParams({ from, to, tz: zone });
     if (identity !== cacheKey || (!silent && problem)) {
       raw = model = sync = problem = null;
     } else if (raw && !silent) {
@@ -430,6 +404,7 @@ const workspace = (() => {
     if (sample) {
       raw = bounds.map(periodData.example);
     } else {
+      const query = new URLSearchParams({ from, to, tz: zone });
       const current = (controller = new AbortController());
       if (!silent) render();
       try {
@@ -445,8 +420,7 @@ const workspace = (() => {
         // 截止相同也可能补录；跨进已选时段时，即使没有新记录也要更新等待状态。
         const started = model?.days.some((d, i) => d.status === '尚未到该时段' &&
           next[i].startMs + d.ranges[0][0] * 60000 <= Date.now());
-        if (silent && !problem && !started && sync?.at === result.sync?.at &&
-            raw?.every((day, i) => JSON.stringify(day) === JSON.stringify(next[i]))) return;
+        if (silent && !problem && !started && sync?.at === result.sync?.at && sameSnapshot(raw, next)) return;
         sync = result.sync;
         raw = next;
       } catch {
@@ -543,19 +517,20 @@ const workspace = (() => {
     remember();
     render('local', action);
   }
-  function detailLinks(rows, source) {
+  function detailLinks(rows, source, filtered = rows) {
     const date = source.date || currentDate;
-    const key = rows.length && rows.every((r) => r.key === rows[0].key) ? rows[0].key : '';
-    const first = rows[0];
-    $('#detailApp').hidden = !key;
-    $('#detailReview').hidden = !first;
+    const first = filtered[0];
+    const key = first && filtered.every(r => r.key === first.key) ? first.key : '';
+    // 搜索时保留操作区的原始宽高，避免按钮增减或换行带动输入框。
+    $('#detailApp').hidden = !rows.length || !rows.every(r => r.key === rows[0].key);
+    $('#detailApp').disabled = $('#detailReview').disabled = !first;
     $('#detailReview').textContent = rows.length > 1 ? '从首条回看' : '回看前后记录';
     function leave(page, focus) {
       for (const d of document.querySelectorAll('dialog[open]')) d.close();
       go(page, { date, key, focus });
     }
     $('#detailApp').onclick = () => leave('apps', null);
-    $('#detailReview').onclick = () =>
+    $('#detailReview').onclick = !first ? null : () =>
       leave('review', {
         at: first.s,
         from: first.s,
@@ -574,7 +549,7 @@ const workspace = (() => {
     pickers.close();
     for (const d of document.querySelectorAll('dialog[open]')) d.close();
     closeMenus();
-    if (info.view !== view || (info.themeRevision ?? 0) !== themeRevision) return resetTheme();
+    // 浏览历史恢复查询条件，界面始终使用最近一次选择的主题。
     sample = sampleOnly || info.sample;
     $('#part').selectedIndex = info.part;
     $('#start').value = info.start;
@@ -588,6 +563,21 @@ const workspace = (() => {
     appearance.init();
     pickers.init();
     initTools();
+    // 窗口贴边、字号或筛选项导致换行时，以实际可见的头尾高度计算图表空间。
+    const sheet = $('main > .page');
+    if (sheet.style) {
+      const top = $('body > header'), tools = $('.toolbar'), foot = $('main footer');
+      const measure = () => {
+        if (!tools.offsetHeight) return;
+        sheet.style.setProperty('--header-height', Math.ceil(top.getBoundingClientRect().height) + 'px');
+        const trim = tools.getBoundingClientRect().height + foot.getBoundingClientRect().height;
+        sheet.style.setProperty('--page-trim', Math.ceil(trim) + 'px');
+        // 顶栏换行后，列表可用高度会在窗口 resize 事件之后再次改变。
+        if (chartsReady && state.page === 'review') reviewPage.onResize();
+      };
+      const sizes = new ResizeObserver(measure);
+      for (const el of [top, tools, foot]) sizes.observe(el, { box: 'border-box' });
+    }
     history.scrollRestoration = 'manual';
     window.addEventListener('popstate', (e) => {
       clearTimeout(pendingHistory);
@@ -615,10 +605,12 @@ const workspace = (() => {
     },
     changeTheme(next) {
       if (view === next) return;
+      pickers.close();
       view = next;
       save('view', view);
-      themeRevision++;
-      return resetTheme();
+      // 换肤不改变范围、选中项或搜索，不重取数据，也不把窗口标题写入历史。
+      remember();
+      return render('view');
     },
     range,
     source,

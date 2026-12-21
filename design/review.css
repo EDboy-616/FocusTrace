@@ -3,7 +3,7 @@
   display: flex; align-items: center;
   gap: 0.75rem;
 }
-#reviewBar { flex-wrap: wrap; margin: 0 0 1.35rem; }
+#reviewBar { flex-wrap: wrap; margin: 0 0 clamp(0.65rem, 1.6vh, 1.15rem); }
 .reviewSearch { flex: 1; min-width: min(15rem, 100%); position: relative; }
 .reviewSearch svg, .reviewStep svg {
   fill: none; stroke: currentColor;
@@ -78,12 +78,25 @@
   text-decoration: underline; text-underline-offset: 0.24rem;
 }
 #reviewInfo { container: review-info / inline-size; }
-.reviewGrid { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; }
+.reviewGrid {
+  --review-space: max(19rem, calc(var(--stage-space, 100dvh - 13rem) - var(--control) - 1.5rem));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
 .reviewGrid * { min-width: 0; }
+.reviewIndex {
+  display: flex;
+  flex-direction: column;
+  max-height: var(--review-space);
+}
+.reviewIndex .reviewCount { flex: none; }
+.reviewIndex #reviewMatches { max-height: none; min-height: 10rem; }
 #reviewMatches {
   max-height: min(64vh, 43rem);
   overflow: auto; scrollbar-width: thin;
   scrollbar-gutter: stable;
+  overflow-anchor: none;
 }
 #reviewMatches > .link { padding: 0.6rem; }
 .reviewHeading, .reviewDate { justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; }
@@ -189,25 +202,29 @@
 }
 #reviewMatches button:focus-visible { outline-offset: -2px; }
 
-/* 潮汐：探针与当天的前后文在上，下面是可逐行对读的用时水位。 */
+/* 潮汐：在左侧探查时刻，右侧列表从同一高度开始，换行不推走定位带。 */
 :is([data-view='a'], [data-view='c']) #reviewQuery,
 [data-view='c'] .reviewChip,
 .waveDetail .reviewStep button,
 .orbitReview .reviewStep button {
   border-radius: 2rem;
 }
-.waveReview #reviewInfo { padding: 1.15rem 1.6rem; background: var(--bg); border-radius: 1.35rem; }
-.waveDetail {
-  display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(19rem, 1fr);
-  align-items: start; gap: clamp(1rem, 4vw, 5rem);
+.waveReview {
+  grid-template-columns: minmax(0, 47%) minmax(0, 1fr);
+  gap: clamp(1rem, 2.5vw, 2.25rem);
 }
-.waveDetail .reviewHeading {
-  flex-direction: column; align-items: stretch;
-  padding-bottom: 0.8rem; margin-top: 0.85rem;
+.waveReview #reviewInfo {
+  padding: clamp(0.65rem, 1.5vh, 1.25rem) clamp(0.9rem, 1.7vw, 1.6rem);
+  background: var(--bg); border-radius: 1.35rem;
 }
-.waveDetail .reviewStep { width: 100%; order: -1; }
-.waveDetail .neighbor { padding: 0.8rem 0; }
-.waveReview .reviewCount { margin-top: 1.4rem; }
+.waveDetail .reviewHeading { row-gap: 0.25rem; }
+.waveDetail .reviewStep { width: 15rem; }
+.waveDetail .reviewSegment { min-height: 2.5rem; }
+.waveDetail .neighbor { padding: 0.55rem 0; }
+.waveDetail .neighborLimit { min-height: 3.35rem; }
+.waveDetail .reviewGap { padding-top: 0.22rem; }
+.waveDetail .reviewMemo { margin: 0.25rem 0; }
+.waveReview .reviewCount { padding-block: 0.4rem 0.6rem; }
 .waveReview #reviewMatches { container: review-list / inline-size; }
 .waveReview .reviewCount,
 .waveReview .reviewDate,
@@ -217,7 +234,7 @@
   border-bottom: 1px solid var(--line);
 }
 .waveReview .reviewHit {
-  grid-template-columns: 10rem auto minmax(5rem, 1fr) minmax(15%, 2fr) 7rem; gap: 1rem;
+  grid-template-columns: auto auto minmax(5rem, 1fr) minmax(12%, 0.8fr) auto; gap: 0.85rem;
 }
 .waveReview .reviewHit time { white-space: nowrap; }
 .sunIndex .reviewHit strong, .waveReview .reviewHit strong { text-align: right; }
@@ -235,17 +252,18 @@
 [data-view='b'] #reviewBar { padding: 0.25rem 0; border-block: 3px double var(--line); }
 [data-view='b'] #reviewQuery { border: 0; background: transparent; font-family: var(--serif); }
 .folioReview {
+  --review-space: max(19rem, calc(var(--stage-space, 100dvh - 13rem) - var(--control) - 2.4rem));
   grid-template-columns: minmax(19rem, 39%) minmax(0, 1fr);
   font-family: Cambria, var(--serif);
   gap: clamp(1.5rem, 4vw, 5rem);
 }
 .folioReview > div { padding-right: 1.5rem; border-right: 1px solid var(--line); }
 .folioReview .reviewCount { letter-spacing: 0.04em; border-bottom: 3px double var(--line); }
-.folioReview .reviewDate { margin-top: 0.65rem; border-bottom: 1px solid var(--muted); }
+.folioReview .reviewDate { margin-top: 0.25rem; border-bottom: 1px solid var(--muted); }
 .folioReview .reviewDate button { font-size: 1.1rem; }
 .folioReview .reviewHit {
   grid-template-columns: 2.4rem minmax(0, 1fr) auto;
-  padding: 0.9rem 0.3rem;
+  padding: 0.6rem 0.3rem;
   font-size: 1rem;
 }
 .folioNumber {
@@ -272,14 +290,14 @@
 .orbitDetail { display: grid; align-items: center; grid-template-columns: minmax(0, 1fr); }
 .orbitDetail .reviewSegment { flex-wrap: wrap; gap: 0; }
 .orbitDetail .reviewSegment strong { line-height: 1.55; }
-@media (width > 70rem) {
+@container review-info (width > 31rem) {
   .orbitDetail { gap: 1.5rem; grid-template-columns: minmax(16rem, 1fr) minmax(0, 1.2fr); }
   .orbitDetail > .rvFigure { grid-area: 1 / 2; }
   .orbitDetail .reviewSegment { flex-direction: column; padding-bottom: 1.35rem; align-items: flex-start; }
   .orbitDetail .reviewSegment strong { font-size: clamp(1.5rem, 2vw, 2.15rem); }
 }
-.orbitDetail .neighbor { padding-block: 1rem; }
-.orbitReview .reviewCount { min-height: 3.6rem; }
+.orbitDetail .neighbor { padding-block: 0.72rem; }
+.orbitReview .reviewCount { min-height: 2.8rem; }
 .orbitReview .reviewDate { padding-block: 0.85rem; }
 .orbitReview .reviewHit { grid-template-columns: 1.2rem auto minmax(0, 1fr) auto; padding: 0.8rem 0.3rem; }
 .orbitReview .reviewHit i {
@@ -298,7 +316,14 @@
 }
 
 /* 日轮：先比较匹配片段，再对照全天、小时与相邻记录。 */
-.sunReview { gap: 1.55rem; }
+.sunReview { gap: clamp(0.55rem, 1.5vh, 1.25rem); }
+@media (width > 53rem) {
+  /* 选中项两边可能有 0–2 个空档。预留同一块区域，以免上下一条按钮随内容上下移动。 */
+  .sunReview:has(.reviewSelection):not(.reviewNoResults) {
+    min-height: min(var(--review-space), 44rem);
+    grid-template-rows: auto 1fr;
+  }
+}
 .sunIndex {
   display: grid; grid-template-columns: minmax(13rem, 23%) minmax(0, 1fr);
   align-items: center; gap: clamp(1rem, 3vw, 3.5rem);
@@ -313,7 +338,10 @@
 .sunIndex #reviewMatches { container: hit-list / inline-size; }
 @media (width > 53rem) {
   /* 结果位于时轴上方时，为筛选前后共用一块滚动区域。 */
-  .sunIndex #reviewMatches { --list-height: clamp(11rem, 31vh, 21rem); max-height: var(--list-height); }
+  .sunIndex #reviewMatches {
+    --list-height: clamp(10rem, calc(var(--review-space) - 20rem), 24rem);
+    max-height: var(--list-height);
+  }
   .sunReview:has(.reviewSelection) #reviewMatches {
     height: var(--list-height);
     align-content: safe center;
@@ -382,12 +410,12 @@
 }
 #reviewMatches .hitStrip button { border-radius: 0; background: var(--tone); }
 #reviewMatches .hitStrip button:hover { filter: brightness(1.1); }
-.sunReview #reviewInfo { border-top: 1px solid var(--line); padding-top: 1rem; }
+.sunReview #reviewInfo { border-top: 1px solid var(--line); padding-top: 0.55rem; }
 .sunDetail {
   display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(19rem, 1fr);
   gap: clamp(1.5rem, 5vw, 6rem);
 }
-.sunDetail .neighbor { padding-block: 0.9rem; }
+.sunDetail .neighbor { padding-block: 0.58rem; }
 .sunReview .reviewSelection strong { color: var(--ink); }
 .reviewGrid.reviewNoResults { grid-template-columns: minmax(0, 1fr); }
 .reviewEmpty { padding-block: 1.2rem; text-align: center; }
@@ -408,15 +436,9 @@
   .hitTiles .hitBand span { display: none; }
 }
 @media (max-width: 53rem) {
-  .waveDetail, .folioReview, .orbitReview, .sunDetail { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
-  .waveReview #reviewInfo { padding: 1rem; }
-  .waveDetail > div:last-child, .sunIndex { display: contents; }
-  .waveDetail .reviewHeading {
-    grid-row: 1; gap: 0.6rem;
-    padding: 0; margin: 0;
-  }
-  .waveDetail .reviewStep { order: 0; }
-  .waveDetail .rvFigure { margin: 0; }
+  .waveReview, .folioReview, .orbitReview, .sunDetail { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+  .sunIndex { display: contents; }
+  .reviewIndex { max-height: clamp(14rem, 45vh, 30rem); }
   .waveReview .reviewHit { gap: 0.5rem; }
   .folioReview > div { padding: 0; border: 0; }
   .folioReview #reviewInfo, .orbitReview #reviewInfo { grid-row: 1; }
@@ -430,11 +452,25 @@
   .reviewSearch { flex-basis: 100%; }
   .reviewChip { max-width: 100%; }
 }
-@container review-list (max-width: 39rem) {
-  .waveReview .reviewHit { grid-template-columns: auto minmax(0, 1fr) auto; }
+@media (max-height: 780px), (max-width: 70rem) {
+  .waveDetail .reviewSegment { min-height: 2.1rem; }
+  .waveDetail .neighbor { padding-block: 0.35rem; }
+  .waveDetail .neighborLimit { min-height: 3rem; }
+  .waveDetail .reviewGap, .folioReview .reviewGap { padding-top: 0.14rem; }
+  .folioReview .neighbor { padding-block: 0.52rem; }
+  .folioReview .neighborLimit { min-height: 3.2rem; }
+}
+@container review-list (max-width: 36rem) {
+  .waveReview .reviewHit { grid-template-columns: auto minmax(0, 1fr) minmax(5rem, auto); }
   .waveReview .reviewHit time { grid-area: 2 / 2; }
   .waveReview .reviewHit .icon { grid-row: 1/3; }
-  .waveReview .waveMeter { grid-area: 3 / 1 / 4 / -1; height: 0.3rem; }
+  .waveReview .waveMeter { grid-area: 2 / 3; height: 0.3rem; }
+  .waveReview .reviewHit { row-gap: 0.15rem; padding-block: 0.55rem; }
+  .waveReview .reviewHit time { color: var(--muted); font-size: var(--caption); }
+}
+@container review-info (min-width: 32rem) {
+  .waveDetail .reviewFocus { flex-basis: 0; }
+  .waveDetail .reviewStep { flex-basis: 15rem; }
 }
 @container review-info (max-width: 18rem) {
   .reviewSelection { gap: 0.25rem 0.6rem; flex-wrap: wrap; }

@@ -1,14 +1,13 @@
 'use strict';
 
-// FocusTrace 品牌动效：首次前台打开的开场、点击标识重播，以及切页、换主题、同步和速览的短反馈。
+// FocusTrace 品牌动效：首次前台打开的开场、点击标识重播，以及换主题、同步和速览的短反馈。
 // 开场只在桌面端首次前台打开或主动重播时出现；静默启动、后台同步和恢复窗口都不会重新加载页面。
 window.focusBrand = (() => {
-  const $ = (s) => document.querySelector(s);
-  const root = document.documentElement;
   const stage = $('#ft-stage');
   const symbol = $('#identity .sign');
   const word = $('#identity .word');
-  const desktop = location.protocol === 'timetrace:';
+  $('#ft-figure').append(symbol.cloneNode(true));
+  $('#ft-name').append(word.cloneNode(true));
   const api = window.timeTrace?.desktop;
   const active = () =>
     root.dataset.motion !== 'reduce' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -26,14 +25,6 @@ window.focusBrand = (() => {
     for (const k in attrs) n.setAttribute(k, attrs[k]);
     return n;
   };
-  const accent = () => getComputedStyle(root).getPropertyValue('--accent').trim();
-  const seen = () => {
-    try { return localStorage.getItem('timetrace.intro'); } catch { return null; }
-  };
-  const markSeen = () => {
-    try { localStorage.setItem('timetrace.intro', 'done'); } catch {}
-  };
-
   const notice = (msg) => {
     const n = $('#ft-notice');
     if (!n) return;
@@ -42,7 +33,7 @@ window.focusBrand = (() => {
     play(n, [{ opacity: 0 }, { opacity: 1, offset: .13 }, { opacity: 1, offset: .8 }, { opacity: 0 }], 1700, 0, 'linear');
   };
 
-  // 沿一条路径掠过的光点，用于切页和打开速览。
+  // 打开速览时的光点。
   function spark(d, color, ms = 500) {
     if (!active() || !stage.hidden) return;
     const holder = $('#ft-path'), dot = $('#ft-glint'), line = $('#ft-thread');
@@ -70,7 +61,7 @@ window.focusBrand = (() => {
     a.onfinish = () => { holder.style.visibility = 'hidden'; stop(holder); };
   }
 
-  // 换主题时 C2 按各主题的个性轻微形变；切页只用短促的一闪。
+  // 换主题时 C2 按各主题的个性轻微形变。
   function stroke(at, mode) {
     if (!active() || !at) return;
     stop(at);
@@ -136,7 +127,7 @@ window.focusBrand = (() => {
     $('#ft-figure path')?.removeAttribute('mask');
     root.style.overflow = '';
     delete root.dataset.intro;
-    markSeen();
+    save('intro', 'done');
   }
 
   function intro() {
@@ -184,33 +175,17 @@ window.focusBrand = (() => {
     }, true);
   }
 
-  // 切页时从 C2 掠向当前页签的光点。
-  function arrow() {
-    const b = $('#pages [aria-current]');
-    if (!b || !symbol) return;
-    const [x, y] = center(symbol), [tx, ty] = center(b);
-    const yy = ty + b.getBoundingClientRect().height / 2 - 1;
-    spark('M' + x + ' ' + y + ' Q' + (x + 31) + ' ' + yy + ' ' + (x + 63) + ' ' + yy + ' T' + tx + ' ' + yy, accent(), 430);
-  }
-
-  let lastView = root.dataset.view, lastPage = root.dataset.page;
+  let lastView = root.dataset.view;
   new MutationObserver(() => {
     if (!active() && !stage.hidden) finish();
     if (lastView !== root.dataset.view) {
       const first = lastView === undefined;
       lastView = root.dataset.view;
-      lastPage = root.dataset.page;
       if (first) return;
       stroke(symbol, lastView);
       if (active() && word) play(word, [{ opacity: .25, clipPath: 'inset(0 95% 0 0)' }, { opacity: 1, clipPath: 'inset(0 -1% 0 0)' }], 430);
-    } else if (lastPage !== root.dataset.page) {
-      const first = lastPage === undefined;
-      lastPage = root.dataset.page;
-      if (first) return;
-      stroke(symbol, 'flick');
-      arrow();
     }
-  }).observe(root, { attributes: true, attributeFilter: ['data-page', 'data-view', 'data-motion'] });
+  }).observe(root, { attributes: true, attributeFilter: ['data-view', 'data-motion'] });
 
   // 手动同步：点击设置面板里的按钮后，图标随真实同步旋转、回执，并让标题栏的 C2 轻点一下。
   // 只响应按钮操作，自动同步、后台同步和唤醒补查保持安静。
@@ -221,44 +196,37 @@ window.focusBrand = (() => {
   function resetSync() {
     clearTimeout(syncTimer);
     if (spin) { spin.cancel(); spin = null; }
-    if (syncLabel) syncLabel.textContent = '立即同步';
+    if (syncLabel) syncLabel.textContent = syncButton.dataset.actionLabel || '立即同步';
+    if (syncButton) {
+      delete syncButton.dataset.receipt;
+      if (syncButton.dataset.actionLabel) syncButton.setAttribute('aria-label',syncButton.dataset.actionLabel);
+    }
   }
   function syncStart() {
     if (syncing) return;
     syncing = true;
     clearTimeout(syncTimer);
     syncTimer = setTimeout(() => syncDone(false), 95000);
-    if (!active()) return;
     if (syncLabel) syncLabel.textContent = '同步中';
+    if (!active()) return;
     if (syncIcon) {
       if (spin) spin.cancel();
       spin = syncIcon.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(360deg)' }], { duration: 780, iterations: Infinity, easing: 'linear' });
     }
   }
-  function syncDone(ok = true) {
+  function syncDone(ok = true, changed) {
     if (!syncing && !spin) return;
     syncing = false;
     clearTimeout(syncTimer);
     if (spin) { spin.cancel(); spin = null; }
-    if (!active()) { resetSync(); return; }
-    if (syncLabel) syncLabel.textContent = ok ? '已完成' : '未完成';
-    if (ok) {
+    syncButton.dataset.receipt = 'true';
+    if (syncLabel) syncLabel.textContent = ok ? changed === false ? '已是最新' : '已同步' : '未完成';
+    if (ok && active()) {
       stroke(symbol, 'd');
       if (syncIcon) play(syncIcon, [{ transform: 'scale(1)' }, { transform: 'scale(1.18)' }, { transform: 'scale(1)' }], 320);
     }
     syncTimer = setTimeout(resetSync, 1300);
   }
-  syncButton?.addEventListener('click', syncStart);
-  if ($('#runtimeSettings')) {
-    new MutationObserver(() => {
-      if (!syncing) return;
-      const message = $('#serviceMessage')?.textContent || '';
-      if (message.startsWith('正在获取本机记录')) return;
-      if (/同步完成|^已同步/.test(message)) syncDone(true);
-      else if (/同步未完成|暂时无法确认|没能/.test(message)) syncDone(false);
-    }).observe($('#runtimeSettings'), { subtree: true, childList: true, characterData: true });
-  }
-
   // 打开托盘速览时，从标题栏的 C2 朝速览方向掠过一颗光点。
   function openQuick(at) {
     if (!active() || !stage.hidden || !symbol) return;
@@ -270,12 +238,12 @@ window.focusBrand = (() => {
     }
     tx = Math.min(innerWidth - 24, Math.max(24, tx));
     ty = Math.min(innerHeight - 24, Math.max(24, ty));
-    spark('M' + x + ' ' + y + ' C' + (x + 240) + ' ' + y + ' ' + (tx - 155) + ' ' + ty + ' ' + tx + ' ' + ty, '#09c4a1', 580);
+    spark('M' + x + ' ' + y + ' C' + (x + 240) + ' ' + y + ' ' + (tx - 155) + ' ' + ty + ' ' + tx + ' ' + ty, getComputedStyle(symbol).color, 580);
   }
 
-  const firstForeground = desktop && (!api?.qa || api.intro === true) && !seen();
+  const firstForeground = desktop && (!api?.qa || api.intro === true) && !read('intro');
   if (firstForeground && active()) intro();
 
-  return { active, intro, replay: intro, finish, spark, stroke, arrow, openQuick, syncStart, syncDone,
+  return { active, intro, replay: intro, finish, spark, stroke, openQuick, syncStart, syncDone, notice,
     get playing() { return !stage.hidden; } };
 })();

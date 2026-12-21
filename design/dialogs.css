@@ -61,6 +61,41 @@ dialog > * { min-width: 0; scrollbar-gutter: stable; scrollbar-width: thin; }
 }
 #details[open], #applications[open] { display: grid; }
 #details { width: min(44rem, 94vw); grid-template-rows: auto auto auto auto minmax(0, 1fr); }
+#details > #detailPane { display: contents; }
+#detailPane > * { min-width: 0; scrollbar-gutter: stable; scrollbar-width: thin; }
+dialog.withDetail > #detailPane {
+  display: grid; min-height: 0;
+  grid-template-columns: minmax(0,1fr); grid-template-rows: auto auto auto auto minmax(0,1fr);
+  grid-column: 1; grid-row: 1 / -1;
+}
+#analysis.withDetail > :is(.reportHead,#analysisBody) { display: none; }
+#analysis.withDetail > #detailPane { padding: 1.15rem var(--panel-pad); }
+#analysis.withDetail { width: min(44rem,94vw); }
+@media (width < 62rem), (height < 521px) {
+  #applications.withDetail > :not(#detailPane) { display: none; }
+}
+dialog.withDetail #close { width: auto; padding: 0 .45rem; color: var(--accent); }
+dialog.withDetail #close::before { content: '← 返回'; width: auto; height: auto; background: none; mask: none; }
+dialog.withDetail #close::after { display: none; }
+@media (min-width: 62rem) and (min-height: 521px) {
+  #applications { width: min(70rem,94vw); }
+  #applications:not(.withDetail) #appResults {
+    display: grid; grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: 0 1.6rem; align-content: start;
+  }
+  #applications:not(.withDetail) .appLine { --row: 3.15rem; }
+  #applications.withDetail {
+    grid-template-columns: minmax(0,.88fr) minmax(0,1fr);
+    column-gap: 1.35rem;
+    height: min(87dvh,47rem);
+  }
+  #applications.withDetail > #detailPane { grid-column: 2; border-left: 1px solid var(--line); padding-left: 1.25rem; }
+  #applications.withDetail .appLine {
+    --row: 2.8rem; --icon: 1.45rem;
+    padding-block: .28rem; font-size: var(--small);
+  }
+  #applications.withDetail .appLine[aria-current] { color: var(--accent); font-weight: 600; background: var(--wash); }
+}
 #detailTitle {
   font-size: 1.18rem; line-height: 1.45;
   max-height: 20dvh;
@@ -111,8 +146,10 @@ dialog > * { min-width: 0; scrollbar-gutter: stable; scrollbar-width: thin; }
 }
 #appResults { grid-row: 4; }
 #entries { grid-row: 5; }
+#entries [data-chunk] { height: calc(var(--count) * var(--row)); }
+#entries.sameApp [data-chunk] { --row: 2.9rem; }
 #appResults .appLine:focus-visible { outline-offset: -2px; }
-#entries .empty, #appResults .empty { padding: 2rem 0; }
+#entries .empty, #appResults .empty { padding: 0.65rem 0; }
 #entries .line:last-child { border: 0; }
 #entries .line:first-child, #appResults .appLine:first-child { border-top: 1px solid var(--line); }
 #appResults .appLine {
@@ -153,6 +190,8 @@ dialog > * { min-width: 0; scrollbar-gutter: stable; scrollbar-width: thin; }
 }
 #entries.sameApp .meter i { min-width: 1px; }
 @container results (max-width: 29rem) {
+  #entries [data-chunk] { --row: 4.5rem; }
+  #entries.sameApp [data-chunk] { --row: 3.25rem; }
   #appResults .appLine {
     grid-template-columns: var(--icon) minmax(0, 1fr) 5.65em 3em;
     grid-template-areas: 'icon name duration pct' 'icon meter meter meter'; gap: 0.32rem 0.55rem;
@@ -181,8 +220,9 @@ dialog > * { min-width: 0; scrollbar-gutter: stable; scrollbar-width: thin; }
 }
 
 @media (max-height: 520px) {
-  #details, #applications { overflow: auto; }
-  #details[open], #applications[open] { display: block; }
+  /* 矮窗口仍让列表独立滚动，只有工具区和一行记录都放不下时才允许外层滚动。 */
+  #details, #applications, dialog.withDetail > #detailPane { overflow: auto; }
+  #entries, #appResults { min-height: min(4rem, 20dvh); }
 }
 @media (max-width: 420px) {
   #matches, #privacy, #appMatches { font-size: var(--caption); }

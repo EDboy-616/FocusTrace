@@ -1,0 +1,99 @@
+* { box-sizing:border-box }
+:root {
+  color-scheme: light;
+  --bg:#f3f6fa; --panel:#fff; --ink:#15263b; --sub:#5a6d82; --blue:#076aca;
+  --line:#dbe4ee; --field:#e5ebf3; --wash:#eaf2fa; --glow:5%;
+  font:15px/1.5 "Segoe UI","Microsoft YaHei",sans-serif;
+}
+:root[data-theme=dark] {
+  color-scheme:dark;
+  --bg:#0d121b; --panel:#141d2b; --ink:#e8f0fa; --sub:#a8bad2; --blue:#85c5ff;
+  --line:#293648; --field:#1d2939; --wash:#1d2a3b; --glow:7%;
+}
+body { margin:0; background:var(--bg); color:var(--ink) }
+button { appearance:none; background:none; border:0; padding:0; color:inherit; font:inherit; cursor:pointer }
+button:focus-visible { outline:2px solid var(--blue); outline-offset:3px }
+svg { width:19px; height:19px; stroke:currentColor; fill:none; stroke-width:1.75; stroke-linecap:round; stroke-linejoin:round }
+.symbols { position:absolute; width:0; height:0 }
+main { width:min(1130px,94%); margin:clamp(18px,4vh,62px) auto 20px }
+header, footer, h1, h2, .name, .modes, #choices, #controls, #service, #action { display:flex; align-items:center }
+header, footer { gap:12px }
+header { margin-bottom:clamp(14px,2.6vh,30px) }
+h1, h2, h3 { margin:0 auto 0 0; line-height:1.35; font-weight:650 }
+h1 { font-size:clamp(21px,2.5vw,26px); gap:.52em }
+h1 svg { width:1.36em; height:1.25em; color:var(--blue) }
+.icon, #choices button { display:grid; place-items:center; color:var(--sub); border-radius:10px }
+.icon { width:38px; height:38px; background:var(--panel); border:1px solid var(--line) }
+.icon:hover { color:var(--blue); border-color:var(--blue) }
+.modes { gap:2px; background:var(--field); padding:4px; border-radius:11px }
+.modes button { font-size:14px; color:var(--sub); padding:5px 16px; font-weight:550; border-radius:8px }
+.modes button:hover { color:var(--blue) }
+.modes button[aria-pressed=true] { background:var(--panel); color:var(--blue); box-shadow:0 1px 4px #20345618 }
+#gallery {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:clamp(12px,1.9vh,22px);
+  grid-auto-rows:clamp(148px,calc((87vh - 72px) / 3),230px);
+}
+.art {
+  border:1px solid color-mix(in srgb,var(--line),var(--tint) 9%);
+  background:radial-gradient(ellipse 80% 95% at 50% 100%,color-mix(in srgb,var(--tint) var(--glow),transparent),transparent),var(--panel);
+  border-radius:17px;
+}
+.tile { display:grid; grid-template-rows:auto minmax(0,1fr); padding:17px 20px; box-shadow:0 2px 6px #12345903; text-align:left }
+.name, h2 { font-size:17px; font-weight:650; gap:10px }
+.letter {
+  font:650 14px/1 "Segoe UI",sans-serif;
+  width:27px; height:27px; border-radius:8px; display:inline-grid; place-items:center; color:var(--tint);
+  background:color-mix(in srgb,var(--tint) 11%,transparent);
+}
+.name svg { color:var(--sub); margin-left:auto; opacity:.7; width:18px }
+.tile:is(:hover,:focus-visible) { border-color:var(--tint) }
+.tile:is(:hover,:focus-visible) svg { color:var(--tint); opacity:1 }
+canvas { display:block; width:100%; height:100%; min-width:0; min-height:0 }
+dialog { color:var(--ink); background:var(--panel); width:min(96%,900px); max-width:none; border:1px solid var(--line); padding:clamp(16px,3vw,30px); border-radius:21px; box-shadow:0 16px 80px #00193225 }
+dialog::backdrop { background:#0814246e; backdrop-filter:blur(5px) }
+h2 { font-size:20px }
+#stage { padding:clamp(6px,1.7vw,22px); height:clamp(128px,27vh,220px) }
+#controls { margin:22px 0 12px; gap:6px; flex-wrap:wrap }
+h3 { font-size:16px }
+#controls button { padding:4px 13px; font-size:13px }
+#service { background:var(--wash); border-radius:12px; padding:14px; gap:10px; font-size:14px; white-space:nowrap }
+#service canvas { width:1px; flex:1; height:44px }
+#status { color:var(--sub); min-width:6em; text-align:center }
+[data-state=live] #status { color:var(--tint) }
+#action { width:8em; justify-content:center; gap:6px; padding:.65em 0; color:var(--blue); font-weight:600; border-radius:8px; background:var(--panel); border:1px solid var(--line) }
+#action svg { width:16px }
+#action:hover { border-color:var(--blue) }
+footer { justify-content:center; margin-top:24px }
+#choices { gap:3px }
+#choices button { width:35px; height:35px; font-weight:600 }
+#choices button[aria-pressed=true], #choices button:hover { background:color-mix(in srgb,var(--tint) 12%,transparent); color:var(--tint) }
+@media (max-width:800px) {
+  .tile { padding:14px 12px }
+  .name { font-size:16px }
+  .modes button { padding-inline:12px }
+}
+@media (max-width:620px) {
+  #gallery { grid-template-columns:1fr; grid-auto-rows:175px }
+  main { margin-top:16px }
+  main header { flex-wrap:wrap; gap:12px }
+  main .modes { width:100%; order:1 }
+  .modes button { flex:1 }
+  #service { display:grid; grid-template-columns:1fr auto auto; font-size:13px; gap:6px; padding:10px }
+  #service canvas { width:100%; grid-column:1/-1; grid-row:2 }
+  #action { width:auto; padding:.45em .6em }
+  #status { min-width:0; padding-right:4px }
+  h3 { display:none }
+  #controls .modes { width:100% }
+  #controls button { padding-inline:4px }
+  #choices button { width:27px; height:32px }
+  footer { gap:6px }
+}
+@media (max-width:370px) {
+  #action svg { display:none }
+  #service { font-size:12px }
+  #choices { gap:0 }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .tile { transition:border-color .16s, box-shadow .16s }
+  .tile:hover { box-shadow:0 5px 22px #2034560b }
+}

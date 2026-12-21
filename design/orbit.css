@@ -16,10 +16,10 @@
 }
 .orbitBrowser {
   display: flex; flex-direction: column;
-  gap: 0.9rem;
-  padding: 1.3rem 0.75rem 0;
+  gap: 0.55rem;
+  padding: 1rem 0.75rem 0;
 }
-.orbitTop { padding-inline: 0.5rem; display: grid; gap: 1rem; }
+.orbitTop { padding-inline: 0.5rem; display: grid; gap: 0.65rem; }
 .orbitTop h2 { display: flex; gap: 0.6rem; align-items: baseline; }
 .orbitTop h2 span { color: var(--muted); font-size: var(--size); font-weight: 500; }
 .orbitField {
@@ -66,7 +66,7 @@
   width: 100%;
   grid-template-columns: 1.72rem minmax(0, 1fr) 5.6em;
   font-size: var(--small);
-  min-height: 3.55rem;
+  min-height: 3.15rem;
 }
 .orbitChoice .icon { --icon: 1.72rem; }
 .orbitChoice[aria-pressed='true'], .orbitChoice[aria-pressed='true']:hover:not(:disabled) {
@@ -89,28 +89,44 @@
   font-size: var(--small);
 }
 .orbitList:has(.orbitChoice:not([hidden])) .orbitNoMatch { display: none; }
-.orbitSum {
-  display: flex; align-items: center;
-  justify-content: space-between; gap: 0.4rem;
-  flex-wrap: wrap;
+.orbitSummary {
   border-top: 1px solid var(--line);
-  padding: 1rem 0.5rem;
-  color: var(--muted);
-  font-size: var(--small);
+  padding: 0.6rem 0.35rem;
 }
-.orbitSum .big { --figure: 1.24rem; font-size: var(--small); color: var(--ink); }
-.orbitSum .big b { font-size: var(--figure); letter-spacing: -0.025em; }
+.orbitSummary .overviewPeak { width: 100%; justify-content: space-between; gap: 0.15rem 0.4rem; }
+.orbitLeader {
+  display: flex; align-items: center; gap: 0.5rem;
+  width: 100%; font-size: var(--small); padding-block: 0.28rem;
+  color: var(--muted); white-space: nowrap;
+}
+.orbitLeader strong { color: var(--ink); }
+.orbitLeader span { margin-left: auto; }
+.orbitTitle small { display: block; color: var(--muted); font-size: var(--caption); font-weight: 400; }
+.orbitPrompt { display: none; }
+/* 搜索暂时排除了选中项时保留图表高度，避免列表跳动或误操作旧图表。 */
+.orbitShell:not(:has(.orbitChoice[aria-pressed='true']:not([hidden]))) .orbitPanel {
+  position: relative;
+  & > :not(.orbitPrompt) { visibility: hidden; }
+  & .orbitPrompt {
+    position: absolute; inset: 0; display: grid; place-content: center;
+    gap: 0.65rem; padding: 1rem; text-align: center; color: var(--muted); overflow-wrap: anywhere;
+  }
+}
+.orbitShell:not(:has(.orbitChoice:not([hidden]))) .orbitPrompt span { display: none; }
 .orbitPanel {
-  padding: clamp(1rem, 2.1vw, 2rem);
+  padding: clamp(0.85rem, 1.8vh, 1.75rem) clamp(1rem, 2.1vw, 2rem);
   display: grid; grid-template-rows: 1fr auto;
   container: orbitPanel / inline-size;
 }
 .orbitHero {
   display: grid; align-items: center;
   grid-template-columns: minmax(0, 1.38fr) minmax(14.25rem, 1fr); gap: clamp(1.5rem, 4.7cqi, 4rem);
-  padding-bottom: 1.4rem;
+  padding-bottom: clamp(0.7rem, 1.7vh, 1.45rem);
 }
-.orbitPlanet { width: min(100%, 29rem, max(21rem, 47dvh)); justify-self: center; }
+.orbitPlanet {
+  width: min(100%, 29rem, max(17.25rem, var(--stage-space, 100dvh - 12rem) - 16rem));
+  justify-self: center; container: planet / inline-size;
+}
 .orbitFace {
   display: grid; place-items: center;
   aspect-ratio: 1;
@@ -121,7 +137,7 @@
     transparent 85%
   );
 }
-.orbitClock, .orbitShare { grid-area: 1/1; }
+.orbitClock, .orbitTotal { grid-area: 1/1; }
 .orbitClock { display: block; width: 100%; fill: none; }
 .orbitNumbers {
   fill: var(--muted);
@@ -148,30 +164,20 @@
 }
 .orbitHour { stroke: transparent; cursor: zoom-in; }
 .orbitHour:hover { stroke: color-mix(in srgb, var(--accent) 15%, transparent); }
-.orbitShare {
-  position: relative;
-  display: grid;
-  text-align: center;
-  gap: 0.25rem;
-  color: var(--muted);
-  font-size: var(--small);
-  border-radius: 50%;
-  width: 46%; aspect-ratio: 1;
-  place-content: center;
+.orbitTotal.big {
+  display: grid; place-content: center;
+  position: relative; border-radius: 50%;
+  width: 46%; aspect-ratio: 1; text-align: center;
+  gap: 1cqi; padding-top: 4cqi;
+  --figure: 9.4cqi; --unit: 3.95cqi;
 }
-.orbitShare strong {
-  font:
-    620 clamp(2.5rem, 8cqi, 4.25rem) / 1.1 'Segoe UI',
-    sans-serif;
-  letter-spacing: -0.055em;
-  color: var(--accent);
-}
-.orbitShare:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 6%, transparent); }
-.orbitShare small { margin-left: 0.15em; font-size: 0.5em; color: inherit; }
+.orbitTotal strong { font-weight: 600; }
+.orbitTotal > span { font-size: min(var(--small), 4.25cqi); color: var(--muted); }
+.orbitTotal:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 6%, transparent); }
 .orbitLegend {
   display: flex; flex-wrap: wrap;
   gap: 1.25rem; justify-content: center;
-  margin-top: 0.65rem;
+  margin-top: 0.35rem;
   color: var(--muted);
   font-size: var(--small);
 }
@@ -199,20 +205,21 @@
 }
 .orbitStats .icon { --icon: var(--stat-icon); font-size: var(--heading); }
 .orbitTime {
-  width: min(100%, 13rem); min-height: calc(clamp(2.2rem, 6.8cqi, var(--figure)) * 1.12);
-  margin: 1.2rem 0 1.45rem;
-  font-size: calc(var(--small) * 1.3);
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.35rem 0.8rem;
+  max-width: 100%; margin: 0.8rem 0 1rem;
+  font-size: var(--size);
   white-space: nowrap;
   line-height: 1.1; font-weight: 550;
 }
 .orbitTime b {
   font:
-    650 clamp(2.2rem, 6.8cqi, var(--figure)) / 1.12 'Segoe UI',
+    650 clamp(1.55rem, 4.2cqi, 2.35rem) / 1.12 'Segoe UI',
     sans-serif;
   letter-spacing: -0.05em;
   margin-right: 0.1em;
 }
 .orbitTime b:not(:first-child) { margin-left: 0.18em; }
+.orbitTime .forward { color: var(--accent); }
 .orbitFacts {
   margin: 0;
   display: grid; gap: 0.2rem;
@@ -237,7 +244,7 @@
   padding: 0.45rem 0.1rem;
 }
 .orbitLink svg { width: 0.9rem; height: 0.9rem; }
-.orbitRuler { padding-top: 1.15rem; border-top: 1px solid var(--line); }
+.orbitRuler { padding-top: 0.65rem; border-top: 1px solid var(--line); }
 .orbitControls, .orbitRange, .orbitScale, .orbitSnippet {
   display: flex; align-items: center;
   gap: 0.42rem;
@@ -275,7 +282,7 @@
 }
 .orbitStrip {
   height: 1.55rem;
-  margin-top: 1.1rem;
+  margin-top: 0.7rem;
   background: var(--soft);
   overflow: hidden;
   border-radius: 0.35rem;
@@ -302,7 +309,7 @@
 .orbitLabels span { position: absolute; transform: translateX(-50%); }
 .orbitLabels span:first-child { transform: none; }
 .orbitLabels span:last-child { right: 0; transform: none; }
-.orbitSnippet { margin-top: 0.62rem; color: var(--muted); }
+.orbitSnippet { margin-top: 0.35rem; color: var(--muted); }
 .orbitSnippet > span { min-width: 0; }
 .orbitSnippet strong { color: var(--ink); font-weight: 600; }
 .orbitSnippet span {
@@ -319,7 +326,7 @@
     display: grid; grid-template-columns: minmax(0, 1fr) 10rem;
     align-items: center; gap: 1rem;
   }
-  .orbitTime { margin: 0; text-align: right; }
+  .orbitTime { margin: 0; justify-content: end; }
   .orbitFacts {
     grid-column: 1/-1;
     margin-bottom: 0;
@@ -339,15 +346,13 @@
     grid-template-columns: minmax(0, 1fr); justify-items: center;
     gap: 0.65rem;
   }
-  .orbitTime { text-align: center; }
+  .orbitTime { justify-content: center; }
   .orbitFacts { width: 100%; }
   .orbitControls, .orbitSnippet span { justify-content: center; }
   .orbitSnippet { flex-direction: column; align-items: center; }
   .orbitLegend { gap: 0.75rem; }
   .orbitLabels span:not(:first-child, :last-child) { display: none; }
   .orbitLegend { font-size: var(--caption); }
-  .orbitShare { font-size: min(6.2cqi, var(--caption)); }
-  .orbitShare strong { font-size: 1.95rem; }
 }
 @container orbitPanel (max-width: 15rem) {
   .orbitSnippet > span { min-height: calc(3em + 0.15rem); align-content: center; }
@@ -385,7 +390,8 @@
   .orbitChoice .orbitName { grid-column: 2/-1; }
   .orbitAmount { font-size: var(--caption); text-align: left; }
   .orbitNoMatch { width: 100%; padding: 1rem 0; }
-  .orbitSum { padding: 0.58rem 0 0; }
+  .orbitSummary { padding: 0.28rem 0 0; }
+  .orbitSummary .overviewPeak { justify-content: center; gap: 0.25rem 0.75rem; }
 }
 /* 横向列表每次停在完整项目上，避免下一项标题只露出半个字。 */
 @container orbit (min-width: 21rem) {

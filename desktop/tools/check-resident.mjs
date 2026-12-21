@@ -28,7 +28,7 @@ const server=createServer(async(req,res)=>{
   assert.equal(req.method,'GET');
   if(offline) return res.writeHead(503).end();
   const path=new URL(req.url,'http://localhost').pathname;
-  if(path.endsWith('/info')) return res.end('{}');
+  if(path.endsWith('/info')) return res.end('{"version":"v0.14.4","hostname":"qa","testing":true}');
   const bucket=k=>'aw-watcher-'+k+'_'+hostName;
   if(path.endsWith('/buckets/')) return res.end(JSON.stringify({[bucket('window')]:{},[bucket('afk')]:{}}));
   const window=path.includes('watcher-window');
@@ -133,7 +133,7 @@ try {
   await p.waitForFunction(()=>!document.querySelector('#nextSync').textContent.includes('电池'));
   await p.locator('#settings').screenshot({path:fileURLToPath(new URL('../dist/resident-settings.png',import.meta.url)),scale:'css'});
   assert.equal(JSON.parse(readFileSync(join(profile,'sync.json'))).battery,false);
-  await p.click('#doneSettings');
+  await p.click('#closeSettings');
   await a.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].close());
   await until(idle);
   assert.equal(await count(),1);

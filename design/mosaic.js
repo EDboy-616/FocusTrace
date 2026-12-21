@@ -208,7 +208,7 @@ const sunAtlas = (() => {
     const color = getComputedStyle(trigger.querySelector('.sunSurface')).backgroundColor;
     const base = frame.querySelector('.sunMap');
     const timing = {
-      id: 'timetrace', duration: opening ? 440 : 360, easing: 'cubic-bezier(.32,.06,.18,1)',
+      id: 'timetrace', duration: opening ? 235 : 190, easing: 'cubic-bezier(.32,.06,.18,1)',
       direction: opening ? 'normal' : 'reverse',
     };
     const print = trigger.querySelector('.sunArt').cloneNode(true);
@@ -250,39 +250,21 @@ const sunAtlas = (() => {
     const trigger = screen.querySelector('[data-sun-more]');
     if (trigger) expand(trigger, state);
   }
-  // 时间线重建后才重新索引。跨卡片移动只更新新旧高亮，避免逐段重算样式。
-  const highlights = new WeakMap();
+  // 一个应用对应一条路径，悬停只需更新前后选中的应用。
   function link(tile) {
     const flow = screen.querySelector('.sunFlow');
     if (!flow) return;
-    let state = highlights.get(flow);
-    if (!state) {
-      if (!tile) return;
-      const groups = new Map(), more = [];
-      for (const part of flow.querySelectorAll('.rail i')) {
-        const { rank, tone } = part.dataset;
-        if (!groups.has(rank)) groups.set(rank, []);
-        groups.get(rank).push(part);
-        if (tone === '4') more.push(part);
-      }
-      state = { groups, more, active: [] };
-      highlights.set(flow, state);
-    }
-    const next = !tile ? [] : tile.hasAttribute('data-sun-more') ? state.more :
-      state.groups.get(tile.dataset.app) || [];
-    if (state.active === next) return;
     flow.toggleAttribute('data-active', !!tile);
-    for (const part of state.active) {
-      part.classList.remove('sunMatch');
-      if (part.dataset.tone === '4') part.style.removeProperty('--sunHighlight');
+    for (const path of flow.querySelectorAll('.sunMatch')) {
+      path.classList.remove('sunMatch');
+      path.style.removeProperty('--sunHighlight');
     }
-    for (const part of next) {
-      part.classList.add('sunMatch');
-      // 展开后的单个应用使用自己的颜色，合并时恢复灰色。
-      if (part.dataset.tone !== tile.dataset.tone)
-        part.style.setProperty('--sunHighlight', 'var(--c' + tile.dataset.tone + ')');
+    if (!tile) return;
+    const target = tile.hasAttribute('data-sun-more') ? '[data-tone="4"]' : '[data-rank="' + tile.dataset.app + '"]';
+    for (const path of flow.querySelectorAll('.rail ' + target)) {
+      path.classList.add('sunMatch');
+      path.style.setProperty('--sunHighlight', 'var(--c' + tile.dataset.tone + ')');
     }
-    state.active = next;
   }
   function select(event) {
     const target = event.target.closest('.sunTile');
@@ -312,6 +294,10 @@ const sunAtlas = (() => {
 })();
 
 const distribution = (() => {
+  const compact = matchMedia('(max-width: 960px)');
+  compact.addEventListener('change', () => {
+    if ($('#screen .sunOverview') && workspace.overview) render('silent');
+  });
   const paths = [
     '<path d="M2 18h20M6 21h12M6 15a6 6 0 0 1 12 0M12 3v3m9 2-2 2M3 8l2 2M2 14h1m18 0h1"/>',
     '<circle cx="12" cy="12" r="4.6"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/>',
@@ -335,10 +321,19 @@ const distribution = (() => {
       '</div>'
     );
   }
+  // 路径用当天实际经过的分钟做坐标。每个片段独立起笔，空档保留，明细仍从原始记录读取。
+  function rail(start, end) {
+    const paths = apps.map(() => '');
+    for (const { s, e, app } of events) paths[app.index] += 'M' + s + ' .5H' + e;
+    const bars = paths.map((d, i) => `<path data-rank="${i}" data-tone="${sunAtlas.railTone(i)}" d="${d}"/>`);
+    const position = (s, e) => `left:${100 * (s - start) / (end - start)}%;width:${100 * (e - s) / (end - start)}%`;
+    return `<div class="rail" role="group" aria-label="使用时间线，可用左右方向键查看时段">
+      <svg viewBox="${start} 0 ${end - start} 1" preserveAspectRatio="none" aria-hidden="true">${bars.join('')}</svg>
+      ${timelineSlots(start, end, position)}${nowLine(start, end)}</div>`;
+  }
   function changes() {
     if (!comparison.minutes) return '';
     const items = overviewDeltas.byApp().filter(({ key, delta }) => key !== '其他' && delta);
-    if (!items.length) return '';
     items.sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
     const up = items.find((item) => item.delta > 0);
     const down = items.find((item) => item.delta < 0);
@@ -348,32 +343,32 @@ const distribution = (() => {
       const value = (delta > 0 ? '+' : '−') + duration(Math.abs(delta));
       return `<span class="sunDelta" title="${label} ${value}">${icon(key)}<span>${label}</span><strong>${value}</strong></span>`;
     });
-    return `<button class="sunChanges" data-analysis aria-haspopup="dialog">
-      <span>${comparison.cutoff || !fullDay() ? '较前一天同期' : '较前一天'}</span>${entries.join('')}<span class="forward">全部变化</span></button>`;
+    return `<button class="sunCompare" data-analysis aria-haspopup="dialog" title="查看用时分析">
+      <span class="forward">${compareLabel(true)}</span>${entries.join('')}</button>`;
   }
   return function distribution() {
     const [start, end] = extent();
-    const compare = compareLabel();
     const first = events[0].s,
       last = events.at(-1).e;
     const short = last - first < 2;
     const stamp = short ? exactClock : clock;
+    const peak = overviewDeltas.peakButton();
     return `<section class="sunOverview">
       <div class="sunSummary">
         <div class="sunScope">${scopeLabel()}${comparison.cutoff ? ' · 同步至 ' + comparison.cutoff : ''}</div>
-        <button class="big" data-total title="查看使用明细 · ${exactDuration(minutes)}">${duration(minutes, true)}</button>
-        ${compare ? '<span class="sunCompare">' + compare + '</span>' : ''}
-        <div class="sunSpan">
-          <div><span>首次记录</span><strong>${stamp(first)}</strong></div>
-          <div><span>最后记录</span><strong>${stamp(last)}</strong></div>
-        </div>
+        <button class="big" data-total aria-haspopup="dialog" title="查看使用明细 · ${exactDuration(minutes)}">${duration(minutes, true)}</button>
+        ${changes()}
+        ${compact.matches ? peak : ''}
         <button class="sunAll" data-more aria-haspopup="dialog">全部 ${apps.length} 个应用 <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 10h13M10 4l6 6-6 6"/></svg></button>
       </div>${sunAtlas.map()}
     </section>
-    <section class="sunFlow timeline">
-      ${changes()}
-      <div class="row"><h2>${fullDay() ? '使用时间线' : (partNames[$('#part').selectedIndex] || '所选时段') + '时间线'}</h2><button data-total class="link forward">逐条查看</button></div>
-      ${rail(events, start, end)}${ticks(start, end)}
+    <section class="sunFlow timeline" aria-label="使用时间线">
+      <div class="sunSpan">
+        <div><span>首次记录</span><strong>${stamp(first)}</strong></div>
+        ${compact.matches ? '' : peak}
+        <div><span>最后记录</span><strong>${stamp(last)}</strong></div>
+      </div>
+      ${rail(start, end)}${ticks(start, end)}
       ${phases()}
     </section>`;
   };

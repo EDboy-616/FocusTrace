@@ -3,7 +3,7 @@
   display: flex; align-items: center;
 }
 #chartTip {
-  position: fixed;
+  position: fixed; left: 0; top: 0;
   pointer-events: none;
   z-index: 3;
   padding: 0.8rem 1rem;
@@ -186,6 +186,25 @@
 }
 .appName, .tableHeader span:first-child { text-align: left; }
 .appName { gap: var(--item-gap); min-width: 0; }
+/* 较宽窗口把总量对比和应用表并排放，长列表才需要滚动。 */
+@media (min-width: 62rem) and (min-height: 560px) {
+  #analysis { width: min(71rem,94vw); max-height: 92dvh; }
+  #analysisBody {
+    display: grid; grid-template-columns: minmax(17rem, .66fr) minmax(29rem,1fr);
+    grid-template-rows: auto minmax(0,1fr); column-gap: 1.8rem;
+    padding-bottom: .8rem;
+  }
+  .reportOverview { grid-row: 1 / 3; align-self: start; padding-bottom: 1rem; }
+  .reportOverview .compareBar { gap: .5rem; }
+  .reportOverview .reportSummary { align-items: center; }
+  #analysis .reportTools { margin-top: 0; border-top: 0; padding-top: .6rem; }
+  #reportTable { min-height: 0; overflow-y: auto; scrollbar-width: thin; scroll-padding-top: 2.5rem; }
+  #reportTable .reportRow {
+    --row: clamp(2.25rem,4.85dvh,3.45rem); --icon: 1.45rem;
+    font-size: var(--small);
+  }
+  #reportTable .reportRow button { min-height: min(2.25rem,var(--row)); }
+}
 @media (max-width: 760px) {
   .reportHead { padding-block: 0.9rem; }
   #analysis { max-height: 94dvh; }

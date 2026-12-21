@@ -32,6 +32,23 @@ const periodData = (() => {
       result.push(cursor);
     return result;
   }
+  function parseTime(text) {
+    const m = /^([01]?\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?$/.exec(text);
+    if (!m) return null;
+    // 两端分别从整数秒换算，避免浮点累加误差把下一秒的记录也选中。
+    const start = +m[1] * 3600 + +m[2] * 60 + Number(m[3] || 0);
+    return [start / 60, (start + (m[3] ? 1 : 60)) / 60];
+  }
+  // 去重后的记录按时间排列且互不重叠。落在空档时返回下一条，末尾返回 rows.length。
+  function firstEndingAfter(rows, at) {
+    let lo = 0, hi = rows.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (rows[mid].e <= at) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo;
+  }
 
   // 现有两天的基准示例保持原样。额外日期只用于离线演示，留出无记录日。
   function example(date) {
@@ -66,7 +83,7 @@ const periodData = (() => {
     return from >= to && start >= end ? [] : [[start, end]];
   }
 
-  function dayModel(raw, part, wall, now, limit) {
+  function dayModel(raw, part, wall, now, limit, summary) {
     const { date } = raw;
     const clock = dayClock(raw);
     const ranges = span(clock, part, wall).filter(([s, e]) => s < e);
@@ -75,9 +92,10 @@ const periodData = (() => {
       note = '';
     const future = date > limit;
     const combined = future ? [] : dayRows(raw).combined;
-    const whole = until == null || until >= clock.dayMinutes ? combined : clip(combined, 0, until);
-    const original = whole.map((row, index) => ({ ...row, index }));
-    const rows = byRange(original, ranges);
+    // dayRows 已生成独立对象。全天直接复用，时段裁剪才需要另一份记录。
+    const original = until == null || until >= clock.dayMinutes ? combined : clip(combined, 0, until);
+    original.forEach((row, index) => { row.index = index; });
+    const rows = part ? byRange(original, ranges) : original;
     const afterNow = raw.startMs + ranges[0]?.[0] * 60000 > now;
     if (future) status = '未来日期';
     else if (raw.failed) status = '读取失败';
@@ -86,18 +104,29 @@ const periodData = (() => {
     else if (!rows.length) status = until == null || until < ranges.at(-1)[1] ? '等待同步' : '无记录';
     if (rows.length && until == null) note = '更新时间待确认';
     else if (rows.length && until < ranges.at(-1)[1]) note = '截至 ' + clock.label(until);
-    return { date, clock, original, rows, minutes: total(rows), apps: rank(rows), status, note, ranges };
+    // 日内和区间共用毫秒读数，保留累计用时并列时的首次出现顺序。
+    const counts = new Map();
+    let ms = 0;
+    for (const row of rows) {
+      const used = elapsedMs(row);
+      ms += used;
+      if (row.estimated) summary.estimated += used;
+      counts.set(row.key, (counts.get(row.key) || 0) + used);
+    }
+    for (const [key, used] of counts) summary.apps.set(key, (summary.apps.get(key) || 0) + used);
+    summary.ms += ms;
+    return { date, clock, original, rows, minutes: ms / 60000, apps: ranked(counts), status, note, ranges };
   }
 
   function model(snapshot, part, wall, limit, now = Date.now()) {
-    const days = snapshot.map((d) => dayModel(d, part, wall, now, limit));
-    const rows = days.flatMap((d) => d.rows);
+    const summary = { apps: new Map(), ms: 0, estimated: 0 };
+    const days = snapshot.map((d) => dayModel(d, part, wall, now, limit, summary));
     return {
       days,
-      apps: rank(rows),
-      minutes: total(rows),
+      apps: ranked(summary.apps),
+      minutes: summary.ms / 60000,
       count: days.filter((d) => d.rows.length).length,
-      estimated: total(rows.filter((r) => r.estimated)),
+      estimated: summary.estimated / 60000,
     };
   }
   const short = (date) => +date.slice(5, 7) + '月' + +date.slice(8) + '日';
@@ -114,5 +143,5 @@ const periodData = (() => {
     if (prior) return year + '/' + md(from) + ' – ' + md(to);
     return short(from) + ' – ' + (from.slice(5, 7) === to.slice(5, 7) ? +to.slice(8) + '日' : short(to));
   }
-  return { shift, month, limits, dates, example, span, model, short, weekday, dateCaption };
+  return { shift, month, limits, dates, example, span, model, short, weekday, dateCaption, parseTime, firstEndingAfter };
 })();

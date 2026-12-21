@@ -1,23 +1,24 @@
-const { app, BrowserWindow, Tray, Menu, ipcMain, screen, nativeImage, nativeTheme } = require('electron');
+const exit = require('./exit.cjs');
+const { app, dialog, BrowserWindow, Tray, Menu, ipcMain, screen, nativeImage, nativeTheme } = require('electron');
 const { join } = require('node:path');
 const { existsSync } = require('node:fs');
 const { ttl } = require('../workers/summary-cache.cjs');
-const { read, save, place } = require('./layout.cjs');
+const { read, save } = require('./layout.cjs');
 const { chooseMaterial, applyMaterial } = require('./material.cjs');
 const position = require('./position.cjs');
 const url = 'timetrace://app/quick.html';
 
-module.exports = function createTray({ root, profile, icon, quickSession, data, openMain, current, visible, testing, contract, saver, resident }) {
+module.exports = function createTray({ root, profile, config, icon, quickSession, data, openMain, current, visible, testing, contract, saver, resident }) {
   const { example } = require(join(root, 'shared/contracts/summary.cjs'));
-  const file = join(profile, 'tray.json');
+  const file = join(config, 'tray.json');
   const saved = read(file);
-  const prefs = { retain: saved?.retain !== false, memory: ['fast','low'].includes(saved?.memory) ? saved.memory : 'balanced',
+  const prefs = { exitMode:exit.valid(saved?.exitMode), retain: saved?.retain !== false, memory: ['fast','low'].includes(saved?.memory) ? saved.memory : 'balanced',
     notified: !!saved?.notified, paused: !!saved?.paused, saver };
-  const flag = join(profile,'paused.json');
+  const flag = join(config,'paused.json');
   if (resident && existsSync(flag)) prefs.paused = read(flag) !== false;
   data?.pause(prefs.paused);
   const tray = resident ? null : new Tray(nativeImage.createFromPath(icon));
-  let sample = !data || !existsSync(join(profile,'data/events.db'));
+  let sample = !data || saved?.sample === true || (!data.authorized() && !existsSync(join(profile,'data/events.db')));
   let style = { view: 'd', theme: 'light', skin: 'auto', motion: 'normal', font: 'normal', estimates: false };
   let followSystem = false, material = 'solid';
   function surface() {
@@ -68,7 +69,7 @@ module.exports = function createTray({ root, profile, icon, quickSession, data, 
     return cache?.key === key() && (sample || (now >= cache.created && now-cache.created < ttl));
   }
   function payload() {
-    return { ...style, material, sample, paused: !sample && prefs.paused,
+    return { ...style, material, sample, health:data?.health(), quality:data?.quality(), authorized:data?.authorized(), paused: !sample && prefs.paused,
       summary: fresh() ? cache.value : null };
   }
   function update() {
@@ -108,6 +109,8 @@ module.exports = function createTray({ root, profile, icon, quickSession, data, 
   function settings(input, demo) {
     const allowed = { view: ['a','b','c','d'], skin: ['auto','jade','blue','amber','violet'],
       theme: ['light','dark'], motion: ['normal','reduce'], font: ['small','normal','large','xl'] };
+    if (typeof input?.skin === 'string' && /^h(?:[0-9]|[1-9][0-9]|[12][0-9]{2}|3[0-5][0-9])$/.test(input.skin))
+      allowed.skin.push(input.skin);
     if (!input || !Object.keys(allowed).every(k => allowed[k].includes(input[k])) ||
         typeof input.estimates !== 'boolean') return contract.error('INVALID_ARGUMENT');
     const reset = sample !== (!data || demo) || style.estimates !== input.estimates;
@@ -121,6 +124,7 @@ module.exports = function createTray({ root, profile, icon, quickSession, data, 
     if (previousTheme !== style.theme && quick && !quick.isDestroyed()) surface();
     if (typeof input.retain === 'boolean' && ['low','balanced','fast'].includes(input.memory)) {
       prefs.retain = input.retain;
+      if (input.exitMode !== undefined) prefs.exitMode = exit.valid(input.exitMode);
       prefs.memory = input.memory;
       if (typeof input.saver === 'boolean') prefs.saver = input.saver;
     }
@@ -134,7 +138,7 @@ module.exports = function createTray({ root, profile, icon, quickSession, data, 
     tip();
     if (reset) invalidate();
     else update();
-    return contract.ok({ retain:prefs.retain, memory:prefs.memory, saver:prefs.saver, restart:prefs.saver!==saver });
+    return contract.ok({ linked:!!resident?.linked(), exitMode:prefs.exitMode, retain:prefs.retain, memory:prefs.memory, saver:prefs.saver, restart:prefs.saver!==saver });
   }
 
   // 静默启动只还原经过同样校验的外观，不用先加载主窗口。
@@ -152,10 +156,11 @@ module.exports = function createTray({ root, profile, icon, quickSession, data, 
     if (closing) return;
     if (quick) return destroyQuick();
     data?.refreshOnOpen();
+    data?.check().then(update).catch(() => {});
     const revealAt = performance.now() + guard;
     const target = placement(trayBounds);
     const win = quick = new BrowserWindow({
-      ...target, frame: false, show: false, skipTaskbar: true, alwaysOnTop: true,
+      ...target, frame: false, thickFrame: false, show: false, skipTaskbar: true, alwaysOnTop: true,
       resizable: false, minimizable: false, maximizable: false, fullscreenable: false,
       title: 'FocusTrace · 速览', icon, backgroundColor: style.theme === 'dark' ? '#191e24' : '#f7f9f7',
       webPreferences: { session: quickSession(), sandbox: true, contextIsolation: true,
@@ -201,7 +206,9 @@ module.exports = function createTray({ root, profile, icon, quickSession, data, 
       }, delay);
     }
     win.once('ready-to-show', () => {
-      place(win,{bounds:target,minWidth:1,minHeight:1});
+      // The fixed card is sized by its viewport. Correcting the rounded outer
+      // bounds can shrink the content by two DIP at 175% scale.
+      win.setBounds(target);
       painted = true;
       scheduleShow();
     });
@@ -220,14 +227,16 @@ module.exports = function createTray({ root, profile, icon, quickSession, data, 
       catch { return contract.error('DATA_UNAVAILABLE'); }
     }
     if (action === 'close') destroyQuick();
+    else if (action === 'openMain') openMain();
     else if (action === 'total') send({ page:'overview' });
     else if (Number.isInteger(action) && action >= 0 && cache?.key === key() && cache.value.top[action])
       send({ page:'apps', key:cache.value.top[action].key });
     else return contract.error('INVALID_ARGUMENT');
     return contract.ok({});
   });
-  function pause(value) {
+  function pause(value, fromSettings = false) {
     if (!data || (sample && !resident)) return;
+    if (fromSettings) require('../workers/access.cjs').store(config,'paused.json',value);
     prefs.paused = typeof value === 'boolean' ? value : !prefs.paused;
     data.pause(prefs.paused);
     save(file,prefs);
@@ -251,12 +260,43 @@ module.exports = function createTray({ root, profile, icon, quickSession, data, 
     return Menu.buildFromTemplate([
       { label:'打开 FocusTrace', click: () => openMain() },
       { type:'separator' },
-      { label:'立即同步', enabled:!sample && !prefs.paused && !syncing, click:sync },
+      { label:'立即同步', enabled:!sample && data.authorized() && !prefs.paused && !syncing, click:sync },
       { label:prefs.paused ? '恢复同步' : '暂停同步', enabled:!sample, click:pause },
       { type:'separator' },
       { label:'设置', click:() => send({ page:'settings' }) },
       { label:'退出', click:() => app.quit() },
     ]);
+  }
+  let exiting = false;
+  async function requestExit() {
+    if (exiting || closing) return;
+    exiting = true;
+    clearTimeout(single);
+    destroyQuick();
+    const prompt = options => {
+      const box = { title:'退出 FocusTrace', ...options };
+      return visible() ? dialog.showMessageBox(current(),box) : dialog.showMessageBox(box);
+    };
+    try {
+      await data?.opening?.();
+      // 由 Rust 持有的实例与托盘同寿命，不能在退出后脱离托盘继续采集。
+      if (resident?.linked()) {
+        if (prefs.exitMode !== 'linked') data?.stoppedWatch();
+        resident.exit();
+        return;
+      }
+      const allowed = testing || !resident || await exit.decide(prefs.exitMode,prompt,mode=>{
+        prefs.exitMode = mode;
+        save(file,prefs);
+      },undefined,()=>data?.stoppedWatch());
+      if (!allowed || closing) return;
+      if (resident) resident.exit(); else app.quit();
+      return;
+    } catch {
+      dialog.showErrorBox('FocusTrace','退出未完成，请重试。');
+    } finally {
+      exiting = false;
+    }
   }
   function click(guard,icon) {
     if (Date.now() - blurredAt < 240 || quick) return destroyQuick();
@@ -267,19 +307,21 @@ module.exports = function createTray({ root, profile, icon, quickSession, data, 
   tray?.on('right-click', () => { clearTimeout(single); destroyQuick(); tray.popUpContextMenu(menu()); });
   tray?.on('balloon-click', () => openMain());
   // 只在随机 QA 实例中提供主进程测试入口，页面不具备模拟托盘输入的权限。
-  if (testing) app.timeTraceQA = { tray, toggle, menu, bounds: () => placement(), summary, sync, pause };
+  if (testing) app.timeTraceQA = { tray, exitMode:()=>prefs.exitMode, toggle, menu, bounds: () => placement(), summary, sync, pause };
 
   return {
-    actions: { click, sync, pause, dismiss:destroyQuick, settings:()=>send({page:'settings'}), busy:()=>data?.busy() },
+    actions: { click, sync, pause, requestExit, dismiss:destroyQuick, settings:()=>send({page:'settings'}), busy:()=>exiting || data?.busy() },
     appearance: () => ({ ...style, material }),
     demo: () => sample, settings, release,
+    update,
     visibilityChanged: () => data?.visibilityChanged(),
-    refreshDay() { if (!closing && !fresh()) invalidate(); },
+    refreshDay(force = false) { if (!closing && (force || !fresh())) invalidate(); },
     completed(result) {
       if (closing || sample) return;
       invalidate();
       if (visible()) current().webContents.send('window.navigate',{page:'sync'});
-      else if (!quick && result.ok) summary().catch(() => {});
+      // 安装版的数据进程已在同步时写入速览缓存，窗口关闭时无需再次查库。
+      else if (!resident && !quick && result.ok) summary().catch(() => {});
     },
     waking() { data?.refreshOnOpen(); clearTimeout(single); clearTimeout(recycle); destroyQuick(); },
     released() {
@@ -287,7 +329,12 @@ module.exports = function createTray({ root, profile, icon, quickSession, data, 
       else release();
     },
     park(win) {
-      if (!prefs.retain || closing || tray?.isDestroyed()) return false;
+      if (closing || tray?.isDestroyed()) return false;
+      if (!prefs.retain) {
+        if (!resident || testing) return false;
+        requestExit();
+        return true;
+      }
       if (resident) return false;
       win.webContents.send('window.navigate',{ page:'park' });
       win.hide();

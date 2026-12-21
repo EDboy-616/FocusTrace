@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { fileURLToPath } from 'node:url';
 
-const browser = await chromium.launch({ignoreDefaultArgs:['--hide-scrollbars']});
+const browser = await chromium.launch({executablePath:process.env.PREVIEW_BROWSER,ignoreDefaultArgs:['--hide-scrollbars']});
 const displays = [[1920,1080],[2560,1440],[3840,2160],[1080,1920],[1440,2560]];
 const problems = [];
 let tested = 0;

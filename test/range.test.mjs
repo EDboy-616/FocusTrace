@@ -85,6 +85,22 @@ test('标题只返回本机实测命中行，先去重后匹配，跨日与时�
   assert.deepEqual(search('%').days, []);
 });
 
+test('整月读取只查一次采样，实测为空也保留跨日估算和昨日提示，标题检索不查采样', (t) => {
+  const { db } = fixture(t);
+  const midnight = Date.parse('2024-03-01T00:00Z');
+  const add = db.prepare('INSERT INTO sampling(host,s,e,exe) VALUES(?,?,?,?)');
+  add.run(hostName, midnight - 60000, midnight + 60000, '');
+  add.run(hostName, midnight - 500, midnight + 500, 'A.exe');
+  const prepare = t.mock.method(db, 'prepare');
+  const month = { from: '2024-03-01', to: '2024-03-31', tz: 'UTC' };
+  const { days } = rangeData(db, month);
+  assert.deepEqual(days[0].sampling.estimates, [[0, 500 / 60000, 'A.exe']]);
+  assert.deepEqual(days.slice(0, 3).map(day => day.yesterdayHasEstimates), [true, true, false]);
+  assert.equal(days[1].sampling, null);
+  searchTitles(db, { ...month, query: 'A' });
+  assert.equal(prepare.mock.calls.filter(call => /FROM sampling/i.test(call.arguments[0])).length, 1);
+});
+
 test('按应用检索只返回所选程序的匹配标题，保留路径和被其他程序遮挡的间隔', (t) => {
   const { db, add } = fixture(t);
   const s = Date.parse('2024-02-29T16:00Z');

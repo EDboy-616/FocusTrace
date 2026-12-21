@@ -49,6 +49,16 @@ async function open(single=false) {
   await p.waitForSelector('#amount');
   return p;
 }
+async function fromQuick(rebuild=false) {
+  const q=await open();
+  await q.waitForFunction(()=>!document.hidden);
+  const [fresh]=await Promise.all([
+    rebuild ? a.waitForEvent('window',{timeout:5000}) : null,
+    q.waitForEvent('close'),
+    q.getByRole('button',{name:'打开主窗口',exact:true}).click(),
+  ]);
+  return fresh;
+}
 try {
   let page = await a.firstWindow();
   page.setDefaultTimeout(5000);
@@ -84,7 +94,22 @@ try {
     else await a.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().includes('today-v4')).focus());
     await wait(450);
     assert.equal((await windows()).length,1);
-    if (v==='a') await page.waitForSelector('.apProgram[data-key="msedge"][aria-pressed=true]');
+    if (v==='a') {
+      const selected='.apProgram[data-key="msedge"][aria-pressed=true]';
+      await page.waitForSelector(selected);
+      for (const minimize of [false,true]) {
+        if (minimize) {
+          await a.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].minimize());
+          await wait(400);
+          assert.ok(await a.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].isMinimized()));
+        }
+        await fromQuick();
+        await page.waitForFunction(()=>!document.hidden);
+        assert.deepEqual(await windows(),[{id:mainId,visible:true,quick:false}]);
+        assert.equal(await a.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].isMinimized()),false);
+        assert.ok(await page.isVisible(selected),'打开主窗口应保留当前应用筛选');
+      }
+    }
     if (v==='b') await page.waitForSelector('#screen .big');
   }
   console.log('主题、速览权限、单双击、应用跳转、总览与失焦通过');
@@ -93,12 +118,15 @@ try {
   await event('double-click');
   await wait(180);
   assert.deepEqual(await windows(),[{id:mainId,visible:true,quick:false}]);
+  await a.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].close());
+  await fromQuick();
+  assert.deepEqual(await windows(),[{id:mainId,visible:true,quick:false}]);
   await menu(5);
   await page.waitForSelector('#retainTray');
   await page.click('#trayMemoryTrigger');
   await page.locator('#trayMemoryTriggerPanel [role=option]').nth(0).click();
   await wait(150);
-  await page.click('#doneSettings');
+  await page.click('#closeSettings');
   await a.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].close());
   await wait(300);
   assert.deepEqual(await windows(),[]);
@@ -124,6 +152,18 @@ try {
   }
   await measure('多次开合后');
   console.log(count,'次独立速览回收通过');
+  page=await fromQuick(true);
+  await page.waitForSelector('#screen .big',{timeout:6000});
+  await page.waitForFunction(()=>!document.hidden);
+  const rebuilt=await windows();
+  assert.equal(rebuilt.length,1);
+  assert.notEqual(rebuilt[0].id,mainId);
+  assert.ok(rebuilt[0].visible && !rebuilt[0].quick);
+  console.log('速览打开主窗口，已开、最小化、隐藏与回收后重建通过');
+  await Promise.all([
+    page.waitForEvent('close',{timeout:4000}),
+    a.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].close()),
+  ]);
   const q=await open();
   const fresh=a.waitForEvent('window',{timeout:5000});
   await q.locator('#apps button').nth(1).click();
@@ -137,7 +177,7 @@ try {
     await page.click('#trayMemoryTrigger');
     await page.locator('#trayMemoryTriggerPanel [role=option]').nth(1).click();
     await wait(180);
-    await page.click('#doneSettings');
+    await page.click('#closeSettings');
     await a.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].close());
     await wait(59000);
     assert.equal((await windows())[0].visible,false);

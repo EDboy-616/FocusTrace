@@ -164,7 +164,7 @@ try {
       if (offline) return res.writeHead(503).end();
       const path = new URL(req.url, 'http://localhost').pathname;
       const bucket = kind => 'aw-watcher-' + kind + '_' + hostName;
-      if (path.endsWith('/info')) return res.end('{}');
+      if (path.endsWith('/info')) return res.end('{"version":"v0.14.4","hostname":"qa","testing":true}');
       if (path.endsWith('/buckets/')) return res.end(JSON.stringify({ [bucket('window')]: {}, [bucket('afk')]: {} }));
       const isWindow = path.includes('watcher-window');
       if (isWindow) reads++;
@@ -198,9 +198,15 @@ try {
     assert.ok(!existsSync(file) && !reads);
     await page.click('#settingsButton');
     await page.click('#runtimeTab');
+    await page.waitForSelector('#awOptions');
     await page.click('#sourceTrigger');
     await page.locator('.pickList [role=option]').first().click();
-    await page.click('#doneSettings');
+    await page.waitForFunction(() => !sample && !!data);
+    await page.evaluate(async () => {
+      await timeTrace.sync.setPreferences({key:'automatic',value:false});
+      await timeTrace.sync.control({action:'grant'});
+    });
+    await page.click('#closeSettings');
     await page.waitForFunction(() => !sample && !!data);
     const both = await Promise.all([api('sync.run'), api('sync.run')]);
     assert.ok(both.every(r => r.ok && r.data.sync.at));
@@ -228,6 +234,7 @@ try {
   if (!copy) {
     await page.click('#settingsButton');
     await page.click('#runtimeTab');
+    await page.waitForSelector('#awOptions');
     await page.waitForSelector('#serviceOptions');
     assert.ok(await page.isHidden('#startup') && await page.isHidden('#background'));
     await page.click('#automatic');
@@ -235,7 +242,7 @@ try {
     assert.ok(await page.isVisible('#syncMinutes'));
     await page.click('#backgroundTab');
     await page.waitForSelector('#background:enabled');
-    assert.ok(await page.isVisible('#background') && await page.isHidden('#desktopBattery'));
+    assert.ok(await page.isVisible('#background') && await page.isVisible('#desktopBattery') && await page.isDisabled('#desktopBattery'));
     await page.click('#runtimeTab');
     await page.waitForSelector('#automatic:enabled');
     const front = await api('sync.visible');
@@ -243,8 +250,8 @@ try {
     assert.equal(reads, 2); // 手动同步未满一个周期
     await page.click('#automatic');
     await page.waitForFunction(() => !document.querySelector('#automatic').disabled);
-    assert.ok(await page.isHidden('#syncMinutes'));
-    await page.click('#doneSettings');
+    assert.ok(await page.isVisible('#syncMinutes') && await page.isDisabled('#syncMinutes button:first-child'));
+    await page.click('#closeSettings');
     await app.evaluate(({app})=>app.timeTraceQA.pause());
     assert.equal((await api('sync.run')).error.code,'PAUSED');
     assert.equal((await api('sync.getStatus')).data.paused,true);
@@ -283,9 +290,10 @@ try {
     assert.ok(await page.evaluate(() => !reviewPage.privateSearch && !document.querySelector('.reviewTitle')));
     await page.click('#settingsButton');
     await page.click('#runtimeTab');
+    await page.waitForSelector('#awOptions');
     await page.click('#sourceTrigger');
     await page.locator('.pickList [role=option]').last().click();
-    await page.click('#doneSettings');
+    await page.click('#closeSettings');
     await page.waitForFunction(() => sample && minutes === 276);
     assert.equal((await api('sync.run')).error.code, 'FORBIDDEN');
     assert.ok((await app.evaluate(({app})=>app.timeTraceQA.summary())).sample);
@@ -296,7 +304,7 @@ try {
     await page.click('#trayMemoryTrigger');
     await page.locator('#trayMemoryTriggerPanel [role=option]').nth(0).click();
     await page.waitForTimeout(150);
-    await page.click('#doneSettings');
+    await page.click('#closeSettings');
     await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].close());
     await new Promise(resolve=>setTimeout(resolve,500));
     assert.equal(await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().length),0);

@@ -107,14 +107,12 @@ export function storeSampling(db, host, from, { samples, states, through }) {
 }
 
 // 以与 events 相同的相对分钟输出。估算不得撞上库中保留的实测记录。
-export function daySampling(db, host, { startMs, endMs }, events) {
-  const rows = db
-    .prepare('SELECT s,e,exe FROM sampling WHERE host=? AND s<? AND e>? ORDER BY s,exe')
-    .all(host, endMs, startMs);
+export function daySampling(rows, { startMs, endMs }, events) {
   const active = [],
     estimates = [];
   let i = 0;
   for (const row of rows) {
+    if (row.e <= startMs) continue;
     const s = (Math.max(row.s, startMs) - startMs) / 60000,
       e = (Math.min(row.e, endMs) - startMs) / 60000;
     if (!row.exe) {

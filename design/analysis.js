@@ -45,13 +45,9 @@ const openAnalysis = (() => {
     </details>`;
   }
   function peakHours() {
-    hours = [];
     const [start, end] = extent();
-    for (let s = start; s < end; s += 60) {
-      const e = Math.min(end, s + 60);
-      const rows = clip(events, s, e);
-      hours.push({ label: clock(s) + ' – ' + clock(e), m: total(rows), rows });
-    }
+    hours = timeBins(events, start, end, 60).map(({ s, e, rows, value }) =>
+      ({ label: clock(s) + ' – ' + clock(e), m: value, rows }));
     const peak = hours.reduce((a, b) => (a.m >= b.m ? a : b));
     const bars = hours.map((hour, i) => {
       const label = `${hour.label} · ${exactDuration(hour.m)}`;
@@ -136,7 +132,7 @@ const openAnalysis = (() => {
       : `<button data-inspect="-1" data-day="current" title="查看使用明细">${exactDuration(minutes)}</button><span>${missing}</span>`;
     const chart = comparing ? bar(false) + bar(true) : peakHours();
     const ranking = comparing ? '<option value="delta">按变化幅度</option>' : '';
-    body.innerHTML = `<div class="reportSummary">${summary}</div>${chart}${coverageDetails()}
+    body.innerHTML = `<div class="reportOverview"><div class="reportSummary">${summary}</div>${chart}${coverageDetails()}</div>
       <div class="reportTools"><strong>${comparing ? '应用用时变化' : '应用用时'}</strong>
         <select aria-label="应用排序" id="reportSort" hidden>
           ${ranking}<option value="time">按当天用时</option></select>
@@ -186,8 +182,14 @@ const openAnalysis = (() => {
 (() => {
   const screen = $('#screen');
   const tip = $('#chartTip');
-  let current;
+  // 一次绘制只更新最后停留的格子。离开、滚动和键盘操作要取消尚未绘制的预览。
+  let current, pending, frame;
+  function cancelPreview() {
+    if (frame != null) cancelAnimationFrame(frame);
+    frame = pending = null;
+  }
   function hide() {
+    cancelPreview();
     if (!current) return;
     current = null;
     tip.hidden = true;
@@ -195,17 +197,14 @@ const openAnalysis = (() => {
   function show(element, html) {
     const { left: x0, right, top: y, bottom } = element.getBoundingClientRect();
     const x = (x0 + right) / 2;
-    if (current && current !== element) hide();
     current = element;
     tip.innerHTML = html;
     tip.hidden = false;
-    const left = Math.max(
-      8,
-      Math.min(x - tip.offsetWidth / 2, document.documentElement.clientWidth - tip.offsetWidth - 8),
-    );
-    const top = y - tip.offsetHeight - 12;
-    tip.style.left = left + 'px';
-    tip.style.top = Math.max(6, top < 6 ? Math.min(innerHeight - tip.offsetHeight - 6, bottom + 12) : top) + 'px';
+    const width = tip.offsetWidth, height = tip.offsetHeight;
+    const left = Math.max(8, Math.min(x - width / 2, document.documentElement.clientWidth - width - 8));
+    const above = y - height - 12;
+    const top = Math.max(6, above < 6 ? Math.min(innerHeight - height - 6, bottom + 12) : above);
+    tip.style.transform = 'translate(' + left + 'px,' + top + 'px)';
   }
   function showInterval(target) {
     const { bin, until } = target.dataset;
@@ -223,10 +222,18 @@ const openAnalysis = (() => {
     if (e.pointerType === 'touch') return;
     const target = e.target.closest('[data-bin]');
     if (!target) return hide();
-    if (target !== current) showInterval(target);
+    if (target === current && !tip.hidden) return cancelPreview();
+    pending = target;
+    frame ??= requestAnimationFrame(() => {
+      const next = pending;
+      frame = pending = null;
+      if (!next.isConnected || screen.hidden) return hide();
+      showInterval(next);
+    });
   });
   screen.addEventListener('pointerleave', hide);
   screen.addEventListener('focusin', (e) => {
+    cancelPreview();
     if (e.target.matches('[data-bin]:focus-visible')) showInterval(e.target);
   });
   screen.addEventListener('focusout', hide);

@@ -115,6 +115,17 @@ test('省略时区时使用当前系统时区', () => {
   assert.equal(clockMs(date, '24:00'), bounds.endMs);
 });
 
+test('重复读取日界仍按时区隔离，修改返回的偏移不会污染后续结果', () => {
+  const date = '2024-11-03';
+  const ny = dayBounds(date, 'America/New_York');
+  ny.offsets[0].offset = 0;
+  ny.offsets.pop();
+  assert.equal(dayBounds(date, 'UTC').dayMinutes, 1440);
+  assert.deepEqual(dayBounds(date, 'America/New_York').offsets, [
+    { at: 0, offset: -240 }, { at: 120, offset: -300 },
+  ]);
+});
+
 test('拒绝无效日期、时区、时间戳、带秒钟点和 24:00 之后的时间', () => {
   const date = '2026-12-19';
   for (const bad of ['2026-02-29', '2026-04-31', '2026-1-01', '2026-01-01T00:00', '', null, 0]) {

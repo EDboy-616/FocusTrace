@@ -1,4 +1,4 @@
-﻿#Requires -Version 7.4
+#Requires -Version 7.4
 # 测试只向本次随机 QA 窗口发送消息，不操作系统托盘中的其他实例。
 param(
     [ValidateSet('smoke', 'bench', 'soak')] [string]$Mode = 'smoke',
@@ -11,7 +11,7 @@ $id = [guid]::NewGuid().ToString('N')
 $directory = Join-Path $env:LOCALAPPDATA "TimeTrace-QA-$id"
 $log = Join-Path $directory 'native.jsonl'
 $class = "TimeTrace.Resident.041.$id"
-$relative = if ($env:TIMETRACE_STAGE -eq '1') { '../dist/candidate/v0.5.3/TimeTrace.exe' } else { '../dist/v0.5.3/TimeTrace.exe' }
+$relative = if ($env:TIMETRACE_STAGE -eq '1') { '../dist/candidate/v0.8.6/TimeTrace.exe' } else { '../dist/v0.8.6/TimeTrace.exe' }
 $program = (Resolve-Path (Join-Path $PSScriptRoot $relative)).Path
 $ui = (Resolve-Path (Join-Path (Split-Path $program) 'win-unpacked/TimeTrace.exe')).Path
 $events = [Collections.Generic.List[object]]::new()

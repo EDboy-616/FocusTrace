@@ -2,7 +2,7 @@
   container: trend / inline-size;
   --trGap: clamp(1rem, 2.1vw, 2.25rem);
   font-variant-numeric: tabular-nums;
-  padding-bottom: 2rem;
+  --trMax: max(28rem, var(--stage-space, 78dvh) - 4px);
 }
 .trends :is(button, div, article, header, aside, section) { min-width: 0; }
 .trends button { overflow-wrap: anywhere; }
@@ -14,6 +14,12 @@
 }
 .trends header { justify-content: space-between; }
 .trStats { display: flex; flex-wrap: wrap; column-gap: 1.2rem; }
+.trChange {
+  margin-inline-start: .85rem;
+  color: var(--accent); font-size: var(--caption);
+  text-align: start;
+}
+.trChange:hover { text-decoration: underline; text-underline-offset: .2em; }
 .trends header > div > span, .trNotes { font-size: var(--small); color: var(--muted); }
 .trends header > div > span, .trStars .rcHead button, .trOrbital p { text-wrap: balance; }
 .trNotes { margin-block: 0.7rem; overflow-wrap: anywhere; }
@@ -49,10 +55,10 @@
   overflow: hidden;
 }
 .trStage, .trReading { padding: var(--trGap); }
-.trStage header { margin-bottom: 1.6rem; }
+.trStage header { margin-bottom: clamp(.6rem, 1.6dvh, 1.6rem); }
 .trStage .big { margin-top: 0.25rem; }
 .trStage .rcWave { padding-inline: 0; }
-.trStage .rcWater { height: clamp(2.4rem, 4.85vh, 4rem); }
+.trStage .rcWater { height: clamp(1.7rem, var(--trMax) * .062, 4rem); }
 .trStage .rcDayWave .rcWater { height: 4.6rem; }
 .trStage .rcWave[aria-pressed='false'] svg { opacity: 0.75; }
 .trStage .rcWave:is(:hover, :focus-visible) svg { opacity: 1; }
@@ -92,7 +98,7 @@
   color: var(--muted);
 }
 .trTideApps {
-  max-height: 23rem;
+  max-height: clamp(10rem, var(--trMax) - 18.25rem, 23rem);
   overflow-y: auto; scrollbar-width: thin;
   padding-right: 0.4rem;
 }
@@ -131,6 +137,13 @@
 @container trend (max-width: 25rem) {
   .trStage { padding-inline: 0.7rem; }
   .trStage .big { --figure: 2.3rem; --unit: 0.95rem; }
+}
+@container trend (width > 57rem) {
+  .trStage .rcWave:not(.rcAxes) { min-height: 2.5rem; padding-block: .28rem; }
+  .trStage .rcSeaPlot { height: clamp(7rem, var(--trMax) - 24rem, 17rem); }
+  .trStage { max-height: var(--trMax); overflow-y: auto; scrollbar-width: thin; }
+  .trReading { gap: .6rem; }
+  .trReading .trFilter { min-height: 1.9rem; }
 }
 
 /* 手札 · 双线刊头、带页码的逐日索引与段落旁注。 */
@@ -262,6 +275,38 @@
 @container trend (max-width: 28rem) {
   .trChapter summary span { display: block; float: none; margin-left: 1.2rem; }
 }
+@container trend (width > 55rem) {
+  .trBook header { padding-block: .3rem .75rem; }
+  .trBook h2 { font-size: clamp(1.45rem, 2.35cqw, 2rem); }
+  .trSpread {
+    display: grid; grid-template-columns: minmax(0, 57fr) minmax(0, 43fr);
+    gap: var(--trGap); padding-top: .6rem;
+  }
+  .trIndex, .trOpened {
+    max-height: max(20rem, var(--trMax) - 6.8rem);
+    overflow-y: auto; scrollbar-width: thin;
+  }
+  .trHeadings, .trLine { grid-template-columns: 3.5rem minmax(0, 1fr) .15fr 8.4rem 5.9rem; gap: .62rem; }
+  .trHeadings { padding-block: .6rem; }
+  .trLine { padding-block: clamp(.24rem, (var(--trMax) - 31rem) / 22, .78rem); }
+  .trLine > small { text-align: right; }
+  .trLine[aria-pressed=true] { background: color-mix(in srgb, var(--accent) 5%, transparent); }
+  .trFolio { width: 2.72rem; height: 2.72rem; }
+  .trFolio b { font-size: 1.32rem; }
+  .trOpened { display: block; padding: .25rem 0 0 var(--trGap); border-left: 1px solid var(--rule); border-bottom: 0; }
+  .trOpened aside {
+    display: flex; align-items: center; flex-wrap: wrap; gap: .45rem .85rem;
+    padding: 0 0 .45rem; border: 0; border-bottom: 1px solid var(--rule);
+  }
+  .trOpened aside p { margin: 0; }
+  .trOpened .trActions { display: flex; gap: .75rem; margin-left: auto; }
+  .trOpened section { grid-template-columns: 5.6rem minmax(0,1fr); gap: .6rem; padding-block: .78rem; }
+  .trMentions { gap: .3rem .9rem; max-height: none; overflow: visible; }
+  .trMentions button { min-height: 2.25rem; }
+}
+@container trend (width <= 55rem) {
+  .trIndex { max-height: 26rem; overflow: auto; scrollbar-width: thin; }
+}
 
 /* 星轨 · 先选常出现的钟点，沿主盘看所选日，再从右侧命中日期回看。 */
 .trStars header { justify-content: flex-start; margin-bottom: 1.1rem; }
@@ -371,9 +416,39 @@
 @container trend (max-width: 22rem) {
   .trStars .rcHours { grid-template-columns: repeat(8, minmax(0, 1fr)); }
 }
+@container trend (width > 55rem) {
+  .trStars {
+    display: grid; gap: .7rem var(--trGap);
+    grid-template-columns: minmax(0,1fr) clamp(12rem,21cqw,19rem);
+  }
+  .trStars header, .trStars .trNotes { grid-column: 1/-1; margin: 0; }
+  .trStars .rangeCharts { padding: .9rem var(--trGap); align-self: start; }
+  .trStars .rcHead { margin-bottom: .22rem; }
+  .trStars .rcHours { padding-top: .35rem; }
+  .trStars .rcHours button span { height: clamp(2rem, 5dvh, 4rem); }
+  .trOrbital { grid-template-columns: minmax(14rem,40%) minmax(0,1fr); margin-top: .5rem; gap: 1.2rem; }
+  .trOrbital .rcFace { width: min(100%, clamp(13rem, var(--trMax) - 21rem, 23rem)); }
+  .trOrbital .rcFace .rcValue { font-size: clamp(1rem,1.8cqw,1.33rem); }
+  .trOrbital p { margin: .15rem 0; }
+  .trOccurrences .rcHits {
+    height: clamp(9rem, var(--trMax) - 23rem, 19rem);
+    margin-top: .4rem; padding-top: .45rem;
+    grid-template-columns: repeat(auto-fit,minmax(min(12rem,100%),1fr));
+    gap: .25rem .65rem;
+  }
+  .trStars .rcSatellites { margin-top: .65rem; padding-top: .5rem; }
+  .trStars .rcMini { padding-block: .24rem; gap: .12rem; }
+  .trSightings { display: block; margin-top: 0; }
+  .trSightings > div {
+    display: grid; grid-template-columns: 1fr; gap: .14rem;
+    max-height: max(15rem,var(--trMax) - 8.25rem);
+  }
+  .trSightings button { padding-inline: .25rem .55rem; min-height: 2.45rem; max-width: 100%; }
+  .trSightings b { margin-left: auto; text-align: right; }
+}
 
 /* 日轮 · 周列与月历使用同一应用色序，选中只标记日期数字。 */
-.trSun header { margin: 0.6rem 0 1.6rem; }
+.trSun header { margin: 0 0 1rem; }
 .trSun .trPin { margin-right: auto; }
 /* 预留中间的应用名列，切换突出显示时，操作按钮仍靠右对齐。 */
 .trends :is(.trStars, .trSun) header {
@@ -488,7 +563,7 @@
 .trLegendHead span:first-child { grid-column: 1/3; text-align: left; }
 .trLegend {
   scrollbar-gutter: stable;
-  max-height: 18rem;
+  max-height: clamp(9rem, var(--trMax) - 19rem, 22rem);
   overflow-y: auto; scrollbar-width: thin;
 }
 .trLegend i {
@@ -498,7 +573,7 @@
 }
 .trLegend .name { text-align: left; font-size: var(--small); }
 .trLegend button[aria-pressed='true'] .name { color: var(--accent); font-weight: 650; }
-@container trend (max-width: 60rem) {
+@container trend (max-width: 55rem) {
   .trComposition { grid-template-columns: minmax(0, 1fr); gap: 0.6rem; }
   .trComposition aside {
     display: grid; grid-template-columns: 35% 1fr;

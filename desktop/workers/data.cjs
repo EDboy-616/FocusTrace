@@ -1,7 +1,10 @@
 const { join } = require('node:path');
+const { lstatSync } = require('node:fs');
 const { pathToFileURL } = require('node:url');
 const { acquireWriter } = require('./storage.cjs');
-const [root, profile, helper] = process.argv.slice(2);
+const { createBackup, listBackups, verifyBackup, restoreBackup, cleanInterruptedRestore } = require('./protect.cjs');
+const {access,guardedRead} = require('./access.cjs');
+const [root, profile, helper, config] = process.argv.slice(2);
 const { ok, error, encodeDay } = require(join(root, 'shared/contracts/v1.cjs'));
 const port = process.parentPort;
 
@@ -14,39 +17,65 @@ async function start() {
   const { dayBounds, localDate } = await load('aw-importer/calendar.mjs');
   const { createIconLookup, extract } = await load('app-icons/index.mjs');
   const writer = acquireWriter(profile);
-  const db = openDb(writer.file);
+  cleanInterruptedRestore(writer.file);
+  let db = openDb(writer.file);
   const icons = createIconLookup(exes => extract(exes, helper));
-  const service = createDataService(db, { icons });
+  const source = await load('aw-importer/source.mjs');
+  let active;
+  const read = (...args) => active.read(...args);
+  let service = createDataService(db, { icons, read });
   let backingUp = false;
+  let exclusive = false;
+  const busy = () => Object.assign(Error('busy'), { code: 'BUSY' });
+
+  function reopen() {
+    db = null;
+    const info = lstatSync(writer.file, { throwIfNoEntry: false });
+    if (!info || !info.isFile()) return;
+    db = openDb(writer.file);
+    service = createDataService(db, { icons, read });
+  }
+
   async function backup() {
-    if (backingUp) throw Error('busy');
+    if (backingUp || exclusive) throw busy();
     backingUp = true;
     try {
-      const fs = require('node:fs/promises');
-      const folder = join(profile, 'backups');
-      await fs.mkdir(folder, {recursive:true});
-      const info = await fs.lstat(folder);
-      if (!info.isDirectory() || info.isSymbolicLink()) throw Error('unsafe directory');
-      const prefix = 'manual-' + new Date().toISOString().replace(/[:.]/g,'-') + '-';
-      const target = await fs.mkdtemp(join(folder, prefix));
-      const file = join(target, 'partial.db');
-      await db.backup(file);
-      const Database = require('better-sqlite3');
-      const copy = new Database(file, {readonly:true});
-      try {
-        if (copy.pragma('quick_check', {simple:true}) !== 'ok') throw Error('invalid snapshot');
-        copy.prepare('SELECT ts_start, ts_end FROM events LIMIT 0').all();
-        copy.prepare('SELECT key, value FROM sync_state LIMIT 0').all();
-      } finally { copy.close(); }
-      await fs.rename(file, join(target, 'events.db'));
-      return {verified:true};
-    } finally { backingUp = false; }
+      return await createBackup(db, profile, 'manual');
+    } finally {
+      backingUp = false;
+    }
   }
+
+  async function restore(name) {
+    if (backingUp || exclusive || jobs.size) throw busy();
+    exclusive = true;
+    try {
+      await service.drain();
+      const result = await restoreBackup({ profile, file: writer.file, db, name });
+      reopen();
+      return result;
+    } catch (failure) {
+      try {
+        if (!db || !db.open) reopen();
+      } catch {
+        // 重新打开失败时保留原始错误，后续请求按数据不可用处理。
+      }
+      throw failure;
+    } finally {
+      exclusive = false;
+    }
+  }
+
   async function execute(method, input) {
+    if (exclusive) throw busy();
+    if (!db) throw busy();
     const { timeZone: tz, ...args } = input;
     const params = { ...args, tz };
     switch (method) {
       case 'storage.backup': return backup();
+      case 'storage.backups': return { items: listBackups(profile) };
+      case 'storage.verifyBackup': return verifyBackup(profile, args.name);
+      case 'storage.restore': return restore(args.name);
       case 'storage.inspect': {
         const exists = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='app_icons'").get();
         return {icons:exists ? db.prepare('SELECT count(*) FROM app_icons WHERE png IS NOT NULL').pluck().get() : 0};
@@ -66,9 +95,18 @@ async function start() {
       }
       case 'apps.getIcons': return service.apps(params);
       case 'sync.run': {
-        const result = await service.sync({ warmIcons: !args.silent });
+        const valid = () => !!args.token && args.token === access(config, profile);
+        if (!valid() || active) throw busy();
+        const controller = new AbortController();
+        const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(60000)]);
+        const channels = {};
+        active = { controller, read: guardedRead(source, valid, signal, channels) };
+        let result;
+        try { result = await service.sync({ warmIcons: !args.silent }); }
+        finally { active = null; }
+        if (!valid()) throw busy();
         if (typeof args.summaryEstimates === 'boolean') warmSummary(profile, service, localDate, summarize, args.summaryEstimates);
-        return result;
+        return {...result,channels};
       }
       case 'sync.getStatus': return service.status();
       default: throw RangeError();
@@ -76,10 +114,15 @@ async function start() {
   }
   const jobs = new Set();
   port.on('message', async ({ data: { id, method, input } }) => {
+    if (method === 'cancel') return active?.controller.abort();
     if (method === 'close') {
       await Promise.allSettled(jobs);
-      await service.drain();
-      db.close();
+      try {
+        await service?.drain();
+      } catch {}
+      try {
+        if (db?.open) db.close();
+      } catch {}
       writer.release(true);
       process.exit(0);
     }
@@ -88,7 +131,8 @@ async function start() {
     try {
       port.postMessage({ id, result: ok(await job) });
     } catch (ex) {
-      port.postMessage({ id, result: error(ex instanceof RangeError ? 'INVALID_ARGUMENT' : 'DATA_UNAVAILABLE') });
+      const code = ex instanceof RangeError ? 'INVALID_ARGUMENT' : ex?.code === 'BUSY' ? 'UNAVAILABLE' : 'DATA_UNAVAILABLE';
+      port.postMessage({ id, result: error(code) });
     } finally {
       jobs.delete(job);
     }
