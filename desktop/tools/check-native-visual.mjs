@@ -98,7 +98,7 @@ async function readCard(q,display,view,theme) {
   // 给 #total 或应用行加上 7% 底色，干扰与旧版的逐像素对照。截图前让页面不响应指针并合成移动一次，清掉悬停状态。
   await q.evaluate(() => { document.documentElement.style.pointerEvents = 'none'; });
   await q.mouse.move(4,4);
-  await q.waitForFunction(() => !document.querySelector('#total:hover, #open:hover, #close:hover, #apps button:hover'), null, { timeout: 2000 });
+  await q.waitForFunction(() => !document.querySelector('#total:hover, .rail button:hover, #apps button:hover'), null, { timeout: 2000 });
   await q.keyboard.press('PageDown');
   const info = await q.evaluate(async () => {
     await document.fonts.ready;
@@ -315,7 +315,7 @@ async function check(version, baseline) {
   }
 }
 await check('0.4.0',true);
-await check('0.8.5',false);
+await check('0.8.6',false);
 assert.ok(results.length && results.length === reference.size);
 console.table(results);
 console.log(results.length * 2, '个画面对照通过。Pixels 列为各画面逐像素差异数。');

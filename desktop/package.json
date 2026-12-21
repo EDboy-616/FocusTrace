@@ -1,8 +1,9 @@
 {
   "name": "timetrace-preview",
-  "version": "0.8.5",
+  "version": "0.8.6",
   "description": "FocusTrace Windows 桌面版（安装包、数据保护、本机数据库）",
   "private": true,
+  "author": "EDboy-616",
   "license": "MIT",
   "main": "main/index.cjs",
   "scripts": {

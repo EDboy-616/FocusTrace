@@ -4,7 +4,7 @@ param([Parameter(Mandatory)][ValidatePattern('^[a-f0-9]{32}$')][string]$Identity
 $ErrorActionPreference = 'Stop'
 $class = "TimeTrace.Resident.041.$Identity"
 $directory = Join-Path $env:LOCALAPPDATA "TimeTrace-QA-$Identity"
-$entry = if ($env:TIMETRACE_STAGE -eq '1') { '../dist/candidate/v0.8.5/TimeTrace.exe' } else { '../dist/v0.8.5/TimeTrace.exe' }
+$entry = if ($env:TIMETRACE_STAGE -eq '1') { '../dist/candidate/v0.8.6/TimeTrace.exe' } else { '../dist/v0.8.6/TimeTrace.exe' }
 $program = (Resolve-Path (Join-Path $PSScriptRoot $entry)).Path
 $ui = (Resolve-Path (Join-Path (Split-Path $program) 'win-unpacked/TimeTrace.exe')).Path
 if ($Identity -cnotmatch '^[a-f0-9]{32}$' -or $env:TIMETRACE_QA -cne $Identity -or
