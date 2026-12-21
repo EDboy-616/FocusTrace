@@ -1,6 +1,6 @@
 # FocusTrace（原 TimeTrace · 时迹）Windows 桌面版开发计划
 
-**2026-12-21 · Windows x64 v0.7.0 候选安装包已构建，并在本机（REDMIBOOK-WORK）完成实机验收（NSIS 安装/覆盖升级/卸载、首次准备、旧数据迁移与旧 `TimeTrace-live` 任务接管、真实 ActivityWatch 数据同步）。安装包在 `desktop/dist/candidate/v0.7.0/installer/FocusTrace-Setup-0.7.0-win-x64.exe`，未推送远端。** FocusTrace 品牌、C2+D3 标识与首次开场已接入桌面应用；界面仍为中文。复现见[桌面说明](../desktop/README.md)。v0.4.1 的实测和未通过项见[原型验收](Windows桌面版Rust原型验收.md)。保留 v0.4.0 程序与[常驻对照](Windows桌面版常驻验收.md)、[托盘验收](Windows桌面版托盘验收.md)、[数据验收](Windows桌面版真实数据验收.md)和[窗口验收](Windows桌面版原型验收.md)。
+**2026-12-21 · Windows x64 v0.7.0 安装包已构建，在本机（REDMIBOOK-WORK）完成实机验收（NSIS 安装/覆盖升级/卸载、干净配置首次使用路径、首次准备、旧数据迁移与旧 `TimeTrace-live` 任务接管、真实 ActivityWatch 数据同步），并已装回本机托盘后台使用。安装包在 `desktop/dist/candidate/v0.7.0/installer/FocusTrace-Setup-0.7.0-win-x64.exe`，未推送远端。** FocusTrace 品牌、C2+D3 标识与首次开场已接入桌面应用；界面仍为中文。复现见[桌面说明](../desktop/README.md)。v0.4.1 的实测和未通过项见[原型验收](Windows桌面版Rust原型验收.md)。保留 v0.4.0 程序与[常驻对照](Windows桌面版常驻验收.md)、[托盘验收](Windows桌面版托盘验收.md)、[数据验收](Windows桌面版真实数据验收.md)和[窗口验收](Windows桌面版原型验收.md)。
 
 **第一优先级是长时间静默使用。** 没开窗口时，既要压低时迹全部进程与官方 ActivityWatch 的合计常驻开销，又要及时取回最新可确认数据。测量须包含同步期间的短时进程和峰值。优先保障可靠记录，不为降低数字而停止同步、减少采样或改变空闲判断。
 
@@ -10,7 +10,7 @@
 
 ### 2026-12-21 v0.7 安装测试
 
-**v0.7 安装版已构建并在本机（REDMIBOOK-WORK）完成实机验收。** 安装包在 `desktop/dist/candidate/v0.7.0/installer/FocusTrace-Setup-0.7.0-win-x64.exe`（123,089,494 字节，SHA256 `7FBCAED1B0189BFF7DC51AA05072C324D2A3DEDD53D5A0C59B0F3E03E63715B3`），候选目录 `desktop/dist/candidate/v0.7.0/` 已按最新源码重打。改动已本地提交、未推送。
+**v0.7 安装版已构建并在本机（REDMIBOOK-WORK）完成实机验收。** 安装包在 `desktop/dist/candidate/v0.7.0/installer/FocusTrace-Setup-0.7.0-win-x64.exe`（123,089,494 字节，SHA256 `7FBCAED1B0189BFF7DC51AA05072C324D2A3DEDD53D5A0C59B0F3E03E63715B3`），候选目录 `desktop/dist/candidate/v0.7.0/` 已按最新源码重打。验收清理后已把该安装包装回本机 `%LOCALAPPDATA%\Programs\TimeTrace\`，完成界面首次使用路径核对并配置为本机记录 + 自动/后台同步，托盘后台运行；登录自启保持新安装默认关闭。改动已本地提交、未推送。
 
 | 项目 | 当前状态 |
 |---|---|
@@ -19,8 +19,8 @@
 | 首次准备与迁移 | 外层 Rust 在缺少 `config/setup.json` 时以 `ELECTRON_RUN_AS_NODE=1` 运行 `resources/app.asar/workers/setup.cjs`：新建 6 个目录；存在旧库且新库不存在时用 `workers/migrate.cjs` 以 SQLite 在线备份生成目标库，核对完整性、事件/采样数、确认截止与逐行指纹，并按本地日期逐段对照，复制 `window.json` `tray.json` `sync.json` `paused.json`，写 `migration-report.json`（version 2）；失败回滚、不写 `setup.json` |
 | 旧任务与登录自启 | 首次准备只接管通过归属校验的 `TimeTrace-live`（当前用户、交互登录、最低权限、单一登录触发器、Node 启动旧 `src\aw-importer\live.mjs`）。切换前把原始任务 XML 写入 `config/legacy-task.json`；先 `schtasks /Change /DISABLE` 旧任务，再写 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 的 `FocusTrace = "<安装目录>\TimeTrace.exe" --tray`，任一步失败回退；新安装默认关闭登录自启。`validateLegacyTask` 容忍 `schtasks /XML` 省略默认 `<RunLevel>` 与触发器 `<Enabled>`，并修复 JS `.trim('"')` 不生效问题 |
 | 后台调度与界面 | Rust 后台调度读取 `config/tray.json`、`config/sync.json`、`config/paused.json`，满足自动同步、数据库存在、非示例/暂停等条件时通过随包 Electron（`ELECTRON_RUN_AS_NODE=1`）运行 `workers/pulse.cjs`，把 `lastStart`/`lastSync` 写回 `config/sync.json`。安装版主界面渲染进程带 `--timetrace-installed --timetrace-local`，「启动与后台」显示新版登录开关、隐藏旧策略说明 |
-| 安装测试 | 新增 `desktop/tools/check-install.mjs`（`npm --prefix desktop run check:install`），11 段实机验收全部通过：环境核对、静默安装、干净首次准备、真实 AW 同步、主界面冒烟、覆盖安装保数据、旧数据与旧任务迁移及最小 PATH 启动、默认卸载保留数据并清 Run 项、重装后最小 PATH 再同步、`--delete-app-data` 彻底卸载、清理测试夹具。测试结束时已卸载并把本机清回干净状态（不保留 `%LOCALAPPDATA%\TimeTrace` 与旧任务） |
-| 验证 | `npm test` 198 项（197 通过、1 跳过，含 `test/setup.test.mjs` 4 项）；`cargo test --locked` 10 项通过；`check:handoff -- --power` 通过（模拟睡眠拦截、唤醒补查、供电切换、迟到任务拒绝与零窗口）；`check:data`（逐条对照差异 0 ms）与 `check:settings`（120 组）通过；`check:install` 在本机使用官方 ActivityWatch v0.14.4 真实采集通过（同步 93 条窗口记录，应用集合与 AW 一致；当时 AW 判定空闲，FocusTrace 按规则裁剪空闲时段） |
+| 安装测试 | 新增 `desktop/tools/check-install.mjs`（`npm --prefix desktop run check:install`），11 段实机验收全部通过：环境核对、静默安装、干净首次准备、真实 AW 同步、主界面冒烟、覆盖安装保数据、旧数据与旧任务迁移及最小 PATH 启动、默认卸载保留数据并清 Run 项、重装后最小 PATH 再同步、`--delete-app-data` 彻底卸载、清理测试夹具。另新增 `desktop/tools/check-onboarding.mjs`（`npm --prefix desktop run check:onboarding`），用隔离 QA 目录和回环模拟 AW 验证干净配置的真实界面首次使用路径：无 `events.db` 时示例打开 → 切到本机记录并自动建库 → 开启自动/后台同步与 1 分钟间隔 → 手动同步写入记录。验收清理后已把 v0.7.0 装回本机 `%LOCALAPPDATA%\Programs\TimeTrace\`，配置「本机记录 + 自动/后台同步 1 分钟（含电池，登录自启关闭）」由托盘后台运行；官方 AW 真实同步导入 128 条窗口记录 |
+| 验证 | `npm test` 198 项（197 通过、1 跳过，含 `test/setup.test.mjs` 4 项）；`cargo test --locked` 10 项通过；`check:handoff -- --power` 通过（模拟睡眠拦截、唤醒补查、供电切换、迟到任务拒绝与零窗口）；`check:data`（逐条对照差异 0 ms）、`check:settings`（120 组）与 `check:onboarding` 通过；`check:install` 在本机使用官方 ActivityWatch v0.14.4 真实采集通过（同步 93 条窗口记录，应用集合与 AW 一致；当时 AW 判定空闲，FocusTrace 按规则裁剪空闲时段）；安装版界面首次切换到本机记录并同步真实 AW 通过（本机正式库同步 128 条记录，截止 2026-12-21 13:23） |
 | 版本号 | `desktop/package.json`、`package-lock.json`、`native/windows/Cargo.toml`、`Cargo.lock`、`app.rc` 与相关检查脚本的候选路径均为 0.7.0 |
 | 未改 | 官方 ActivityWatch 程序/数据/配置、`downloads/aw/`、`src/aw-importer/sync.mjs` 的空闲裁剪与跨日/去重规则、TimeTrace 内部留存标识 |
 | 未完成 | 未推送远端；真实睡眠唤醒与系统时区切换仍按用户要求只做模拟（未真实休眠）；未做代码签名与自动更新 |
@@ -304,7 +304,8 @@ v0.1.0 Windows x64 实测摘要，内存单位 MiB。四主题、采样缺口及
 - [x] NSIS 安装包：静默安装、覆盖升级、默认保留数据卸载、`--delete-app-data` 彻底卸载；外层 Rust 入口 + `win-unpacked` Electron 布局；桌面与开始菜单快捷方式、卸载注册表项。
 - [x] 首次准备：`setup.cjs` 建目录并写 `setup.json`；旧数据迁移逐行与逐日对照、偏好白名单复制、失败回滚；`TimeTrace-live` 校验后停用并切换为 HKCU Run；最小 PATH 可用。
 - [x] 后台调度读取安装版 `config/` 路径并通过随包 Electron 运行 `pulse.cjs`；真实 ActivityWatch 只读同步。
-- [x] `check:install` 11 段、`test/setup.test.mjs` 4 项、`npm test` 198 项（197 通过、1 跳过）、Rust 10 项、`check:handoff -- --power`、`check:data`、`check:settings` 通过。
+- [x] `check:install` 11 段、`check:onboarding`、`test/setup.test.mjs` 4 项、`npm test` 198 项（197 通过、1 跳过）、Rust 10 项、`check:handoff -- --power`、`check:data`、`check:settings` 通过。
+- [x] 验收后已正式安装 v0.7.0 到本机 `%LOCALAPPDATA%\Programs\TimeTrace\`，完成首次使用路径核对并以「本机记录 + 自动/后台同步 1 分钟（含电池）」托盘后台运行；登录自启按新安装默认关闭。
 - [ ] 真实睡眠唤醒与系统时区切换实机复核（本机在用电脑，按用户要求仅模拟）；推送远端与正式签名/发布流程留待后续。
 
 ### 桌面回归矩阵

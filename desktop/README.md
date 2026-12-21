@@ -43,6 +43,7 @@ npm --prefix desktop run check:handoff -- --power
 npm --prefix desktop run check:visual
 npm --prefix desktop run check:data
 npm --prefix desktop run check:protect
+npm --prefix desktop run check:onboarding
 npm --prefix desktop run check:install
 npm --prefix desktop run check:displays
 npm --prefix desktop run check:dpi
@@ -69,7 +70,7 @@ node scripts/check-window.mjs
 - **首次启动准备**：外层 Rust 发现缺少 `config/setup.json` 时，用随包 Electron 以 `ELECTRON_RUN_AS_NODE=1` 运行 `resources/app.asar/workers/setup.cjs`：创建 6 个目录；若旧 `%LOCALAPPDATA%\TimeTrace-Prototype041\data\events.db` 存在且新库不存在，则用 SQLite 在线备份迁移数据库，核对完整性、事件/采样数、确认截止与逐行指纹，并按本地日期逐段对照，复制 `window.json` `tray.json` `sync.json` `paused.json`，写 `migration-report.json`（version 2）；失败自动回滚、不写 `setup.json`。新安装的 `setup.json` 记录 `migrated:false`、`loginItem:"off"`，不写 Run 项。
 - **旧登录任务接管**：只处理通过归属校验的 `TimeTrace-live`（当前用户、交互登录、最低权限、单一启用的登录触发器、Node 启动旧 `src\aw-importer\live.mjs`）。先把原始任务 XML 保存到 `config/legacy-task.json`，再停用旧任务并写入 `HKCU\...\Run` 的 `FocusTrace = "<安装目录>\TimeTrace.exe" --tray`；任一步失败回退。`setup.cjs` 容忍 `schtasks /XML` 省略默认的 `<RunLevel>` 与触发器 `<Enabled>`。
 - **后台与界面**：Rust 后台调度读取 `config/` 下的偏好；到期且满足条件时以 `ELECTRON_RUN_AS_NODE=1` 运行 `resources/app.asar/workers/pulse.cjs` 同步 ActivityWatch，并回写 `config/sync.json` 的 `lastStart`/`lastSync`。安装版界面带 `--timetrace-installed --timetrace-local`，设置页显示新版登录开关并隐藏旧策略说明。
-- **实机验收**：`npm --prefix desktop run check:install`（`desktop/tools/check-install.mjs`，需机器处于未安装状态）覆盖 11 段：静默安装与文件/asar/快捷方式/卸载项核对、干净首次准备、真实 ActivityWatch 同步与空闲裁剪核对、主界面启动与窗口状态保存、覆盖安装保数据、旧数据与旧任务迁移/最小 PATH 启动、默认卸载保留数据并清登录项、重装后再同步、`--delete-app-data` 彻底卸载与清理。2026-12-21 在 REDMIBOOK-WORK 用官方 ActivityWatch v0.14.4 实测全部通过；`check:handoff -- --power`（模拟睡眠/唤醒/供电切换）、`check:data`、`check:settings`、`npm test`（198 项，197 通过、1 跳过）与 Rust 10 项测试通过。
+- **实机验收**：`npm --prefix desktop run check:install`（`desktop/tools/check-install.mjs`，需机器处于未安装状态）覆盖 11 段：静默安装与文件/asar/快捷方式/卸载项核对、干净首次准备、真实 ActivityWatch 同步与空闲裁剪核对、主界面启动与窗口状态保存、覆盖安装保数据、旧数据与旧任务迁移/最小 PATH 启动、默认卸载保留数据并清登录项、重装后再同步、`--delete-app-data` 彻底卸载与清理。2026-12-21 在 REDMIBOOK-WORK 用官方 ActivityWatch v0.14.4 实测全部通过；`check:handoff -- --power`（模拟睡眠/唤醒/供电切换）、`check:data`、`check:settings`、`check:onboarding`、`npm test`（198 项，197 通过、1 跳过）与 Rust 10 项测试通过。`check:onboarding` 用隔离 QA 目录和回环模拟 ActivityWatch 验证干净配置的首次使用路径：无 `events.db` 时以示例打开 → 在「数据与同步」切到本机记录并自动建库 → 开启自动/后台同步与 1 分钟间隔 → 手动同步写入记录。验收后已把 v0.7.0 安装到本机 `%LOCALAPPDATA%\Programs\TimeTrace\`，配置为「本机记录 + 自动/后台同步 1 分钟（含电池）」由托盘后台运行，官方 ActivityWatch 真实同步导入 128 条记录。
 
 ## v0.6.0 数据保护：备份、恢复与迁移
 

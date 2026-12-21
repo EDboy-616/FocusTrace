@@ -16,6 +16,7 @@
     "check:handoff": "node tools/check-handoff.mjs",
     "check:visual": "node tools/check-native-visual.mjs",
     "check:settings": "node tools/check-settings.mjs",
+    "check:onboarding": "node tools/check-onboarding.mjs",
     "check:displays": "node tools/check-displays.mjs",
     "check:dpi": "node tools/check-dpi.mjs",
     "check:window": "node tools/window.mjs",
