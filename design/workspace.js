@@ -138,6 +138,15 @@ const workspace = (() => {
     remember(true);
     load({ scroll: 0 });
   }
+  function syncDateNavigation(from, to) {
+    const limit = maxDay();
+    $('#date').max = limit;
+    $('#date').value = state.date;
+    $('#date').min = state.period === 'week' ? '0001-01-07' : '0001-01-01';
+    $('#prev').disabled = from <= '0001-01-01';
+    $('#next').disabled = to >= limit;
+    $('#today').hidden = state.date === limit;
+  }
   function setDate(date, period = state.period, user = false) {
     if (date > maxDay() || !/^\d{4}-\d\d-\d\d$/.test(date) || date.startsWith('0000')) {
       $('#date').value = state.date;
@@ -148,6 +157,8 @@ const workspace = (() => {
     lastToday = today();
     offset = null;
     remember();
+    // 慢请求期间仍能按目标日期连续前进或后退，正文和可见日期等数据就绪再一起切换。
+    if (user && overview() && !sample) syncDateNavigation(date, date);
     return load(null, user && overview() ? 'calendar' : 'load');
   }
   function source(useSample) {
@@ -310,13 +321,8 @@ const workspace = (() => {
     panel.hidden = overview();
     $('#period').hidden = overview();
     $('#analyze').hidden = !overview();
-    $('#date').max = maxDay();
-    $('#date').value = date;
-    $('#date').min = period === 'week' ? '0001-01-07' : '0001-01-01';
     const [from, to] = range();
-    $('#prev').disabled = from <= '0001-01-01';
-    $('#next').disabled = to >= maxDay();
-    $('#today').hidden = date === maxDay();
+    syncDateNavigation(from, to);
     updateClock();
     $('#today').textContent = sample ? '示例日' : '今天';
     $('#today').title = sample ? '回到示例日' : '回到今天';

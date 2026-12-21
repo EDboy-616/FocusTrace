@@ -664,6 +664,7 @@ async function loadDay(reason = 'load') {
   if (!silent) {
     if (hold) {
       // 标题与图形一起保留，慢请求也只在页脚提示，不清空旧内容。
+      $('#status').textContent = syncCaption(data.sync, offline);
       loading = setTimeout(() => {
         if (id === request && calendarRead === id) $('#status').textContent = '正在读取 ' + day + ' 的记录…';
       }, 220);
