@@ -1,6 +1,8 @@
 # FocusTrace Windows 桌面版 v0.8.6
 
-本地候选安装包为 `dist/candidate/v0.8.6/installer/FocusTrace-Setup-0.8.6-win-x64.exe`，适用于 Windows x64，未签名。使用一个安装包即可。运行不要求另装 Node、PowerShell 或编译工具。
+**[下载 Windows x64 安装包](https://github.com/EDboy-616/FocusTrace/releases/download/v0.8.6/FocusTrace-Setup-0.8.6-win-x64.exe)** · [发行说明](https://github.com/EDboy-616/FocusTrace/releases/tag/v0.8.6) · [升级与校验步骤](../docs/FocusTrace-v0.8.6-更新说明.md)
+
+安装包未签名，运行不要求另装 Node.js、PowerShell 或编译工具。从 v0.8.5 可直接覆盖升级，安装器保留记录库、同步偏好、授权和登录启动项。
 
 ## 设置与导航
 
@@ -48,6 +50,8 @@
 使用 PowerShell 7，在仓库根目录执行 `$env:TIMETRACE_STAGE='1'` 后依次运行 `npm --prefix desktop run pack`、`npm --prefix desktop run check:hover` 和 `npm --prefix desktop run check:fresh -- --rounds=2`。悬停测试使用示例窗口，后台测试只向隔离库写入模拟记录。前者测渲染任务、帧间隔和布局，后者将官方组件和 FocusTrace 私有工作集分开统计。短测结果见[开发计划](../docs/Windows桌面版开发计划.md)。
 
 ## 构建说明
+
+在仓库根目录设置 `$env:TIMETRACE_STAGE = '1'` 后构建，安装包位于 `desktop/dist/candidate/v0.8.6/installer/FocusTrace-Setup-0.8.6-win-x64.exe`。
 
 `npm --prefix desktop run pack:installer` 使用安装器文件 `desktop/dist/upstream/activitywatch-v0.14.4-windows-x86_64-setup.exe`。首次缺少文件会从官方发行地址下载。离线构建可预先放置原文件。打包和补安装前均校验 [固定 SHA-256](workers/component.cjs)。安装版附带 [上游来源与公告](tools/ActivityWatch.txt) 及 [MPL 2.0](tools/LICENSE.ActivityWatch.txt)。本机服务仅通过回环 GET 读取。
 
