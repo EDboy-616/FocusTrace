@@ -1,6 +1,6 @@
 {
   "name": "timetrace-preview",
-  "version": "0.8.3",
+  "version": "0.8.4",
   "description": "FocusTrace Windows 桌面版（安装包、数据保护、本机数据库）",
   "private": true,
   "license": "MIT",
@@ -16,6 +16,7 @@
     "check:handoff": "node tools/check-handoff.mjs",
     "check:visual": "node tools/check-native-visual.mjs",
     "check:settings": "node tools/check-settings.mjs",
+    "check:hover": "node tools/check-hover.mjs",
     "check:activity": "node tools/check-activity.mjs",
     "check:onboarding": "node tools/check-onboarding.mjs",
     "check:displays": "node tools/check-displays.mjs",

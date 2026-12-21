@@ -5,9 +5,13 @@
 
 !macro customInit
   Var /GLOBAL ftRestore
+  ; /D= 迁移时 $INSTDIR 已是新位置。只接受原安装登记中完全匹配的启动命令。
+  ReadRegStr $1 HKCU "${INSTALL_REGISTRY_KEY}" "InstallLocation"
+  StrCmp $1 "" ftNoLogin
   ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "FocusTrace"
-  StrCmp $0 '$\"$INSTDIR\TimeTrace.exe$\" --tray' 0 +2
-  StrCpy $ftRestore "yes"
+  StrCmp $0 '$\"$1\TimeTrace.exe$\" --tray' 0 ftNoLogin
+  StrCpy $ftRestore $0
+  ftNoLogin:
 !macroend
 
 !macro customPageAfterChangeDir
@@ -36,7 +40,7 @@
     EnableWindow $ftCheck $0
   FunctionEnd
   Function ftChoose
-    !insertmacro MUI_HEADER_TEXT "在这台电脑上开始记录" "FocusTrace 0.8.3  ·  ActivityWatch 0.14.4  ·  仅保存在本机"
+    !insertmacro MUI_HEADER_TEXT "在这台电脑上开始记录" "FocusTrace 0.8.4  ·  ActivityWatch 0.14.4  ·  仅保存在本机"
     nsDialogs::Create 1018
     Pop $0
     StrCpy $ftAction "install"
@@ -156,9 +160,12 @@
 
 !macro customInstall
   ; v0.7 的卸载器会在升级期间删除自有启动项，仅恢复升级前精确匹配的值。
-  StrCmp $ftRestore "yes" 0 ftContinue
+  StrCmp $ftRestore "" ftContinue
   ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "FocusTrace"
-  StrCmp $0 "" 0 ftContinue
+  StrCmp $0 "" ftWriteLogin
+  StrCmp $0 $ftRestore 0 ftContinue
+  StrCmp $0 '$\"$INSTDIR\TimeTrace.exe$\" --tray' ftContinue
+  ftWriteLogin:
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "FocusTrace" '$\"$INSTDIR\TimeTrace.exe$\" --tray'
   ftContinue:
   IfSilent ftSilent

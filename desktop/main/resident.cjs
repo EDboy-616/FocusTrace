@@ -40,7 +40,7 @@ module.exports = function resident({ pipe, first, testing, profile, openMain, cu
       if (hooks?.busy()) return reportIdle();
       qa?.mark('retire');
       socket.write('idle '+serial+'\n');
-    },2000);
+    },500);
   }
   app.on('browser-window-created',(_,win)=>{
     clearTimeout(idle);

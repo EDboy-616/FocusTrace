@@ -268,6 +268,47 @@ test('连接检查拒绝陌生服务，合并探测，手动模式和暂停不�
   assert.equal(recoveries,1);
 });
 
+test('本机 GET 只读、兼容两版接口，拒绝跳转和截断，读取过程中可以撤销', async t => {
+  let mode = 'redirect';
+  const paths = [];
+  const server = createServer((req,res) => {
+    assert.equal(req.method,'GET');
+    assert.equal(req.headers['x-focustrace-check'],'1');
+    paths.push(req.url);
+    if (mode === 'redirect') return res.writeHead(302,{location:'/other'}).end();
+    if (mode === 'fallback' && req.url === '/api/0/info') return res.writeHead(404).end();
+    const body = JSON.stringify({hostname:'测试',version:'0.14.4',testing:true});
+    if (mode === 'partial') {
+      res.writeHead(200,{'content-length':Buffer.byteLength(body)+1,connection:'close'});
+      return res.end(body);
+    }
+    if (mode === 'stall') return res.write('{');
+    res.end(body);
+  });
+  server.listen(0,'127.0.0.1');
+  await once(server,'listening');
+  t.after(()=>{server.close(); server.closeAllConnections();});
+  const address = 'http://127.0.0.1:'+server.address().port;
+  const check = () => inspectService(address,AbortSignal.timeout(2000),false);
+  await assert.rejects(check(),{reason:'unknown'});
+  assert.deepEqual(paths,['/api/0/info']);
+  mode='fallback';
+  assert.equal((await check()).state,'online');
+  assert.deepEqual(paths.slice(-2),['/api/0/info','/api/1/info']);
+  mode='partial';
+  await assert.rejects(check(),{reason:'unavailable'});
+  mode='stall';
+  const seen=once(server,'request');
+  const controller=new AbortController();
+  const pending=inspectService(address,controller.signal,false);
+  await seen;
+  controller.abort();
+  await assert.rejects(pending,{name:'AbortError'});
+  server.close();
+  await once(server,'close');
+  await assert.rejects(check(),{reason:'offline'});
+});
+
 test('超时异常使用数字代码时仍然返回可呈现的失败状态',async t=>{
   const db=openDb(':memory:');
   t.after(()=>db.close());

@@ -1,5 +1,4 @@
-import { Temporal } from '@js-temporal/polyfill';
-import { dayBounds } from './calendar.mjs';
+import { Temporal, dayBounds } from './calendar.mjs';
 import { createRangeReader } from './day.mjs';
 
 // 按自然日递增，不能用固定 24 小时跨过夏令时。先校验两端，避免无效请求被误报为无记录。

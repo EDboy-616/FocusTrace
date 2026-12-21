@@ -11,7 +11,7 @@ use std::{
 };
 use windows_sys::Win32::System::{
     Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS},
-    Threading::CREATE_NO_WINDOW,
+    Threading::{BELOW_NORMAL_PRIORITY_CLASS, CREATE_NO_WINDOW},
 };
 
 // The resident is present even when the Electron power monitor is gone.
@@ -294,11 +294,17 @@ impl Background {
         let script = exe
             .with_file_name("resources")
             .join("app.asar/workers/pulse.cjs");
+        // 仅定时任务让出前台 CPU，手动同步仍使用正常优先级。
+        let priority = if manual {
+            0
+        } else {
+            BELOW_NORMAL_PRIORITY_CLASS
+        };
         let child = Command::new(exe)
             .env("ELECTRON_RUN_AS_NODE", "1")
             .arg(script)
             .arg(if manual { "--manual" } else { "--scheduled" })
-            .creation_flags(CREATE_NO_WINDOW)
+            .creation_flags(CREATE_NO_WINDOW | priority)
             .spawn()?;
         self.child = Some(child);
         tray::schedule(None);

@@ -67,6 +67,14 @@ impl Resident {
                 let _ = ui.pipe.send("watch-gone");
             }
         }
+        // 联动模式关闭托盘无需再冷启动 Electron。沿用退出路径等待在途数据库任务。
+        if action == "request-exit"
+            && self.ui.is_none()
+            && self.watch.is_some()
+            && self.background.can_follow()
+        {
+            self.quitting = true;
+        }
         let job = self.background.poll()?;
         let mut reschedule = job == Some(false);
         if let Some(ui) = &mut self.ui {

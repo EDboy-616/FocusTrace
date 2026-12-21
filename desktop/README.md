@@ -1,6 +1,6 @@
-# FocusTrace Windows 桌面版 v0.8.3
+# FocusTrace Windows 桌面版 v0.8.4
 
-安装包为 `dist/candidate/v0.8.3/installer/FocusTrace-Setup-0.8.3-win-x64.exe`，适用于 Windows x64，未签名。使用一个安装包即可。运行不要求另装 Node、PowerShell 或编译工具。
+安装包为 `dist/candidate/v0.8.4/installer/FocusTrace-Setup-0.8.4-win-x64.exe`，适用于 Windows x64，未签名。使用一个安装包即可。运行不要求另装 Node、PowerShell 或编译工具。
 
 ## 首次使用
 
@@ -26,6 +26,10 @@
 - 强制结束进程、系统关机和安装维护不会显示退出对话框。独立启动的 ActivityWatch 可能仍在运行。
 - 默认仅卸载 FocusTrace，保留个人数据。勾选「同时卸载 ActivityWatch」后由 Windows 请求正常关闭，再调用官方卸载程序，保留 ActivityWatch 历史。另一个选项单独控制 FocusTrace 数据和备份，删除需要二次确认。静默卸载和更新均不卸载 ActivityWatch。
 - 联动面向当前用户默认目录内已登记的官方 Windows 经典版。识别不清、便携版或其他用户安装的组件需单独处理。重装时若保留了旧档案而缺少采集程序，可勾选一并安装，登录启动另选，原读取授权和暂停状态不变。
+
+## 性能复测
+
+使用 PowerShell 7，在仓库根目录将 `$env:TIMETRACE_STAGE='1'` 后依次运行 `npm --prefix desktop run pack`、`npm --prefix desktop run check:hover` 和 `npm --prefix desktop run check:fresh -- --rounds=2`。悬停测试使用示例窗口，后台测试只向隔离库写入模拟记录。前者测渲染任务、帧间隔和布局，后者将官方组件和 FocusTrace 私有工作集分开统计。短测结果见[开发计划](../docs/Windows桌面版开发计划.md)。
 
 ## 构建说明
 

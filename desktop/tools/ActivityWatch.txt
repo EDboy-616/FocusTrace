@@ -1,4 +1,4 @@
-FocusTrace 0.8.3 · ActivityWatch 0.14.4 (Windows x64, classic)
+FocusTrace 0.8.4 · ActivityWatch 0.14.4 (Windows x64, classic)
 ActivityWatch is distributed unmodified. Copyright ActivityWatch contributors.
 Mozilla Public License 2.0, see LICENSE.ActivityWatch.txt.
 Installer and upstream notices

@@ -1,4 +1,7 @@
 // ActivityWatch 只读接口。查询区间和事件起止在此统一转换为 UTC 毫秒。
+import { get as httpGet } from 'node:http';
+import { get as httpsGet } from 'node:https';
+import { json } from 'node:stream/consumers';
 import { hostname } from 'node:os';
 const iso = (ms) => new Date(ms).toISOString();
 const base = process.env.AW_BASE || 'http://127.0.0.1:5600';
@@ -22,9 +25,18 @@ export function localBuckets(buckets, host = hostName, partial = false) {
 }
 
 async function get(url, signal = AbortSignal.timeout(15000), headers) {
-  const res = await fetch(url, { signal, headers, redirect: 'error' });
-  if (!res.ok) throw Object.assign(Error('ActivityWatch 接口返回 HTTP ' + res.status), {status:res.status});
-  return res.json();
+  // 每次无窗口同步都是新进程。直接读取本机 JSON 流，避免反复初始化 Fetch。
+  // 原生 GET 不跟随重定向。中断响应会使 json 拒绝，不能提交半截记录。
+  const target = new URL(url);
+  const request = target.protocol === 'https:' ? httpsGet : httpGet;
+  return new Promise((resolve, reject) => {
+    request(target, { signal, headers }, res => {
+      const status = res.statusCode;
+      if (status >= 200 && status < 300) return resolve(json(res));
+      res.destroy();
+      reject(Object.assign(Error('ActivityWatch 接口返回 HTTP ' + status), {status}));
+    }).on('error', reject);
+  });
 }
 
 // 探测和同步共用身份检查。未知服务、重定向或授权错误不得继续查询事件。
@@ -44,8 +56,8 @@ export async function connect(signal, address = base, checking = false) {
       signal?.throwIfAborted();
       if (error.status === 404 && prefix === '/api/0') continue;
       const reason = [401,403].includes(error.status) ? 'denied' :
-        error instanceof SyntaxError || error.status === 404 || error.cause?.message === 'unexpected redirect' ? 'unknown' :
-        error.cause?.code === 'ECONNREFUSED' ? 'offline' : 'unavailable';
+        error instanceof SyntaxError || error.status === 404 || (error.status >= 300 && error.status < 400) ? 'unknown' :
+        error.code === 'ECONNREFUSED' ? 'offline' : 'unavailable';
       throw Object.assign(Error('无法连接本机 ActivityWatch。'), {reason});
     }
   }

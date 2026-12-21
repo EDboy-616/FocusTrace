@@ -1,4 +1,5 @@
-import { Temporal } from '@js-temporal/polyfill';
+// 桌面运行时已有原生 Temporal，较旧的 Node 仍共用原来的兼容实现。
+export const Temporal = globalThis.Temporal ?? (await import('@js-temporal/polyfill')).Temporal;
 
 const MS_PER_MINUTE = 60_000;
 const NS_PER_MINUTE = 60_000_000_000;

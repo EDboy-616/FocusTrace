@@ -3,7 +3,7 @@
   display: flex; align-items: center;
 }
 #chartTip {
-  position: fixed;
+  position: fixed; left: 0; top: 0;
   pointer-events: none;
   z-index: 3;
   padding: 0.8rem 1rem;
