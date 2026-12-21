@@ -1,7 +1,7 @@
 1 ICON "../../desktop/icons/focustrace.ico"
 1 VERSIONINFO
-FILEVERSION 0,8,2,0
-PRODUCTVERSION 0,8,2,0
+FILEVERSION 0,8,3,0
+PRODUCTVERSION 0,8,3,0
 FILEOS 0x40004
 FILETYPE 1
 BEGIN
@@ -10,9 +10,9 @@ BEGIN
     BLOCK "040904B0"
     BEGIN
       VALUE "FileDescription", "FocusTrace Resident"
-      VALUE "FileVersion", "0.8.2"
+      VALUE "FileVersion", "0.8.3"
       VALUE "ProductName", "FocusTrace"
-      VALUE "ProductVersion", "0.8.2"
+      VALUE "ProductVersion", "0.8.3"
     END
   END
   BLOCK "VarFileInfo"

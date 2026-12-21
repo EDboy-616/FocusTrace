@@ -241,6 +241,12 @@ impl Background {
         }
         Some(state)
     }
+    pub fn can_follow(&self) -> bool {
+        self.state().is_some_and(|state| {
+            state["exitMode"] == "linked" && state["sample"] == false && state["paused"] != true
+        }) && json(self.config.join("access.json"))
+            .is_some_and(|a| a["token"].as_str().is_some_and(|t| t.len() == 36))
+    }
     pub fn menu(&self, busy: bool) -> tray::MenuState {
         let Some(state) = self.state() else {
             return tray::MenuState::default();
@@ -320,6 +326,44 @@ impl Background {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn linked_requires_opt_in_live_permission_and_active_local_mode() {
+        let base = std::env::temp_dir().join(format!(
+            "ft-link-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir(&base).unwrap();
+        let bg = Background::new(base.clone(), base.clone());
+        let write =
+            |name: &str, value: Value| fs::write(base.join(name), value.to_string()).unwrap();
+        assert!(!bg.can_follow());
+        write("tray.json", json!({"exitMode":"linked","sample":false}));
+        assert!(!bg.can_follow());
+        write(
+            "access.json",
+            json!({"token":"00000000-0000-4000-8000-000000000000"}),
+        );
+        assert!(bg.can_follow());
+        write("paused.json", json!(true));
+        assert!(!bg.can_follow());
+        write("paused.json", json!(false));
+        write("tray.json", json!({"exitMode":"linked","sample":true}));
+        assert!(!bg.can_follow());
+        write("tray.json", json!({"exitMode":"ask","sample":false}));
+        assert!(!bg.can_follow());
+        write("tray.json", json!({"exitMode":"linked","sample":false}));
+        write("access.json", json!({"token":null}));
+        assert!(!bg.can_follow());
+        for name in ["tray.json", "paused.json", "access.json"] {
+            fs::remove_file(base.join(name)).unwrap();
+        }
+        fs::remove_dir(base).unwrap();
+    }
     #[test]
     fn one_deadline_across_window_release_and_sleep() {
         let p = json!({"automatic":true,"background":true,"minutes":1,"lastStart":100000});

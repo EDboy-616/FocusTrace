@@ -5,7 +5,14 @@ const { createInterface } = require('node:readline');
 
 module.exports = function resident({ pipe, first, testing, profile, openMain, current }) {
   if (!/^\\\\\.\\pipe\\TimeTrace-041-\d+-\d+$/.test(pipe)) throw Error('无效的托盘连接');
-  let plan;
+  let plan, launch;
+  let linked = !testing && process.env.TIMETRACE_LINKED === '1';
+  delete process.env.TIMETRACE_LINKED;
+  function watchReply(active) {
+    linked = active;
+    launch?.resolve(active);
+    launch = null;
+  }
   let hooks, serial=0, idle, stopping=false, rect;
   const queue = [first];
   const socket = createConnection(pipe);
@@ -13,6 +20,7 @@ module.exports = function resident({ pipe, first, testing, profile, openMain, cu
   const quit = () => {
     if (stopping) return;
     stopping=true;
+    watchReply(false);
     clearTimeout(idle);
     if (app.isReady() && hooks) app.quit();
   };
@@ -41,6 +49,8 @@ module.exports = function resident({ pipe, first, testing, profile, openMain, cu
   function dispatch(line) {
     if (stopping) return;
     if (line==='quit') return quit();
+    if (line==='watch-ready') return watchReply(true);
+    if (line==='watch-failed' || line==='watch-gone') return watchReply(false);
     const system = /^system (suspend|wake|source|clock) (ac|battery)$/.exec(line);
     if (system) {
       hooks.system(system[1], system[2] === 'battery');
@@ -87,6 +97,18 @@ module.exports = function resident({ pipe, first, testing, profile, openMain, cu
     },
     cached() {
       if (qa && process.env.TIMETRACE_QA_HANDOFF === '1') qa.mark('summary-cache');
+    },
+    linked:()=>linked,
+    startLinked() {
+      if (testing || stopping) return Promise.resolve(false);
+      if (launch) return launch.promise;
+      const current = launch = Promise.withResolvers();
+      const timeout = setTimeout(()=>{ if (launch===current) watchReply(false); },8000);
+      socket.write('watch-start\n');
+      return current.promise.finally(()=>clearTimeout(timeout));
+    },
+    stopLinked() {
+      if (!stopping && (linked || launch)) socket.write('watch-end\n');
     },
     bounds:()=>rect,
     exit() { if (!stopping) socket.write('exit\n'); },

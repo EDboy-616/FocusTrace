@@ -3,7 +3,7 @@ const { pathToFileURL } = require('node:url');
 const component = require('../workers/component.cjs');
 
 // 主窗口和速览只共用一份最新检查。调度由可见窗口驱动，不常驻计时器。
-module.exports = function monitor({root, testing, enabled, changed, recover, automatic}) {
+module.exports = function monitor({root, testing, enabled, changed, recover, automatic, follow}) {
   const address = testing ? process.env.TIMETRACE_QA_AW || 'http://127.0.0.1:0' : undefined;
   let waiting = false, found, detected = 0;
   let job, controller, starting, state, lost = 0, warm = Date.now(), retryAt = 0;
@@ -72,7 +72,10 @@ module.exports = function monitor({root, testing, enabled, changed, recover, aut
     if (Date.now() < retryAt) return;
     const expected = action === 'start' ? 'stopped' : 'absent';
     if (state?.installation !== expected) throw Error('状态已变更');
-    starting = component.activate(action,false,join(process.resourcesPath,component.name),undefined,valid)
+    const linked = action === 'start' && follow?.();
+    const launch = linked ? linked.then(ok=>{ if (!ok) throw Error('无法联动启动'); }) :
+      component.activate(action,false,join(process.resourcesPath,component.name),undefined,valid);
+    starting = launch
       .then(() => {
         if (!valid()) return;
         detected = 0;

@@ -25,10 +25,12 @@ function watch(stop) {
       resolve(!error ? 0 : [1,3].includes(error.code) ? error.code : 2)));
 }
 
-const valid = value => ['keep','stop'].includes(value) ? value : 'ask';
+const valid = value => ['keep','stop','linked'].includes(value) ? value : 'ask';
 
 async function decide(mode, prompt, remember, service = watch, stopped = () => {}) {
   if (mode === 'keep') return true;
+  // 独立启动的 ActivityWatch 即使在联动模式也由用户决定是否关闭。
+  if (mode === 'linked') mode = 'ask';
   const state = await service(false);
   if (state === 0 || state === 3) return true;
   let choice = valid(mode), save = false;

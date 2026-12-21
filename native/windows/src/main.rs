@@ -32,6 +32,7 @@ struct Resident {
     reopen: Option<(String, u64)>,
     quitting: bool,
     pending_sync: bool,
+    watch: Option<activitywatch::Linked>,
 }
 
 fn starts_window(action: &str) -> bool {
@@ -59,6 +60,13 @@ impl Resident {
         if event == Some("suspend") {
             tray::schedule(None);
         }
+        if self.watch.as_ref().is_some_and(|w| !w.running()) {
+            self.watch = None;
+            tray::following(false);
+            if let Some(ui) = &mut self.ui {
+                let _ = ui.pipe.send("watch-gone");
+            }
+        }
         let job = self.background.poll()?;
         let mut reschedule = job == Some(false);
         if let Some(ui) = &mut self.ui {
@@ -75,6 +83,29 @@ impl Resident {
             }
             if let Ok(lines) = ui.pipe.poll(ui.process.id()) {
                 for line in lines {
+                    if line == "watch-end" {
+                        self.watch = None;
+                        tray::following(false);
+                        ui.pipe.send("watch-gone")?;
+                        continue;
+                    }
+                    if line == "watch-start" {
+                        if !ui.retiring
+                            && !self.quitting
+                            && self.watch.is_none()
+                            && !self.power.sleeping
+                            && self.background.can_follow()
+                        {
+                            self.watch = activitywatch::Linked::start();
+                            tray::following(self.watch.is_some());
+                        }
+                        ui.pipe.send(if self.watch.is_some() {
+                            "watch-ready"
+                        } else {
+                            "watch-failed"
+                        })?;
+                        continue;
+                    }
                     if line == "exit" {
                         self.quitting = true;
                     }
@@ -207,6 +238,10 @@ impl Resident {
             let process = Command::new(&self.executable)
                 .env("TIMETRACE_RESIDENT_PIPE", &pipe.name)
                 .env("TIMETRACE_INITIAL", message)
+                .env(
+                    "TIMETRACE_LINKED",
+                    if self.watch.is_some() { "1" } else { "0" },
+                )
                 .spawn()?;
             unsafe {
                 AllowSetForegroundWindow(process.id());
@@ -304,6 +339,7 @@ fn run() -> Result<(), String> {
         reopen: None,
         quitting: false,
         pending_sync: false,
+        watch: None,
     };
     if !host.executable.is_file() {
         return Err("找不到界面程序，请重新安装 FocusTrace。".into());

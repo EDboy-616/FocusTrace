@@ -1,4 +1,4 @@
-//! 只请求 Windows 正常关闭当前用户的官方托盘。身份不明时不操作。
+//! 管理当前用户的官方 ActivityWatch。独立实例只请求正常关闭，联动实例绑定托盘寿命。
 use std::{env, path::Path, ptr::null, thread, time::Duration};
 use windows_sys::Win32::{
     Foundation::{CloseHandle, FILETIME, INVALID_HANDLE_VALUE},
@@ -174,5 +174,99 @@ pub fn run(stop: bool) -> i32 {
             2
         }
         _ => 2,
+    }
+}
+
+// 只管理本次由 FocusTrace 创建的官方 --no-gui 实例，已有实例不加入。
+// 在进程创建时绑定 Windows 作业，避免退出、崩溃或更新留下没有托盘入口的采集进程。
+use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
+use windows_sys::Win32::System::JobObjects::*;
+
+pub struct Linked {
+    _job: OwnedHandle,
+    manager: OwnedHandle,
+}
+
+impl Linked {
+    pub fn running(&self) -> bool {
+        unsafe {
+            WaitForSingleObject(self.manager.as_raw_handle(), 0)
+                == windows_sys::Win32::Foundation::WAIT_TIMEOUT
+        }
+    }
+
+    pub fn start() -> Option<Self> {
+        if run(false) != 0 {
+            return None;
+        }
+        let path =
+            Path::new(&env::var_os("LOCALAPPDATA")?).join(r"Programs\ActivityWatch\aw-qt.exe");
+        let exe: Vec<u16> = path.to_str()?.encode_utf16().chain([0]).collect();
+        let mut cmd: Vec<u16> = format!("\"{}\" --no-gui", path.display())
+            .encode_utf16()
+            .chain([0])
+            .collect();
+        unsafe {
+            let raw = CreateJobObjectW(null(), null());
+            if raw.is_null() {
+                return None;
+            }
+            let job = OwnedHandle::from_raw_handle(raw);
+            let mut limits = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
+            limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+            if SetInformationJobObject(
+                raw,
+                JobObjectExtendedLimitInformation,
+                (&limits as *const JOBOBJECT_EXTENDED_LIMIT_INFORMATION).cast(),
+                size_of_val(&limits) as u32,
+            ) == 0
+            {
+                return None;
+            }
+            let mut bytes = 0;
+            InitializeProcThreadAttributeList(std::ptr::null_mut(), 1, 0, &mut bytes);
+            if bytes == 0 {
+                return None;
+            }
+            let mut storage = vec![0usize; bytes.div_ceil(size_of::<usize>())];
+            let list = storage.as_mut_ptr().cast();
+            if InitializeProcThreadAttributeList(list, 1, 0, &mut bytes) == 0 {
+                return None;
+            }
+            let mut si = STARTUPINFOEXW::default();
+            si.StartupInfo.cb = size_of_val(&si) as u32;
+            si.lpAttributeList = list;
+            let mut child = PROCESS_INFORMATION::default();
+            let launched = UpdateProcThreadAttribute(
+                list,
+                0,
+                PROC_THREAD_ATTRIBUTE_JOB_LIST as usize,
+                std::ptr::addr_of!(raw).cast(),
+                size_of_val(&raw),
+                std::ptr::null_mut(),
+                null(),
+            ) != 0
+                && CreateProcessW(
+                    exe.as_ptr(),
+                    cmd.as_mut_ptr(),
+                    null(),
+                    null(),
+                    0,
+                    EXTENDED_STARTUPINFO_PRESENT,
+                    null(),
+                    null(),
+                    &si.StartupInfo,
+                    &mut child,
+                ) != 0;
+            DeleteProcThreadAttributeList(list);
+            if !launched {
+                return None;
+            }
+            CloseHandle(child.hThread);
+            Some(Self {
+                _job: job,
+                manager: OwnedHandle::from_raw_handle(child.hProcess),
+            })
+        }
     }
 }

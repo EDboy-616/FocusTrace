@@ -54,7 +54,9 @@ module.exports = function createDesktopData({ profile, config, root, helper, con
   const {access,setAccess} = require('../workers/access.cjs');
   let token = access(config, profile);
   const enabled = () => !!token && !paused && !sleeping && !demo && !closing;
+  const follows = () => !!resident && read(join(config,'tray.json'))?.exitMode === 'linked';
   const monitor = require('./monitor.cjs')({root,testing,enabled,changed,
+    follow: () => follows() ? resident.startLinked() : null,
     automatic: () => plan.status().automatic,
     recover() {
       if (enabled() && visible() && !plan.status().syncing) plan.run();
@@ -110,7 +112,7 @@ module.exports = function createDesktopData({ profile, config, root, helper, con
   }
   function status(sync) {
     const { syncing, next, ...preferences } = plan.status();
-    return { mode:'local', authorized:!!token, health:monitor.health(), ...preferences, battery, onBattery, syncing, paused, next,
+    return { mode:'local', authorized:!!token, linked:!!resident?.linked(), health:monitor.health(), ...preferences, battery, onBattery, syncing, paused, next,
       confirmedThroughMs: sync.at ? Date.parse(sync.at) : null, sync: { ...sync, ...preferences, paused } };
   }
   function release() {
@@ -136,7 +138,9 @@ module.exports = function createDesktopData({ profile, config, root, helper, con
     refreshOnOpen() {
       if (!resident) return;
       plan.opened();
-      if (testing || opening || !exit.consume(config,token) || !enabled()) return;
+      if (testing || opening || resident.linked()) return;
+      const resume = exit.consume(config,token);
+      if (!enabled() || (!resume && !follows())) return;
       const generation = token;
       opening = monitor.resume(()=>enabled() && token === generation)
         .catch(()=>{}).finally(()=>{ opening = null; });
@@ -148,7 +152,7 @@ module.exports = function createDesktopData({ profile, config, root, helper, con
       if (demo === value) return;
       demo = value;
       applyPolicy();
-      if (demo) return retire();
+      if (demo) { resident?.stopLinked(); return retire(); }
     },
     async request(method, input) {
       if (closing) return error('UNAVAILABLE');
@@ -161,7 +165,10 @@ module.exports = function createDesktopData({ profile, config, root, helper, con
             const allow = action === 'grant';
             if (!!token !== allow) {
               token = setAccess(config,allow);
-              if (!allow) child?.postMessage({method:'cancel'});
+              if (!allow) {
+                resident?.stopLinked();
+                child?.postMessage({method:'cancel'});
+              }
               if (allow && !prefs && !read(path)) {
                 plan.set('background',true);
                 plan.set('automatic',true);

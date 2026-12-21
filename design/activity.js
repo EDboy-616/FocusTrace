@@ -29,7 +29,7 @@
       </div>
       <p class="settingNote">收回权限后保留已存记录。重新授权时可能补读期间的活动。</p>
       <details><summary>怎样停止记录？</summary>
-        <p class="settingNote">退出 FocusTrace 时可选择停止记录。若下次登录也不想记录，请在 ActivityWatch 托盘菜单中取消 Start at login。</p>
+        <p class="settingNote" id="awStopHint"></p>
       </details>
     </details>`;
   const advanced = $('#awAdvanced');
@@ -122,6 +122,9 @@
     $('#awInstall').hidden = h?.installation !== 'absent';
     $('#awOfficial').hidden = mode !== 'down';
     advanced.hidden = sample || !s?.authorized;
+    $('#awStopHint').textContent = s?.linked
+      ? '右键 FocusTrace 托盘图标，选择「退出并停止记录」。下次打开会自动恢复。'
+      : '独立运行时，可在 ActivityWatch 托盘菜单选择 Quit ActivityWatch。取消 Start at login 可关闭登录启动。';
     $('#awInfo').textContent = !s?.authorized ? '未读取 ActivityWatch 活动记录。' :
       s.paused ? '暂停期间不会自动导入。' :
       (h?.state === 'online' ? '本机服务 '+h.version : text)+'　检查 '+stamp(h?.checked)+
@@ -130,7 +133,8 @@
     $('#awState').textContent = h?.state === 'unknown' ? '本机 5600 端口未识别为 ActivityWatch，请检查占用。' :
       h?.state === 'denied' ? '本机服务拒绝访问，请检查访问权限。' :
       h?.installation === 'absent' ? '如有便携版，请先启动它，再重新检测。' :
-      mode === 'down' ? '上次未能同步，请检查 ActivityWatch 托盘和本机连接后重试。' :
+      s?.linked && (mode === 'down' || text.includes('缺失')) ? '请先重新检测。若仍未恢复，从托盘退出 FocusTrace 后再打开。' :
+      mode === 'down' ? '请检查本机连接，或重新启动 ActivityWatch。' :
       text.includes('缺失') ? '右键 ActivityWatch 托盘图标，在 Modules 检查 aw-watcher-window 和 aw-watcher-afk 是否已启用。' :
       sync?.missing ? '部分历史时段缺少记录。已保留可确认的时段，可尝试重新同步。' :
       sync?.pending ? '最近几条记录还在核对。' :

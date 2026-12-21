@@ -29,6 +29,13 @@ function installer(state='absent') {
     async verify(path){calls.push(path);},
     async install(file,args){calls.push(args);state='stopped';}};
 }
+test('联动模式不接管用户已有的独立实例',async()=>{
+  assert.equal(exit.valid('linked'),'linked');
+  const calls=[];
+  const service=async stop=>{calls.push(stop);return 1;};
+  assert.equal(await exit.decide('linked',async()=>({response:0}),assert.fail,service,assert.fail),true);
+  assert.deepEqual(calls,[false]);
+});
 test('只有联动停止成功才在下次打开时恢复一次，不依赖是否记住',async t=>{
   const {config}=fixture(t);
   const id=permission.setAccess(config,true);

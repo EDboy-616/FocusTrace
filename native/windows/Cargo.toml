@@ -1,6 +1,6 @@
 [package]
 name = "timetrace-resident"
-version = "0.8.2"
+version = "0.8.3"
 edition = "2024"
 publish = false
 license = "MIT"
@@ -8,7 +8,7 @@ license = "MIT"
 [dependencies]
 serde_json = "=1.0.154"
 windows-sys = { version = "=0.61.2", features = [
-    "Win32_System_RestartManager", "Win32_System_Registry", "Win32_System_RemoteDesktop",
+    "Win32_System_JobObjects", "Win32_System_RestartManager", "Win32_System_Registry", "Win32_System_RemoteDesktop",
     "Win32_System_Diagnostics_ToolHelp", "Win32_Foundation", "Win32_System_Threading", "Win32_Security",
     "Win32_Graphics_Gdi", "Win32_UI_WindowsAndMessaging", "Win32_UI_Shell",
     "Win32_UI_HiDpi", "Win32_System_LibraryLoader", "Win32_UI_Input_KeyboardAndMouse",

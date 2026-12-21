@@ -13,6 +13,7 @@
         <option value="ask">每次询问</option>
         <option value="keep">继续记录</option>
         <option value="stop">停止记录</option>
+        <option value="linked">随应用启停</option>
       </select>
       <small id="exitHint" hidden>下次打开时自动恢复记录。登录启动设置不变。</small>
     </div>
@@ -52,6 +53,7 @@
     saver.closest('label').hidden = memory.closest('.memoryChoice').hidden = true;
   } else setLogin();
   const root = document.documentElement;
+  let linked = false;
   function reflect() {
     $('#trayHint').textContent = retain.checked
       ? '单击看速览，双击打开主窗口。'
@@ -59,7 +61,13 @@
     memory.disabled = retain.disabled || !retain.checked;
     pickers.sync(memory);
     pickers.sync(exitMode);
-    $('#exitHint').hidden = exitMode.value !== 'stop';
+    const hint = $('#exitHint');
+    hint.textContent = exitMode.value === 'linked'
+      ? linked ? 'ActivityWatch 正随 FocusTrace 运行。退出即停止记录。'
+        : '下次打开时自动启动，仅显示 FocusTrace 托盘。已独立运行的 ActivityWatch 保留原图标。'
+      : linked ? '本次退出会停止记录，新选项下次打开时生效。'
+      : exitMode.value === 'stop' ? '下次打开时自动恢复记录。登录启动设置不变。' : '';
+    hint.hidden = !hint.textContent;
     $('#trayMemoryTrigger').setAttribute('aria-describedby','memoryHint');
     $('#memoryHint').textContent = !retain.checked ? '保留图标后才能使用快速重开。'
       : '保留窗口能更快打开 FocusTrace，但会多占一点内存。';
@@ -74,6 +82,7 @@
     if (seq !== token || !result.ok) return;
     retain.disabled = false;
     retain.checked = result.data.retain;
+    linked = result.data.linked;
     exitMode.disabled = false;
     exitMode.value = result.data.exitMode || 'ask';
     memory.value = result.data.memory;

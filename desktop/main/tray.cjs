@@ -136,7 +136,7 @@ module.exports = function createTray({ root, profile, config, icon, quickSession
     tip();
     if (reset) invalidate();
     else update();
-    return contract.ok({ exitMode:prefs.exitMode, retain:prefs.retain, memory:prefs.memory, saver:prefs.saver, restart:prefs.saver!==saver });
+    return contract.ok({ linked:!!resident?.linked(), exitMode:prefs.exitMode, retain:prefs.retain, memory:prefs.memory, saver:prefs.saver, restart:prefs.saver!==saver });
   }
 
   // 静默启动只还原经过同样校验的外观，不用先加载主窗口。
@@ -274,6 +274,12 @@ module.exports = function createTray({ root, profile, config, icon, quickSession
     };
     try {
       await data?.opening?.();
+      // 由 Rust 持有的实例与托盘同寿命，不能在退出后脱离托盘继续采集。
+      if (resident?.linked()) {
+        if (prefs.exitMode !== 'linked') data?.stoppedWatch();
+        resident.exit();
+        return;
+      }
       const allowed = testing || !resident || await exit.decide(prefs.exitMode,prompt,mode=>{
         prefs.exitMode = mode;
         save(file,prefs);

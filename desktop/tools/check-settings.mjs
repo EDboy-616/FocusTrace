@@ -63,11 +63,13 @@ try {
   await p.waitForSelector('#retainTray:enabled');
   assert.ok(await p.isHidden('#desktopStartup'));
   await p.waitForSelector('#exitMode:enabled',{state:'attached'});
-  for (const [index,mode] of [[3,'stop'],[2,'keep'],[1,'ask']]) {
+  for (const [index,mode] of [[3,'stop'],[2,'keep'],[4,'linked'],[1,'ask']]) {
     await click('#exitModeTrigger');
     await click('#exitModeTriggerPanel [role=option]:nth-child('+index+')');
     await p.waitForFunction(value=>document.querySelector('#exitMode').value===value,mode);
     assert.equal((await app.evaluate(({app})=>app.timeTraceQA.exitMode())),mode);
+    assert.equal(await p.isVisible('#exitHint'),['stop','linked'].includes(mode));
+    if(mode==='linked') await shot('linked');
   }
   await p.focus('#backgroundTab');
   await shot('background');
@@ -95,7 +97,8 @@ try {
   await p.waitForSelector('#syncNow:enabled');
   await click('#syncNow');
   (await socket).write('sync '+Date.now()+' manual\njoin\n');
-  await p.waitForFunction(()=>document.querySelector('#awState').textContent.includes('上次未能同步'));
+  await p.waitForFunction(()=>document.querySelector('#awState').textContent === '请检查本机连接，或重新启动 ActivityWatch。');
+  assert.match(await p.textContent('#awStopHint'), /独立运行.*Quit ActivityWatch/);
   await saved('#automatic');
   const summary = () => app.evaluate(async ({app}) => (await app.timeTraceQA.summary()).summary);
   assert.equal((await summary()).offline, true);

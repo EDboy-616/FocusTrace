@@ -290,6 +290,7 @@ try {
     assert.ok(await page.evaluate(() => !reviewPage.privateSearch && !document.querySelector('.reviewTitle')));
     await page.click('#settingsButton');
     await page.click('#runtimeTab');
+    if (await page.getAttribute('#awToggle','aria-expanded') === 'false') await page.click('#awToggle');
     await page.click('#sourceTrigger');
     await page.locator('.pickList [role=option]').last().click();
     await page.click('#doneSettings');
