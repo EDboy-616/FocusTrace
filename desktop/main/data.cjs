@@ -4,7 +4,7 @@ const { writeFileSync, renameSync } = require('node:fs');
 const { readSummary } = require('../workers/summary-cache.cjs');
 const { read } = require('./layout.cjs');
 
-module.exports = function createDesktopData({ profile, root, helper, contract, testing, visible, completed, powerMonitor, resident }) {
+module.exports = function createDesktopData({ profile, config, root, helper, contract, testing, visible, completed, powerMonitor, resident }) {
   const { ok, error } = contract;
   let draining, paused = false;
   let child, serial = 0, closing = false;
@@ -44,7 +44,7 @@ module.exports = function createDesktopData({ profile, root, helper, contract, t
     });
   }
 
-  const path = join(profile, 'sync.json');
+  const path = join(config, 'sync.json');
   const prefs = read(path);
   let battery = prefs?.battery === true, onBattery = powerMonitor.isOnBatteryPower();
   let demo = true, sleeping = false, notifying = false;
@@ -55,7 +55,7 @@ module.exports = function createDesktopData({ profile, root, helper, contract, t
     renameSync(path + '.tmp', path);
   }
   async function sync() {
-    const summaryEstimates = resident ? read(join(profile,'tray.json'))?.appearance?.estimates === true : undefined;
+    const summaryEstimates = resident ? read(join(config,'tray.json'))?.appearance?.estimates === true : undefined;
     const result = await call('sync.run', { silent: !visible(), summaryEstimates });
     if (result.ok) last = result.data;
     else if (last) last = { at:last.at, ok:false };

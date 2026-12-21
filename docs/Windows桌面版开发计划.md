@@ -1,12 +1,29 @@
 # FocusTrace（原 TimeTrace · 时迹）Windows 桌面版开发计划
 
-**2026-12-21 · Windows x64 v0.6.0 候选包已构建（数据保护：备份清单、校验、覆盖恢复与迁移逐段对照），待在其他电脑的已安装 v0.5.3 上试用。FocusTrace 品牌、C2+D3 标识与首次开场已接入桌面应用；v0.5.3 完成仓库更名收尾（`EDboy-616/FocusTrace`）并补齐弹窗/菜单/设置切换等收尾动效，界面仍为中文。** 复现见[桌面说明](../desktop/README.md)。v0.4.1 的实测和未通过项见[原型验收](Windows桌面版Rust原型验收.md)。保留 v0.4.0 程序与[常驻对照](Windows桌面版常驻验收.md)、[托盘验收](Windows桌面版托盘验收.md)、[数据验收](Windows桌面版真实数据验收.md)和[窗口验收](Windows桌面版原型验收.md)。
+**2026-12-21 · Windows x64 v0.7.0 候选安装包已构建，并在本机（REDMIBOOK-WORK）完成实机验收（NSIS 安装/覆盖升级/卸载、首次准备、旧数据迁移与旧 `TimeTrace-live` 任务接管、真实 ActivityWatch 数据同步）。安装包在 `desktop/dist/candidate/v0.7.0/installer/FocusTrace-Setup-0.7.0-win-x64.exe`，未推送远端。** FocusTrace 品牌、C2+D3 标识与首次开场已接入桌面应用；界面仍为中文。复现见[桌面说明](../desktop/README.md)。v0.4.1 的实测和未通过项见[原型验收](Windows桌面版Rust原型验收.md)。保留 v0.4.0 程序与[常驻对照](Windows桌面版常驻验收.md)、[托盘验收](Windows桌面版托盘验收.md)、[数据验收](Windows桌面版真实数据验收.md)和[窗口验收](Windows桌面版原型验收.md)。
 
 **第一优先级是长时间静默使用。** 没开窗口时，既要压低时迹全部进程与官方 ActivityWatch 的合计常驻开销，又要及时取回最新可确认数据。测量须包含同步期间的短时进程和峰值。优先保障可靠记录，不为降低数字而停止同步、减少采样或改变空闲判断。
 
 用户打开主窗口时允许等待和短时内存上升。界面只提供一种完整画质，保留现有 HTML、CSS、JavaScript、动效、四主题的独立设计及网页预览。主窗口和速览仍用 Electron，后台资源由程序自动释放。
 
 ## 新对话从这里接手
+
+### 2026-12-21 v0.7 安装测试
+
+**v0.7 安装版已构建并在本机（REDMIBOOK-WORK）完成实机验收。** 安装包在 `desktop/dist/candidate/v0.7.0/installer/FocusTrace-Setup-0.7.0-win-x64.exe`（123,089,494 字节，SHA256 `7FBCAED1B0189BFF7DC51AA05072C324D2A3DEDD53D5A0C59B0F3E03E63715B3`），候选目录 `desktop/dist/candidate/v0.7.0/` 已按最新源码重打。改动已本地提交、未推送。
+
+| 项目 | 当前状态 |
+|---|---|
+| 安装包与卸载 | NSIS 安装包，`/S` 静默安装到 `%LOCALAPPDATA%\Programs\TimeTrace\`：根目录 `TimeTrace.exe` 为 Rust 入口，`win-unpacked/` 为 Electron 界面与 `resources/app.asar`（含 `workers/setup.cjs`、`workers/migrate.cjs`、`workers/pulse.cjs` 等），随包附 `LICENSE.TimeTrace.txt`，不依赖系统 Node、编译工具或 PowerShell 7。安装时创建桌面与开始菜单「时迹」快捷方式及当前用户卸载项。默认卸载保留 `%LOCALAPPDATA%\TimeTrace\`，只删除指向安装目录的 HKCU Run `FocusTrace`；`--delete-app-data` 再删除个人数据目录与快捷方式。不卸载或改动 ActivityWatch 与旧数据目录 |
+| 数据目录 | 安装版使用 `%LOCALAPPDATA%\TimeTrace\`：`config/`、`data/events.db`、`backups/`、`logs/`、`cache/`、`updates/`；旧扁平目录 `%LOCALAPPDATA%\TimeTrace-Prototype041\` 仅作迁移来源保留；QA `TimeTrace-QA-<id>` 与开发 `TimeTrace-Dev041` 保持扁平 |
+| 首次准备与迁移 | 外层 Rust 在缺少 `config/setup.json` 时以 `ELECTRON_RUN_AS_NODE=1` 运行 `resources/app.asar/workers/setup.cjs`：新建 6 个目录；存在旧库且新库不存在时用 `workers/migrate.cjs` 以 SQLite 在线备份生成目标库，核对完整性、事件/采样数、确认截止与逐行指纹，并按本地日期逐段对照，复制 `window.json` `tray.json` `sync.json` `paused.json`，写 `migration-report.json`（version 2）；失败回滚、不写 `setup.json` |
+| 旧任务与登录自启 | 首次准备只接管通过归属校验的 `TimeTrace-live`（当前用户、交互登录、最低权限、单一登录触发器、Node 启动旧 `src\aw-importer\live.mjs`）。切换前把原始任务 XML 写入 `config/legacy-task.json`；先 `schtasks /Change /DISABLE` 旧任务，再写 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 的 `FocusTrace = "<安装目录>\TimeTrace.exe" --tray`，任一步失败回退；新安装默认关闭登录自启。`validateLegacyTask` 容忍 `schtasks /XML` 省略默认 `<RunLevel>` 与触发器 `<Enabled>`，并修复 JS `.trim('"')` 不生效问题 |
+| 后台调度与界面 | Rust 后台调度读取 `config/tray.json`、`config/sync.json`、`config/paused.json`，满足自动同步、数据库存在、非示例/暂停等条件时通过随包 Electron（`ELECTRON_RUN_AS_NODE=1`）运行 `workers/pulse.cjs`，把 `lastStart`/`lastSync` 写回 `config/sync.json`。安装版主界面渲染进程带 `--timetrace-installed --timetrace-local`，「启动与后台」显示新版登录开关、隐藏旧策略说明 |
+| 安装测试 | 新增 `desktop/tools/check-install.mjs`（`npm --prefix desktop run check:install`），11 段实机验收全部通过：环境核对、静默安装、干净首次准备、真实 AW 同步、主界面冒烟、覆盖安装保数据、旧数据与旧任务迁移及最小 PATH 启动、默认卸载保留数据并清 Run 项、重装后最小 PATH 再同步、`--delete-app-data` 彻底卸载、清理测试夹具。测试结束时已卸载并把本机清回干净状态（不保留 `%LOCALAPPDATA%\TimeTrace` 与旧任务） |
+| 验证 | `npm test` 198 项（197 通过、1 跳过，含 `test/setup.test.mjs` 4 项）；`cargo test --locked` 10 项通过；`check:handoff -- --power` 通过（模拟睡眠拦截、唤醒补查、供电切换、迟到任务拒绝与零窗口）；`check:data`（逐条对照差异 0 ms）与 `check:settings`（120 组）通过；`check:install` 在本机使用官方 ActivityWatch v0.14.4 真实采集通过（同步 93 条窗口记录，应用集合与 AW 一致；当时 AW 判定空闲，FocusTrace 按规则裁剪空闲时段） |
+| 版本号 | `desktop/package.json`、`package-lock.json`、`native/windows/Cargo.toml`、`Cargo.lock`、`app.rc` 与相关检查脚本的候选路径均为 0.7.0 |
+| 未改 | 官方 ActivityWatch 程序/数据/配置、`downloads/aw/`、`src/aw-importer/sync.mjs` 的空闲裁剪与跨日/去重规则、TimeTrace 内部留存标识 |
+| 未完成 | 未推送远端；真实睡眠唤醒与系统时区切换仍按用户要求只做模拟（未真实休眠）；未做代码签名与自动更新 |
 
 ### 2026-12-21 v0.6 数据保护
 
@@ -281,6 +298,14 @@ v0.1.0 Windows x64 实测摘要，内存单位 MiB。四主题、采样缺口及
 - [x] 迁移工具只读固定来源视图并用 SQLite 在线备份，核对逐行指纹与逐日逐段统计，复制界面/托盘/同步/暂停偏好；目标非空拒绝覆盖，失败不留半成品，删除目标即可回退。
 - [x] 194 项项目测试、10 项 Rust 测试、`check:protect` 7 项演练、`check:settings`、`check:data`、`check:handoff -- --power` 通过。
 - [ ] 在已安装 v0.5.3 的电脑上试用 v0.6.0 候选包并实机复核真实睡眠唤醒与跨时区切换（本轮用模拟消息验证，未真实休眠）。
+
+### v0.7 安装测试
+
+- [x] NSIS 安装包：静默安装、覆盖升级、默认保留数据卸载、`--delete-app-data` 彻底卸载；外层 Rust 入口 + `win-unpacked` Electron 布局；桌面与开始菜单快捷方式、卸载注册表项。
+- [x] 首次准备：`setup.cjs` 建目录并写 `setup.json`；旧数据迁移逐行与逐日对照、偏好白名单复制、失败回滚；`TimeTrace-live` 校验后停用并切换为 HKCU Run；最小 PATH 可用。
+- [x] 后台调度读取安装版 `config/` 路径并通过随包 Electron 运行 `pulse.cjs`；真实 ActivityWatch 只读同步。
+- [x] `check:install` 11 段、`test/setup.test.mjs` 4 项、`npm test` 198 项（197 通过、1 跳过）、Rust 10 项、`check:handoff -- --power`、`check:data`、`check:settings` 通过。
+- [ ] 真实睡眠唤醒与系统时区切换实机复核（本机在用电脑，按用户要求仅模拟）；推送远端与正式签名/发布流程留待后续。
 
 ### 桌面回归矩阵
 

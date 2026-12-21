@@ -213,23 +213,25 @@ fn json(file: PathBuf) -> Option<Value> {
 
 pub struct Background {
     profile: PathBuf,
+    config: PathBuf,
     child: Option<Child>,
     retry_after: Option<Instant>,
 }
 impl Background {
-    pub fn new(profile: PathBuf) -> Self {
+    pub fn new(profile: PathBuf, config: PathBuf) -> Self {
         Self {
             profile,
+            config,
             child: None,
             retry_after: None,
         }
     }
     fn state(&self) -> Option<Value> {
-        let mut state = json(self.profile.join("tray.json"))?;
+        let mut state = json(self.config.join("tray.json"))?;
         if !state.is_null() && !state.is_object() {
             return None;
         }
-        let path = self.profile.join("paused.json");
+        let path = self.config.join("paused.json");
         if path.try_exists().ok()? {
             state["paused"] = Value::Bool(json(path)?.as_bool()?);
         }
@@ -247,15 +249,15 @@ impl Background {
     }
     pub fn pause(&self, paused: bool) -> io::Result<()> {
         // Only Rust writes this flag. Appearance saves cannot undo a tray action.
-        let temp = self.profile.join("paused.json.tmp");
+        let temp = self.config.join("paused.json.tmp");
         fs::write(&temp, paused.to_string())?;
-        fs::rename(temp, self.profile.join("paused.json"))
+        fs::rename(temp, self.config.join("paused.json"))
     }
     fn wait_ms(&self, now: u64, power: &Power) -> Option<u32> {
         if power.sleeping || !self.profile.join("data/events.db").is_file() {
             return None;
         }
-        let prefs = json(self.profile.join("sync.json"))?;
+        let prefs = json(self.config.join("sync.json"))?;
         let state = self.state()?;
         let wait = delay(&prefs, &state, now, power.battery())?;
         // A wall-clock adjustment must never extend a failed launch's retry delay.

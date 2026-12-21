@@ -7,13 +7,13 @@ const { chooseMaterial, applyMaterial } = require('./material.cjs');
 const position = require('./position.cjs');
 const url = 'timetrace://app/quick.html';
 
-module.exports = function createTray({ root, profile, icon, quickSession, data, openMain, current, visible, testing, contract, saver, resident }) {
+module.exports = function createTray({ root, profile, config, icon, quickSession, data, openMain, current, visible, testing, contract, saver, resident }) {
   const { example } = require(join(root, 'shared/contracts/summary.cjs'));
-  const file = join(profile, 'tray.json');
+  const file = join(config, 'tray.json');
   const saved = read(file);
   const prefs = { retain: saved?.retain !== false, memory: ['fast','low'].includes(saved?.memory) ? saved.memory : 'balanced',
     notified: !!saved?.notified, paused: !!saved?.paused, saver };
-  const flag = join(profile,'paused.json');
+  const flag = join(config,'paused.json');
   if (resident && existsSync(flag)) prefs.paused = read(flag) !== false;
   data?.pause(prefs.paused);
   const tray = resident ? null : new Tray(nativeImage.createFromPath(icon));

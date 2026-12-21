@@ -171,11 +171,12 @@ try {
     assert.equal(report.confirmedUntil, sourceBefore.confirmedUntil);
     assert.ok(report.daysCompared >= 2);
     assert.deepEqual(report.preferences, ['window.json', 'tray.json', 'sync.json']);
-    assert.equal(JSON.parse(readFileSync(join(target, 'tray.json'), 'utf8')).appearance.view, 'b');
+    assert.equal(JSON.parse(readFileSync(join(target, 'config', 'tray.json'), 'utf8')).appearance.view, 'b');
     assert.ok(existsSync(join(target, 'migration-report.json')));
     assert.equal(protect.snapshotInfo(join(target, 'data', 'events.db')).fingerprint, sourceBefore.fingerprint);
-    assert.equal(compareDatabases(file, join(target, 'data', 'events.db'), { timeZone: tz }).ok, true);
-    assert.deepEqual(readdirSync(target).sort(), ['data', 'migration-report.json', 'sync.json', 'tray.json', 'window.json']);
+    assert.equal((await compareDatabases(file, join(target, 'data', 'events.db'), { timeZone: tz })).ok, true);
+    assert.deepEqual(readdirSync(target).sort(), ['config', 'data', 'migration-report.json']);
+    assert.deepEqual(readdirSync(join(target, 'config')).sort(), ['sync.json', 'tray.json', 'window.json']);
   });
 
   await step('迁移拒绝覆盖已有目标；损坏来源不留半成品；删除目标即可回退且来源不变', async () => {

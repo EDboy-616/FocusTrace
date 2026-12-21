@@ -37,8 +37,9 @@
   }
   startup.onchange = () => setLogin(startup.checked);
   if (api.prototype) {
-    // 独立原型不接管 Windows 启动项，所有界面沿用硬件加速。
-    login.hidden = saver.closest('label').hidden = memory.closest('.memoryChoice').hidden = true;
+    // 独立原型不接管 Windows 启动项，所有界面沿用硬件加速；安装版只接管登录启动。
+    if (api.installed) setLogin(); else login.hidden = true;
+    saver.closest('label').hidden = memory.closest('.memoryChoice').hidden = true;
   } else setLogin();
   const root = document.documentElement;
   function reflect() {

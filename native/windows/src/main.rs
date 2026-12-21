@@ -6,7 +6,8 @@ mod tray;
 use pipe::Pipe;
 use std::{
     env, io,
-    path::PathBuf,
+    os::windows::process::CommandExt,
+    path::{Path, PathBuf},
     process::{Child, Command},
     time::{SystemTime, UNIX_EPOCH},
 };
@@ -222,6 +223,43 @@ impl Resident {
     }
 }
 
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+// 首次使用安装版时，用打包在应用里的 Node 运行时完成旧数据迁移和旧登录入口切换。
+// 失败时不写入新数据目录，让用户仍可回退到旧版。
+fn prepare_profile(ui: &Path, profile: &Path, legacy: &Path) -> Result<(), String> {
+    if profile.join("config").join("setup.json").is_file() {
+        return Ok(());
+    }
+    let install = ui
+        .parent()
+        .and_then(|folder| folder.parent())
+        .map(|root| root.join("TimeTrace.exe"))
+        .unwrap_or_default();
+    let script = ui.with_file_name("resources").join("app.asar/workers/setup.cjs");
+    let out = Command::new(ui)
+        .env("ELECTRON_RUN_AS_NODE", "1")
+        .arg(&script)
+        .arg("--profile")
+        .arg(profile)
+        .arg("--legacy")
+        .arg(legacy)
+        .arg("--install-exe")
+        .arg(&install)
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()
+        .map_err(|e| format!("无法启动首次准备：{e}"))?;
+    if !out.status.success() {
+        let detail = String::from_utf8_lossy(&out.stderr).trim().to_string();
+        return Err(if detail.is_empty() {
+            "首次启动的数据准备未完成，旧数据保持不变。".into()
+        } else {
+            format!("首次启动的数据准备未完成，旧数据保持不变。\n{detail}")
+        });
+    }
+    Ok(())
+}
+
 fn run() -> Result<(), String> {
     let qa = env::var("TIMETRACE_QA").ok().filter(|v| {
         v.len() == 32
@@ -236,19 +274,26 @@ fn run() -> Result<(), String> {
         .map_err(|e| e.to_string())?
         .with_file_name("win-unpacked");
     let initial = match env::args().nth(1).as_deref() {
-        Some("--tray") => "tray",
+        Some("--tray" | "--updated") => "tray",
         Some("--quick") => "quick",
         Some("--settings") => "settings",
         _ => "main",
     };
-    let channel = qa
-        .as_ref()
-        .map(|id| format!("QA-{id}"))
-        .unwrap_or_else(|| "Prototype041".into());
-    let profile = PathBuf::from(env::var_os("LOCALAPPDATA").ok_or("找不到本地应用目录")?)
-        .join(format!("TimeTrace-{channel}"));
+    let local = PathBuf::from(env::var_os("LOCALAPPDATA").ok_or("找不到本地应用目录")?);
+    // v0.7 安装版：数据在 %LOCALAPPDATA%\TimeTrace，偏好文件在 config\；QA 隔离库保持扁平。
+    let (profile, config) = match &qa {
+        Some(id) => {
+            let dir = local.join(format!("TimeTrace-QA-{id}"));
+            (dir.clone(), dir)
+        }
+        None => {
+            let dir = local.join("TimeTrace");
+            let config = dir.join("config");
+            (dir, config)
+        }
+    };
     let mut host = Resident {
-        background: background::Background::new(profile),
+        background: background::Background::new(profile.clone(), config),
         power: background::Power::default(),
         executable: folder.join("TimeTrace.exe"),
         ui: None,
@@ -258,7 +303,10 @@ fn run() -> Result<(), String> {
         pending_sync: false,
     };
     if !host.executable.is_file() {
-        return Err("找不到界面程序，请保留完整的测试目录。".into());
+        return Err("找不到界面程序，请重新安装 FocusTrace。".into());
+    }
+    if qa.is_none() {
+        prepare_profile(&host.executable, &profile, &local.join("TimeTrace-Prototype041"))?;
     }
     tray::run(
         &class,

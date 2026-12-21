@@ -1,15 +1,15 @@
-# FocusTrace Windows 桌面隔离原型 v0.6.0（开发中）
+# FocusTrace Windows 桌面版 v0.7.0（开发中）
 
-本轮试用包入口为 [TimeTrace.exe](dist/candidate/v0.6.0/TimeTrace.exe)。移动或解压时保留整个 v0.6.0 目录，包括 `win-unpacked`。这是未签名的 Windows x64 原型，使用本机隔离库。首次使用默认日轮，之后沿用你选择的主题。也能打开[独立网页](../design/today-v4.html)预览前端。
+v0.7.0 安装版为 `dist/candidate/v0.7.0/installer/FocusTrace-Setup-0.7.0-win-x64.exe`（NSIS，x64，未签名测试包）。静默安装用 `FocusTrace-Setup-0.7.0-win-x64.exe /S`，默认装到 `%LOCALAPPDATA%\Programs\TimeTrace\` 并创建桌面与开始菜单「时迹」快捷方式；运行时不依赖系统 Node、编译工具或 PowerShell 7。整个 v0.7.0 目录与 `win-unpacked` 一并保留，不要只移动单个文件。也能打开[独立网页](../design/today-v4.html)预览前端。
 
-**从 v0.5.3 切换时，先在旧版托盘右键选择退出。** 两版共用原型目录 `TimeTrace-Prototype041` 和单实例标识，旧版仍在运行时双击新版会唤醒旧版。无需重新建立快照。回退时同样先退出，再打开已安装的 v0.5.3（`%LOCALAPPDATA%\Programs\TimeTrace\`）或保留的旧候选包。
+**数据与升级。** 安装版把个人数据放在 `%LOCALAPPDATA%\TimeTrace\`（`config/`、`data/events.db`、`backups/`、`logs/`、`cache/`、`updates/`）。首次启动若发现旧的 `%LOCALAPPDATA%\TimeTrace-Prototype041\` 数据会先核对再迁移，旧目录原样保留；也会校验并停用旧的 `TimeTrace-live` 登录任务，改为当前用户的新版登录启动项。新安装默认关闭登录自启，首次启动不会直接取数，需要在「设置 → 数据与同步」切到本机记录并开启自动/后台同步。默认卸载保留个人数据；加 `/currentuser /S --delete-app-data` 会连同个人数据目录一起删除。回退前请从托盘完全退出。
 
 ## 日常使用
 
 - 关闭窗口后默认只保留右下角的托盘。最小化会保留窗口。全部窗口关掉、同步完成并空闲约两秒后，界面进程退出。要彻底退出 FocusTrace 请用托盘右键菜单。ActivityWatch 仍按原样运行。
 - 本机已从 v0.4.0 的隔离库建立独立快照。这个新副本在接电和使用电池时都每分钟检查一次记录。打开主窗口或速览时，如果距上次取数已有 15 秒，会顺便再查一次。记录以窗口与空闲状态都能确认到的时间为准，离线时可查看上次保存的记录。
 - 可在「设置 → 托盘与同步」中立即同步，或调整后台更新、用电池时的更新与间隔。主动查看时追加的一次检查只用于开启了自动及后台同步的 1 分钟档。没有快照的新环境先展示示例，不会自动取数。切换来源用「设置 → 外观与数据 → 数据来源」。
-- 这一版由程序管理内存，保留完整绘制。暂未接管登录启动，原登录任务不变。上版基准见[v0.4.1 验收记录](../docs/Windows桌面版Rust原型验收.md)。
+- 这一版由程序管理内存，保留完整绘制。v0.7 安装版在首次准备或迁移旧任务后接管登录自启（新安装默认关闭；旧 `TimeTrace-live` 任务停用后改为 HKCU Run 的 `FocusTrace`）。从开发目录、旧候选包或 QA 隔离库启动时仍不写登录项。上版基准见[v0.4.1 验收记录](../docs/Windows桌面版Rust原型验收.md)。
 
 ## 托盘与速览
 
@@ -29,6 +29,7 @@ npm ci --prefix desktop
 npm --prefix desktop run check:sqlite
 cargo test --locked --manifest-path native/windows/Cargo.toml
 npm --prefix desktop run pack
+npm --prefix desktop run pack:installer
 npm --prefix desktop run check:native -- -Mode smoke -LocalData
 npm --prefix desktop run check:native -- -Mode bench -LocalData
 npm --prefix desktop run check:native -- -Mode soak -IdleSeconds 1800
@@ -42,6 +43,7 @@ npm --prefix desktop run check:handoff -- --power
 npm --prefix desktop run check:visual
 npm --prefix desktop run check:data
 npm --prefix desktop run check:protect
+npm --prefix desktop run check:install
 npm --prefix desktop run check:displays
 npm --prefix desktop run check:dpi
 npm --prefix desktop run check:window
@@ -55,10 +57,19 @@ $env:NODE_PATH = (Resolve-Path desktop/node_modules).Path
 node scripts/check-window.mjs
 ```
 
-- `pack` 会先构建 Rust 发布版，再打包 Electron。已有同一源码的发布版时可用 `pack -- --prebuilt`。如需在长测期间另建候选包，把 `TIMETRACE_STAGE` 设为 `1`，对应原型测试和构建改用 `desktop/dist/candidate`。请勿覆盖正在运行的程序。
+- `pack` 会先构建 Rust 发布版，再打包 Electron（`TIMETRACE_STAGE=1` 时输出到 `desktop/dist/candidate`）。已有同一源码的发布版时可用 `pack -- --prebuilt`。如需在长测期间另建候选包，把 `TIMETRACE_STAGE` 设为 `1`，对应原型测试和构建改用 `desktop/dist/candidate`。`pack:installer` 会运行 Rust 构建、Electron 目录打包和 NSIS 两步构建，生成 `desktop/dist/candidate/v0.7.0/installer/FocusTrace-Setup-0.7.0-win-x64.exe`（可加 `-- --prebuilt` 跳过 cargo）；请勿覆盖正在运行的程序。
 - `check:native`、`check:fresh`、`check:handoff` 走顶层 Rust 程序。`-LocalData` 为合成库。内存采样使用 Windows 11 x64 的私有工作集计数器。运行界面测试时尽量避免其他窗口抢焦点。
 - `check:visual` 需要保留 v0.4.0 的对照包，检查两版界面和动效（v0.5.2 起在 150% 屏上旧版速览尺寸为 340 × 302 DIP，脚本改为核对新版速览为 336 × 296 DIP，并忽略速览左上角新增的 C2 标识区域）。v0.5.3 起截图前会临时关闭速览页的指针事件并合成移动一次鼠标，清掉真实系统光标停在卡片上产生的悬停底色，避免与旧版逐像素对照时误报。其他窗口脚本使用隔离的 Electron 入口核对现有功能。`npm --prefix desktop start` 只用于单独调试 Electron。网页布局脚本依赖 Playwright，缺少 Chromium 时可用 `desktop/node_modules/.bin/playwright.cmd install chromium`。
-- 开发、原型、自动化测试分别使用 `%LOCALAPPDATA%` 下的 `TimeTrace-Dev041`、`TimeTrace-Prototype041`、`TimeTrace-QA-<32位随机十六进制标识>`。包内[资源清单](main/assets.cjs)和[构建配置](tools/pack.cjs)不包含数据库、个人设置、截图、报告或 AW。
+- 开发、原型、自动化测试分别使用 `%LOCALAPPDATA%` 下的 `TimeTrace-Dev041`、`TimeTrace-Prototype041`、`TimeTrace-QA-<32位随机十六进制标识>`；v0.7 安装版使用独立的 `%LOCALAPPDATA%\TimeTrace\`（旧 `TimeTrace-Prototype041` 仅作迁移来源）。包内[资源清单](main/assets.cjs)和[构建配置](tools/pack.cjs)不包含数据库、个人设置、截图、报告或 AW。
+
+## v0.7.0 安装、首次准备与迁移
+
+- **安装包**：`npm --prefix desktop run pack:installer`。NSIS 包安装到 `%LOCALAPPDATA%\Programs\TimeTrace\`：外层 `TimeTrace.exe` 是 Rust 入口（388 KB），`win-unpacked/` 是 Electron 界面、`resources/app.asar`（含 `workers/setup.cjs`、`workers/migrate.cjs`、`workers/pulse.cjs`）和 `LICENSE.TimeTrace.txt`。安装时创建桌面与开始菜单「时迹」快捷方式、当前用户卸载注册表项；`/S` 静默安装。卸载默认保留个人数据并只清理指向安装目录的 HKCU Run `FocusTrace`；`/currentuser /S --delete-app-data` 连同 `%LOCALAPPDATA%\TimeTrace\` 一起删除，不触碰 ActivityWatch 和旧数据目录。
+- **数据目录**：安装版为 `%LOCALAPPDATA%\TimeTrace\`，下设 `config/`、`data/events.db`、`backups/`、`logs/`、`cache/`、`updates/`。配置都在 `config/`（`tray.json`、`sync.json`、`paused.json`、`window.json`、`setup.json`、`legacy-task.json`）。QA 与开发版仍用扁平目录。
+- **首次启动准备**：外层 Rust 发现缺少 `config/setup.json` 时，用随包 Electron 以 `ELECTRON_RUN_AS_NODE=1` 运行 `resources/app.asar/workers/setup.cjs`：创建 6 个目录；若旧 `%LOCALAPPDATA%\TimeTrace-Prototype041\data\events.db` 存在且新库不存在，则用 SQLite 在线备份迁移数据库，核对完整性、事件/采样数、确认截止与逐行指纹，并按本地日期逐段对照，复制 `window.json` `tray.json` `sync.json` `paused.json`，写 `migration-report.json`（version 2）；失败自动回滚、不写 `setup.json`。新安装的 `setup.json` 记录 `migrated:false`、`loginItem:"off"`，不写 Run 项。
+- **旧登录任务接管**：只处理通过归属校验的 `TimeTrace-live`（当前用户、交互登录、最低权限、单一启用的登录触发器、Node 启动旧 `src\aw-importer\live.mjs`）。先把原始任务 XML 保存到 `config/legacy-task.json`，再停用旧任务并写入 `HKCU\...\Run` 的 `FocusTrace = "<安装目录>\TimeTrace.exe" --tray`；任一步失败回退。`setup.cjs` 容忍 `schtasks /XML` 省略默认的 `<RunLevel>` 与触发器 `<Enabled>`。
+- **后台与界面**：Rust 后台调度读取 `config/` 下的偏好；到期且满足条件时以 `ELECTRON_RUN_AS_NODE=1` 运行 `resources/app.asar/workers/pulse.cjs` 同步 ActivityWatch，并回写 `config/sync.json` 的 `lastStart`/`lastSync`。安装版界面带 `--timetrace-installed --timetrace-local`，设置页显示新版登录开关并隐藏旧策略说明。
+- **实机验收**：`npm --prefix desktop run check:install`（`desktop/tools/check-install.mjs`，需机器处于未安装状态）覆盖 11 段：静默安装与文件/asar/快捷方式/卸载项核对、干净首次准备、真实 ActivityWatch 同步与空闲裁剪核对、主界面启动与窗口状态保存、覆盖安装保数据、旧数据与旧任务迁移/最小 PATH 启动、默认卸载保留数据并清登录项、重装后再同步、`--delete-app-data` 彻底卸载与清理。2026-12-21 在 REDMIBOOK-WORK 用官方 ActivityWatch v0.14.4 实测全部通过；`check:handoff -- --power`（模拟睡眠/唤醒/供电切换）、`check:data`、`check:settings`、`npm test`（198 项，197 通过、1 跳过）与 Rust 10 项测试通过。
 
 ## v0.6.0 数据保护：备份、恢复与迁移
 

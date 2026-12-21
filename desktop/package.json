@@ -1,7 +1,7 @@
 {
   "name": "timetrace-preview",
-  "version": "0.6.0",
-  "description": "FocusTrace Windows 桌面测试版（独立数据库）",
+  "version": "0.7.0",
+  "description": "FocusTrace Windows 桌面版（安装包、数据保护、本机数据库）",
   "private": true,
   "license": "MIT",
   "main": "main/index.cjs",
@@ -9,6 +9,8 @@
     "start": "electron .",
     "check:sqlite": "electron tools/sqlite.cjs",
     "pack": "node tools/pack-native.mjs",
+    "pack:installer": "node tools/pack-installer.mjs",
+    "check:install": "node tools/check-install.mjs",
     "check:native": "pwsh -NoProfile -File tools/check-native.ps1",
     "check:fresh": "node tools/check-fresh.mjs",
     "check:handoff": "node tools/check-handoff.mjs",

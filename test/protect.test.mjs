@@ -182,10 +182,10 @@ test('迁移逐段对照通过；目标非空时拒绝覆盖；来源损坏时�
   assert.equal(report.events, before.events);
   assert.ok(report.daysCompared >= 2);
   assert.deepEqual(report.preferences, ['window.json', 'tray.json', 'sync.json']);
-  assert.equal(JSON.parse(readFileSync(join(target, 'tray.json'), 'utf8')).appearance.view, 'b');
+  assert.equal(JSON.parse(readFileSync(join(target, 'config', 'tray.json'), 'utf8')).appearance.view, 'b');
   assert.ok(existsSync(join(target, 'migration-report.json')));
   assert.equal(protect.snapshotInfo(join(target, 'data', 'events.db')).fingerprint, before.fingerprint);
-  assert.equal(compareDatabases(join(source, 'data', 'events.db'), join(target, 'data', 'events.db'), { timeZone }).ok, true);
+  assert.equal((await compareDatabases(join(source, 'data', 'events.db'), join(target, 'data', 'events.db'), { timeZone })).ok, true);
 
   // 目标已有数据后再次迁移必须拒绝，且原目标不受影响
   await assert.rejects(migrateProfile({ source, target, timeZone }), /目标已有内容，拒绝覆盖/);
@@ -207,7 +207,7 @@ test('迁移逐段对照通过；目标非空时拒绝覆盖；来源损坏时�
   tampered.prepare('UPDATE events SET window_title=? WHERE window_title=?').run('Changed', 'Docs');
   tampered.close();
   assert.deepEqual(
-    compareDatabases(join(source, 'data', 'events.db'), join(tamper, 'data/events.db'), { timeZone }),
+    await compareDatabases(join(source, 'data', 'events.db'), join(tamper, 'data/events.db'), { timeZone }),
     { ok: false, reason: 'records', days: 0 },
   );
 });

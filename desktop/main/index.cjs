@@ -12,22 +12,36 @@ const pipe = process.env.TIMETRACE_RESIDENT_PIPE;
 const first = process.env.TIMETRACE_INITIAL;
 delete process.env.TIMETRACE_RESIDENT_PIPE;
 delete process.env.TIMETRACE_INITIAL;
+
+// 双击内部界面程序也只启动最外层入口，不额外创建托盘，也不在迁移前写入数据目录。
+if (!pipe && app.isPackaged && !testing) {
+  const exe = join(process.resourcesPath, '../../TimeTrace.exe');
+  require('node:child_process').spawn(exe, [], { stdio: 'ignore', detached: true }).unref();
+  app.exit();
+  return;
+}
+
 const channel = testing ? 'QA-' + qa : app.isPackaged ? 'Prototype041' : 'Dev041';
-const profile = join(process.env.LOCALAPPDATA, 'TimeTrace-' + channel);
+// v0.7 安装后数据目录与程序分离：%LOCALAPPDATA%\TimeTrace 下的 data、config、backups、logs、cache、updates。
+const profileName = testing ? 'TimeTrace-QA-' + qa : app.isPackaged ? 'TimeTrace' : 'TimeTrace-Dev041';
+const profile = join(process.env.LOCALAPPDATA, profileName);
+const config = testing ? profile : join(profile, 'config');
 mkdirSync(profile, { recursive: true });
+if (!testing) for (const dir of [config, join(profile, 'data'), join(profile, 'backups'), join(profile, 'logs'), join(profile, 'cache'), join(profile, 'updates')])
+  mkdirSync(dir, { recursive: true });
 app.setPath('userData', profile);
 app.setPath('sessionData', profile);
 app.setAppLogsPath(join(profile, 'logs'));
 app.setAppUserModelId('local.timetrace.' + channel);
 app.enableSandbox();
 // 仅旧版对照测试和非打包开发入口保留原开关。Rust 原型始终保留完整绘制。
-const saver = !pipe && (testing || !app.isPackaged) && read(join(profile,'tray.json'))?.saver === true;
+const saver = !pipe && (testing || !app.isPackaged) && read(join(config,'tray.json'))?.saver === true;
 if (saver) app.disableHardwareAcceleration();
 
 const root = app.isPackaged ? app.getAppPath() : join(__dirname, '../..');
 const design = join(root, 'design');
 const icon = app.isPackaged ? join(process.resourcesPath, 'TimeTrace.ico') : join(__dirname, '../icons/focustrace.ico');
-const stateFile = join(profile, 'window.json');
+const stateFile = join(config, 'window.json');
 const types = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.ico': 'image/x-icon' };
 const policy = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 protocol.registerSchemesAsPrivileged([{ scheme: 'timetrace', privileges: { standard: true, secure: true } }]);
@@ -92,6 +106,7 @@ function openMain(blank = false) {
     webPreferences: {
       preload: join(__dirname, '../preload/index.cjs'),
       additionalArguments: [...(sampleOnly ? [] : ['--timetrace-local']), ...(pipe ? ['--timetrace-prototype'] : []),
+        ...(app.isPackaged && !testing ? ['--timetrace-installed'] : []),
         ...(testing ? ['--timetrace-qa', ...(process.env.TIMETRACE_QA_INTRO === '1' ? ['--timetrace-intro'] : [])] : [])],
       contextIsolation: true, sandbox: true, nodeIntegration: false, webviewTag: false,
       devTools: !app.isPackaged || (testing && !benchmark),
@@ -133,12 +148,8 @@ function openMain(blank = false) {
   return win;
 }
 
-// 双击内部界面程序也只启动最外层入口，不额外创建托盘。
-if (!pipe && app.isPackaged && !testing) {
-  const exe = join(process.resourcesPath,'../../TimeTrace.exe');
-  require('node:child_process').spawn(exe,[],{stdio:'ignore',detached:true}).unref();
-  app.exit();
-} else if (!app.requestSingleInstanceLock()) {
+// 双击内部界面程序也只会走上面的最外层入口。
+if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on('second-instance', (_,argv) => { if (app.isReady() && !quitting && !benchmark && !silent(argv)) openMain(); });
@@ -150,7 +161,7 @@ if (!pipe && app.isPackaged && !testing) {
     const helper = app.isPackaged ? join(process.resourcesPath, 'WindowsIcons.exe') :
       join(root, 'node_modules/.cache/timetrace/WindowsIcons.exe');
     const data = sampleOnly ? null : require('./data.cjs')({
-      root, profile, helper, contract, testing, visible, powerMonitor, resident,
+      root, profile, config, helper, contract, testing, visible, powerMonitor, resident,
       completed: result => tray?.completed(result),
     });
     const listeners = [];
@@ -165,7 +176,7 @@ if (!pipe && app.isPackaged && !testing) {
         if (!quick) { quick = session.fromPartition('quick'); localOnly(quick); }
         return quick;
       }
-      tray = require('./tray.cjs')({ root, profile, icon, quickSession, data, openMain,
+      tray = require('./tray.cjs')({ root, profile, config, icon, quickSession, data, openMain,
         current: () => main, visible, testing, contract, saver, resident });
       // One source of power events per mode. The resident also receives time changes.
       if (!resident) for (const event of ['suspend','resume','on-ac','on-battery']) {
@@ -174,7 +185,9 @@ if (!pipe && app.isPackaged && !testing) {
         listeners.push(() => powerMonitor.removeListener(event,handler));
       }
     }
-    const startup = resident ? () => contract.error('UNAVAILABLE') : require('./startup.cjs')(app, testing, contract);
+    // 安装版由外层 Rust 入口负责托盘和登录启动；这里固定指向外层入口，不使用内部界面程序。
+    const startup = require('./startup.cjs')(app, testing, contract,
+      { path: join(process.resourcesPath, '../../TimeTrace.exe') });
     const preferences = require('./preferences.cjs')({profile, data, contract, testing,
       restored: () => tray?.refreshDay() });
     require('../ipc/index.cjs')(contract, () => main, openMain, data, tray, startup, preferences);

@@ -68,7 +68,7 @@
     <div id="powerSection"><div class="serviceGroup"><h3>后台同步</h3></div>
     <p class="settingNote" id="powerHint"></p><div id="backgroundOptions" hidden></div>
     <div class="serviceMessage" role="status" id="powerMessage"></div></div>`;
-  $('#loginPolicy').hidden = !api.prototype;
+  $('#loginPolicy').hidden = !api.prototype || api.installed;
   $('#powerSection').before(startup,$('.traySettings'));
   if (api.prototype) $('.traySettings').insertAdjacentHTML('beforeend',
     '<p class="settingNote">关窗后自动释放界面内存。托盘常驻时没有运行时长限制。</p>');

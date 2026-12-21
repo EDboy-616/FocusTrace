@@ -7,8 +7,9 @@ const { acquireWriter } = require('./storage.cjs');
 let start=Date.now();
 const id=process.env.TIMETRACE_QA;
 const qa=/^[a-f0-9]{32}$/.test(id || '');
-const profile=join(process.env.LOCALAPPDATA,qa ? 'TimeTrace-QA-'+id : 'TimeTrace-Prototype041');
-const settings=join(profile,'sync.json');
+const profile=join(process.env.LOCALAPPDATA,qa ? 'TimeTrace-QA-'+id : 'TimeTrace');
+const config=qa ? profile : join(profile,'config');
+const settings=join(config,'sync.json');
 const log=event=>{
   if (!qa) return;
   const at=Date.now();
@@ -31,9 +32,9 @@ async function runLocked(dbFile) {
   const manual = process.argv[2] === '--manual';
   const prefs=existsSync(settings) ? JSON.parse(readFileSync(settings,'utf8')) :
     {automatic:false,background:false,battery:false,minutes:5};
-  const file=join(profile,'tray.json');
+  const file=join(config,'tray.json');
   const tray=existsSync(file)?JSON.parse(readFileSync(file,'utf8')):{};
-  const flag=join(profile,'paused.json');
+  const flag=join(config,'paused.json');
   const paused=existsSync(flag) ? JSON.parse(readFileSync(flag,'utf8')) !== false : tray.paused;
   if (paused || tray.sample) return;
   if (!manual && (prefs.automatic!==true || prefs.background!==true ||
