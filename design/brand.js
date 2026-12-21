@@ -3,12 +3,11 @@
 // FocusTrace 品牌动效：首次前台打开的开场、点击标识重播，以及切页、换主题、同步和速览的短反馈。
 // 开场只在桌面端首次前台打开或主动重播时出现；静默启动、后台同步和恢复窗口都不会重新加载页面。
 window.focusBrand = (() => {
-  const $ = (s) => document.querySelector(s);
-  const root = document.documentElement;
   const stage = $('#ft-stage');
   const symbol = $('#identity .sign');
   const word = $('#identity .word');
-  const desktop = location.protocol === 'timetrace:';
+  $('#ft-figure').append(symbol.cloneNode(true));
+  $('#ft-name').append(word.cloneNode(true));
   const api = window.timeTrace?.desktop;
   const active = () =>
     root.dataset.motion !== 'reduce' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -27,13 +26,6 @@ window.focusBrand = (() => {
     return n;
   };
   const accent = () => getComputedStyle(root).getPropertyValue('--accent').trim();
-  const seen = () => {
-    try { return localStorage.getItem('timetrace.intro'); } catch { return null; }
-  };
-  const markSeen = () => {
-    try { localStorage.setItem('timetrace.intro', 'done'); } catch {}
-  };
-
   const notice = (msg) => {
     const n = $('#ft-notice');
     if (!n) return;
@@ -136,7 +128,7 @@ window.focusBrand = (() => {
     $('#ft-figure path')?.removeAttribute('mask');
     root.style.overflow = '';
     delete root.dataset.intro;
-    markSeen();
+    save('intro', 'done');
   }
 
   function intro() {
@@ -248,17 +240,6 @@ window.focusBrand = (() => {
     }
     syncTimer = setTimeout(resetSync, 1300);
   }
-  syncButton?.addEventListener('click', syncStart);
-  if ($('#runtimeSettings')) {
-    new MutationObserver(() => {
-      if (!syncing) return;
-      const message = $('#serviceMessage')?.textContent || '';
-      if (message.startsWith('正在获取本机记录')) return;
-      if (/同步完成|^已同步/.test(message)) syncDone(true);
-      else if (/同步未完成|暂时无法确认|没能/.test(message)) syncDone(false);
-    }).observe($('#runtimeSettings'), { subtree: true, childList: true, characterData: true });
-  }
-
   // 打开托盘速览时，从标题栏的 C2 朝速览方向掠过一颗光点。
   function openQuick(at) {
     if (!active() || !stage.hidden || !symbol) return;
@@ -273,7 +254,7 @@ window.focusBrand = (() => {
     spark('M' + x + ' ' + y + ' C' + (x + 240) + ' ' + y + ' ' + (tx - 155) + ' ' + ty + ' ' + tx + ' ' + ty, '#09c4a1', 580);
   }
 
-  const firstForeground = desktop && (!api?.qa || api.intro === true) && !seen();
+  const firstForeground = desktop && (!api?.qa || api.intro === true) && !read('intro');
   if (firstForeground && active()) intro();
 
   return { active, intro, replay: intro, finish, spark, stroke, arrow, openQuick, syncStart, syncDone, notice,

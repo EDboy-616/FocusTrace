@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Readable } from 'node:stream';
 import { createSchedule, runtimeApi } from '../src/runtime.mjs';
+import { serveData } from '../src/web-data.mjs';
 import { openDb } from '../src/aw-importer/sync.mjs';
 
 function fixture(t) {
@@ -121,4 +122,24 @@ test('运行接口只接受本机同源 JSON，Windows 操作使用固定参数'
   assert.equal((await send({key:'minutes', value:30})).data.minutes, 30);
   assert.ok((await send(sync)).data.sync.ok);
   assert.equal(calls.length, 1);
+});
+
+test('网页标题检索按字节限流并正确拼接跨分片中文，不接受表单或地址栏请求', async () => {
+  const calls = [];
+  const service = { titles(input) { calls.push(input); return { days: [] }; } };
+  async function send(body, method = 'POST', type = 'application/json; charset=utf-8') {
+    const bytes = Buffer.from(body);
+    const req = Readable.from([bytes.subarray(0, 12), bytes.subarray(12)]);
+    Object.assign(req, { method, headers: { 'content-type': type } });
+    const res = { writeHead(code) { this.code = code; return this; }, end() {} };
+    await serveData(req, res, new URL('http://localhost/api/titles'), service);
+    return res.code;
+  }
+  const body = '{"query":"中文"}';
+  assert.equal(await send(body, 'GET'), 405);
+  assert.equal(await send(body, 'POST', 'text/plain'), 415);
+  assert.equal(await send('{"query":"未完成'), 400);
+  assert.equal(await send(JSON.stringify({ query: '字'.repeat(1400) })), 413);
+  assert.equal(await send(body), 200);
+  assert.deepEqual(calls, [{ query: '中文' }]);
 });

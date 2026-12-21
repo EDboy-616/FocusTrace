@@ -111,6 +111,8 @@ dialog > * { min-width: 0; scrollbar-gutter: stable; scrollbar-width: thin; }
 }
 #appResults { grid-row: 4; }
 #entries { grid-row: 5; }
+#entries [data-chunk] { height: calc(var(--count) * var(--row)); }
+#entries.sameApp [data-chunk] { --row: 2.9rem; }
 #appResults .appLine:focus-visible { outline-offset: -2px; }
 #entries .empty, #appResults .empty { padding: 2rem 0; }
 #entries .line:last-child { border: 0; }
@@ -153,6 +155,8 @@ dialog > * { min-width: 0; scrollbar-gutter: stable; scrollbar-width: thin; }
 }
 #entries.sameApp .meter i { min-width: 1px; }
 @container results (max-width: 29rem) {
+  #entries [data-chunk] { --row: 4.5rem; }
+  #entries.sameApp [data-chunk] { --row: 3.25rem; }
   #appResults .appLine {
     grid-template-columns: var(--icon) minmax(0, 1fr) 5.65em 3em;
     grid-template-areas: 'icon name duration pct' 'icon meter meter meter'; gap: 0.32rem 0.55rem;

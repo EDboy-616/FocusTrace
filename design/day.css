@@ -133,25 +133,9 @@ body > header {
   border-bottom: 1px solid var(--line);
 }
 .bar, main { max-width: 1510px; padding: 0 var(--space); margin: auto; }
-.bar, .brand, .tools, .row, .datebar, .timebar, .ticks { display: flex; align-items: center; }
+.bar, .tools, .row, .datebar, .timebar, .ticks { display: flex; align-items: center; }
 .bar, .row { justify-content: space-between; gap: 12px; }
 .bar { min-height: 70px; font-size: var(--small); }
-.brand {
-  gap: 4px;
-  color: var(--accent);
-  font-size: 1.56rem; font-weight: 700;
-  letter-spacing: 0.04em;
-}
-.brand strong { margin-left: 6px; }
-.brand i {
-  width: 5px;
-  background: currentColor;
-  border-radius: 4px;
-  transform: skew(-16deg);
-  height: 23px;
-}
-.brand i:first-child { height: 11px; margin-top: 12px; }
-.brand i:nth-child(2) { height: 17px; margin-top: 6px; }
 .tools { gap: 12px; }
 footer, .row, small, .ticks, .pct, .empty { color: var(--muted); }
 footer {

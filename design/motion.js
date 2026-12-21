@@ -461,6 +461,21 @@ const dayMotion = (() => {
       stagger(section, '.bookApps,.trLine > i', reveal, 280, 24, 8);
     }
   }
+  // 下拉框和工具菜单共用退出动画。重新打开时取消旧动画，旧回调不能关闭新菜单。
+  function dismiss(panel, animate, done) {
+    if (!animate || !enabled()) return done();
+    panel.inert = true;
+    const fade = panel.animate(
+      [{ opacity: 1, transform: 'translateY(0)', scale: '1' },
+       { opacity: 0, transform: 'translateY(var(--slide, -4px))', scale: '.985' }],
+      { duration: 130, easing },
+    );
+    fade.onfinish = () => {
+      if (!panel.inert) return;
+      panel.inert = false;
+      done();
+    };
+  }
   // 弹窗关闭过渡结束后再清空内容；期间重新打开则保留新内容。
   function closed(dialog, cleanup) {
     if (dialog.open) return;
@@ -509,5 +524,5 @@ const dayMotion = (() => {
     stagger(dialog, '.hourPlot i', { transform: ['scaleY(0)', 'scaleY(1)'] }, 480, 18, 26);
     readingRows(dialog, '.reportRow:not(.tableHeader)');
   }
-  return { update, settle, screen, position, navigate, expand, closed, matches, sorted, list, tideCursor, tideDetail, report };
+  return { update, dismiss, settle, screen, position, navigate, expand, closed, matches, sorted, list, tideCursor, tideDetail, report };
 })();

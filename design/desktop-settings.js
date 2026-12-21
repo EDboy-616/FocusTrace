@@ -10,7 +10,6 @@
     }
   } catch {}
   const sheet = $('#settings'), nav = sheet.querySelector('.settingsPages');
-  const root = document.documentElement;
   const tabs = [
     ['appearance','外观与显示','M4 4h16v12H4zM12 16v4m-4 0h8M7 8h5'],
     ['background','启动与后台','M12 2v10M6.3 5.8a9 9 0 1 0 11.4 0'],
@@ -84,17 +83,15 @@
       <button class="settingAction" id="openData">打开目录</button></div>
     <div class="option"><span>应用图标缓存<small>保存在 FocusTrace 数据库中，已计入占用。</small></span><span id="iconCount"></span></div>
     <div class="serviceGroup"><h3>备份与恢复</h3></div>
-    <p class="settingNote">备份包含本机活动记录、窗口标题和图标，不含外观偏好。恢复会覆盖当前本机记录；恢复前会自动留存一份恢复前备份，恢复后界面会重新载入。</p>
+    <p class="settingNote">备份保存在本机，包含活动记录、窗口标题和图标，不含外观偏好。请妥善保管备份文件。</p>
     <div class="settingActions"><button class="settingAction" id="createBackup">创建备份</button>
       <button class="settingAction" id="openBackups">打开备份目录</button></div>
     <div class="serviceMessage" role="status" id="storageMessage"></div>
     <div id="backupList" class="backupList" aria-label="备份列表"></div>
     <div class="serviceGroup"><h3>标题与诊断</h3></div>
     <p class="settingNote">回看可在本机搜索窗口标题。托盘速览隐藏标题。诊断信息只列出软件版本和显示环境。复制后可自行分享，FocusTrace 不会自动上传日志。</p>`;
-  const sign = '<svg class="sign" viewBox="0 0 109 100" fill="currentColor" aria-hidden="true"><path d="M30 32C35 11 43 1 60 1C71 1 78 9 75 17C73 24 62 23 62 16C62 12 58 11 55 14C51 17 49 22 47 30C68 29 84 24 98 19C108 16 113 29 102 34C94 37 87 39 79 41L73 73C72 80 74 83 80 81C89 77 95 83 91 91C88 97 80 100 73 99C58 98 53 89 56 72L61 44L44 46L38 76C35 91 27 100 14 99C4 99 -2 94 1 85C3 79 9 75 15 78C20 80 22 76 23 70L27 48C20 49 15 52 11 56C4 63 -3 57 2 47C7 38 17 34 30 32Z"/></svg>';
-  const word = '<svg class="word" viewBox="0 0 438 62" fill="none" stroke="currentColor" stroke-width="10.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M7 54V16Q7 8 15 8H44M7 33H35M58 23H72Q80 23 80 31V46Q80 54 72 54H58Q50 54 50 46V31Q50 23 58 23ZM124 23H102Q94 23 94 31V46Q94 54 102 54H124M138 23V46Q138 54 146 54H160Q168 54 168 46V23M210 23H189C178 23 178 38 189 38H203C215 38 215 54 203 54H181"/><path stroke="var(--trace)" d="M221 8H261M241 8V54M265 54V31Q265 23 273 23H289M302 23H322Q330 23 330 31V54H308C297 54 297 39 308 39H329M373 23H352Q344 23 344 31V46Q344 54 352 54H373M428 54H397Q388 54 388 45V32Q388 23 397 23H421Q431 23 431 32V38H389"/></svg>';
   $('#aboutSettings').innerHTML = `
-    <div class="product"><div class="lockup" role="img" aria-label="FocusTrace">${sign}${word}</div><div class="tagline"><span>See where your attention goes.</span><span id="version"></span></div></div>
+    <div class="product"><div class="lockup" role="img" aria-label="FocusTrace">${$('#identity').innerHTML}</div><div class="tagline"><span>${esc($('#ft-motto').textContent)}</span><span id="version"></span></div></div>
     <div class="option"><span>版本更新<small>在浏览器查看 GitHub 发布记录。</small></span>
       <button class="settingAction" id="updates">查看发布页 ↗</button></div>
     <div class="serviceGroup"><h3>ActivityWatch 集成</h3></div>
@@ -105,14 +102,24 @@
     <div class="serviceMessage" role="status" id="aboutMessage"></div>`;
 
   const request = (action, arg) => api.preferences(action, arg).catch(()=>({ok:false}));
-  const esc = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const pad = n => String(n).padStart(2,'0');
   const backupTime = iso => {
     const date = new Date(iso);
     return Number.isFinite(date.getTime())
-      ? `${date.getFullYear()}-${pad(date.getMonth()+1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}` : '';
+      ? `${dateKey(date)} ${pad(date.getHours())}:${pad(date.getMinutes())}` : '';
   };
-  let backups = [], pendingRestore = '', restoring = false, backingUp = false;
+  let backups = [], pendingRestore = '', busy = false;
+  const storageMessage = $('#storageMessage');
+  const create = $('#createBackup');
+  async function runBackup(action, message, name) {
+    busy = create.disabled = true;
+    pendingRestore = '';
+    storageMessage.textContent = message;
+    renderBackups();
+    const result = await request(action, name);
+    busy = false;
+    create.disabled = sample;
+    return result;
+  }
   function renderBackups() {
     const list = $('#backupList');
     if (sample) { list.replaceChildren(); return; }
@@ -126,14 +133,14 @@
         item.events == null ? '' : item.events+' 条记录', item.verified === true ? '创建时已校验' : '旧版备份']
         .filter(Boolean).join(' · ');
       const name = esc(item.name);
-      const actions = restoring ? '' :
-        `<button class="settingAction" type="button" data-backup-action="verify" data-backup-name="${name}">校验</button>
-         <button class="settingAction" type="button" data-backup-action="restore" data-backup-name="${name}">恢复…</button>`;
-      const confirm = pendingRestore === item.name && !restoring ?
+      const actions = busy || pendingRestore === item.name ? '' :
+        `<button class="settingAction" type="button" data-backup-action="verify">校验</button>
+         <button class="settingAction" type="button" data-backup-action="restore">恢复…</button>`;
+      const confirm = pendingRestore === item.name ?
         `<div class="backupConfirm" role="alert">
-          <span>将用这份备份覆盖当前本机记录。恢复前会自动留存当前数据的恢复前备份。</span>
+          <span>恢复将覆盖当前记录。FocusTrace 会先备份现有记录，再恢复并重新载入。</span>
           <div class="settingActions">
-            <button class="settingAction" type="button" data-backup-action="confirm" data-backup-name="${name}">确认恢复</button>
+            <button class="settingAction" type="button" data-backup-action="confirm">覆盖并恢复</button>
             <button class="settingAction" type="button" data-backup-action="cancel">取消</button>
           </div>
         </div>` : '';
@@ -141,24 +148,28 @@
         <div class="backupInfo"><strong>${title}</strong><small>${esc(meta)}</small></div>
         <div class="backupActions">${actions}</div>${confirm}</div>`;
     }).join('');
-    if (restoring) list.querySelectorAll('button').forEach(b => { b.disabled = true; });
   }
   async function loadBackups() {
     const result = await request('backups');
     if (sample) return;
-    backups = result.ok && Array.isArray(result.data.items) ? result.data.items : [];
-    if (!result.ok) $('#storageMessage').textContent = '暂时无法读取备份列表。';
+    if (!result.ok) {
+      $('#backupList').replaceChildren();
+      storageMessage.textContent = '暂时无法读取备份列表。';
+      return;
+    }
+    backups = result.data.items;
     renderBackups();
   }
   async function storage() {
-    const actions = [$('#createBackup'),$('#openBackups'),$('#openData')];
+    pendingRestore = '';
+    $('#backupList').replaceChildren();
+    const actions = [create,$('#openBackups'),$('#openData')];
     for (const button of actions) button.disabled = true;
     $('#dbPath').textContent = sample ? '切换到本机记录后可管理存储。' : '正在读取…';
     $('#iconCount').textContent = $('#dbSize').textContent = '';
     if (sample) {
-      $('#storageMessage').textContent = '';
-      backups = []; pendingRestore = '';
-      renderBackups();
+      storageMessage.textContent = '';
+      backups = [];
       return;
     }
     const result = await request('storage');
@@ -170,7 +181,7 @@
     $('#dbPath').textContent = result.data.path;
     $('#dbSize').textContent = (result.data.bytes / 1048576).toFixed(2)+' MB';
     $('#iconCount').textContent = result.data.icons+' 个';
-    for (const button of actions) button.disabled = button.id === 'createBackup' && (backingUp || restoring);
+    for (const button of actions) button.disabled = button === create && busy;
     await loadBackups();
   }
   $('#privacyTab').onclick = storage;
@@ -180,50 +191,40 @@
     $('#version').textContent = 'v'+result.data.version+' · Windows 候选版 · x64';
     $('#diagnostics').textContent = result.data.diagnostics;
   };
-  $('#createBackup').onclick = async () => {
-    if (backingUp || restoring || sample) return;
-    backingUp = $('#createBackup').disabled = true;
-    $('#storageMessage').textContent = '正在创建并校验备份…';
-    const result = await request('backup');
-    backingUp = false;
-    $('#createBackup').disabled = restoring;
-    await loadBackups();
-    $('#storageMessage').textContent = result.ok && result.data.verified ?
+  create.onclick = async () => {
+    if (busy || sample) return;
+    const result = await runBackup('backup', '正在创建并校验备份…');
+    if (sample) return;
+    storageMessage.textContent = result.ok && result.data.verified ?
       `备份已通过校验（${result.data.events} 条记录），可在下方列表中查看。` : '未能完成备份，请检查磁盘空间和目录权限。';
+    await loadBackups();
   };
   $('#backupList').onclick = async event => {
     const button = event.target.closest('button[data-backup-action]');
-    if (!button || restoring || sample) return;
-    const action = button.dataset.backupAction, name = button.dataset.backupName || '';
-    if (action === 'restore') {
-      pendingRestore = name;
-      $('#storageMessage').textContent = '';
+    if (!button || busy || sample) return;
+    const action = button.dataset.backupAction, name = button.closest('[data-backup-item]').dataset.backupItem;
+    const focus = key => $('#backupList [data-backup-item="' + CSS.escape(name) + '"] [data-backup-action="' + key + '"]')?.focus();
+    if (action === 'restore' || action === 'cancel') {
+      pendingRestore = action === 'restore' ? name : '';
+      storageMessage.textContent = '';
       renderBackups();
-      $('#backupList [data-backup-action="confirm"]')?.focus();
-    } else if (action === 'cancel') {
-      pendingRestore = '';
-      renderBackups();
+      focus(pendingRestore ? 'cancel' : 'restore');
     } else if (action === 'verify') {
-      $('#storageMessage').textContent = '正在校验备份…';
-      const result = await request('verify-backup', name);
-      if (!sample) $('#storageMessage').textContent = result.ok ?
-        `备份校验通过（${result.data.events} 条记录）。` : '备份校验未通过，不能用于恢复。';
-    } else if (action === 'confirm') {
-      restoring = true;
-      pendingRestore = '';
-      $('#createBackup').disabled = true;
-      $('#storageMessage').textContent = '正在校验备份并恢复…';
+      const result = await runBackup('verify-backup', '正在校验备份…', name);
+      if (sample) return;
+      storageMessage.textContent = result.ok ?
+        `备份校验通过（${result.data.events} 条记录）。` : '备份校验未通过，请检查备份文件。';
       renderBackups();
-      const result = await request('restore', name);
+      focus('verify');
+    } else if (action === 'confirm' && name && pendingRestore === name) {
+      const result = await runBackup('restore', '正在校验备份并恢复…', name);
       if (!result.ok) {
-        restoring = false;
-        $('#createBackup').disabled = false;
-        $('#storageMessage').textContent = '恢复失败，当前记录保持不变。';
-        await loadBackups();
-        return;
+        if (sample) return;
+        storageMessage.textContent = result.error?.code === 'UNAVAILABLE' ?
+          '正在处理其他任务，请稍后重试。' : '未能确认恢复结果，请检查当前记录和恢复前的备份。';
+        return loadBackups();
       }
       try { sessionStorage.setItem('timetrace.restoreNotice', `已从备份恢复 ${result.data.events} 条记录`); } catch {}
-      $('#storageMessage').textContent = '已恢复，正在重新载入记录…';
       location.reload();
     }
   };

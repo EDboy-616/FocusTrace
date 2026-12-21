@@ -28,7 +28,7 @@ module.exports = function createDesktopData({ profile, config, root, helper, con
   }
   async function call(method, input = {}) {
     if (draining) await draining;
-    if (closing || requests.size >= 64) return Promise.resolve(error('UNAVAILABLE'));
+    if (closing || requests.size >= 64) return error('UNAVAILABLE');
     try { child ??= launch(); } catch { return error('DATA_UNAVAILABLE'); }
     const id = ++serial;
     return new Promise(resolve => {
@@ -37,7 +37,8 @@ module.exports = function createDesktopData({ profile, config, root, helper, con
         requests.delete(id);
         resolve(result);
       };
-      const timer = setTimeout(() => finish(error('TIMEOUT')), method === 'sync.run' || method === 'storage.backup' || method === 'storage.restore' ? 90000 : 20000);
+      const slow = ['sync.run', 'storage.backup', 'storage.verifyBackup', 'storage.restore'].includes(method);
+      const timer = setTimeout(() => finish(error('TIMEOUT')), slow ? 90000 : 20000);
       requests.set(id, finish);
       try { child.postMessage({ id, method, input }); }
       catch { finish(error('DATA_UNAVAILABLE')); }
@@ -49,21 +50,21 @@ module.exports = function createDesktopData({ profile, config, root, helper, con
   let battery = prefs?.battery === true, onBattery = powerMonitor.isOnBatteryPower();
   let demo = true, sleeping = false, notifying = false;
   let last = resident ? prefs?.lastSync : undefined;
-  function persist(next, allow = battery) {
+  function persist({automatic, background, minutes} = plan.status(), allow = battery) {
     const lastStart = resident ? plan.lastStart() : undefined;
-    writeFileSync(path + '.tmp', JSON.stringify({...next,battery:allow,lastStart,lastSync:resident ? last : undefined}));
+    writeFileSync(path + '.tmp', JSON.stringify({automatic,background,minutes,battery:allow,lastStart,lastSync:resident ? last : undefined}));
     renameSync(path + '.tmp', path);
+  }
+  function remember(value) {
+    last = value;
+    if (resident) {
+      try { persist(); } catch { /* 本轮写库已完成 */ }
+    }
   }
   async function sync() {
     const summaryEstimates = resident ? read(join(config,'tray.json'))?.appearance?.estimates === true : undefined;
     const result = await call('sync.run', { silent: !visible(), summaryEstimates });
-    if (result.ok) last = result.data;
-    else if (last) last = { at:last.at, ok:false };
-    if (resident) {
-      // 交还托盘前只保存调度时间和同步状态，不保存标题或查询结果。
-      const {automatic,background,minutes}=plan.status();
-      try { persist({automatic,background,minutes}); } catch { /* 本轮写库已完成 */ }
-    }
+    remember(result.ok ? result.data : last && { at:last.at, ok:false });
     // 等调度器结束当前任务，再用同一数据进程刷新摘要，避免退出后又立即新建。
     notifying = true;
     setImmediate(() => {
@@ -131,8 +132,7 @@ module.exports = function createDesktopData({ profile, config, root, helper, con
       if (method.startsWith('sync.')) {
         if (method === 'sync.setPreferences') {
           if (input.key === 'battery') {
-            const {automatic,background,minutes} = plan.status();
-            persist({automatic,background,minutes},input.value);
+            persist(plan.status(),input.value);
             battery = input.value;
             applyPolicy();
           } else plan.set(input.key, input.value);
@@ -152,7 +152,7 @@ module.exports = function createDesktopData({ profile, config, root, helper, con
       }
       const response = await call(method, input);
       // 恢复后的同步进度以恢复进来的数据库为准，不再沿用旧进程里的最近结果。
-      if (response.ok && method === 'storage.restore') last = undefined;
+      if (response.ok && method === 'storage.restore') remember(undefined);
       if (response.ok && response.data.sync)
         response.data.sync = status(last?.at === response.data.sync.at ? last : response.data.sync).sync;
       if (response.ok && method === 'records.getSummary' && last && last.at === response.data.through) {

@@ -175,10 +175,13 @@ function timeBins(rows, start, end, step) {
   for (const bin of bins) bin.value = total(bin.rows);
   return bins;
 }
+function ranked(counts) {
+  return Array.from(counts, ([key, ms]) => ({ key, m: ms / 60000 })).sort((a, b) => b.m - a.m);
+}
 function rank(rows) {
   const counts = new Map();
   for (const r of rows) counts.set(r.key, (counts.get(r.key) || 0) + elapsedMs(r));
-  return Array.from(counts, ([key, ms]) => ({ key, m: ms / 60000 })).sort((a, b) => b.m - a.m);
+  return ranked(counts);
 }
 function sessions(rows, limit) {
   const blocks = [];
@@ -261,10 +264,15 @@ async function loadAppIcons(id, checkOnly = false, attempt = 0) {
   }
 }
 function records(list, estimated = false) {
+  const keys = new Map();
   return (list ?? []).map(([s, e, exe, title], sourceIndex) => {
-    const base = appBase(exe);
-    const key = base.toLowerCase();
-    if (!names[key]) names[key] = base;
+    let key = keys.get(exe);
+    if (!key) {
+      const base = appBase(exe);
+      key = base.toLowerCase();
+      keys.set(exe, key);
+      names[key] ||= base;
+    }
     return { s, e, key, title, sourceIndex, estimated };
   });
 }
@@ -277,6 +285,7 @@ function dayRows(dayData) {
   return { measured, estimates, combined, overlap: dayData?.overlapMs || measured !== original };
 }
 function byRange(list, ranges) {
+  if (ranges.length === 1 && ranges[0][0] < ranges[0][1]) return clip(list, ...ranges[0]);
   return ranges.flatMap(([s, e]) => (s < e ? clip(list, s, e) : []));
 }
 function filterRange() {
@@ -295,13 +304,13 @@ function prepare() {
   const until = dayCompare.confirmedEnd(data);
   const confirmed = (rows) => (until === null || until >= timeline.dayMinutes ? rows : clip(rows, 0, until));
   all = confirmed(current.combined);
-  events = byRange(all, ranges);
+  events = fullDay() ? all : byRange(all, ranges);
   coverage = null;
   if (data.sampling && !sample) {
-    const selected = (rows) => byRange(confirmed(rows), ranges);
+    const selected = (rows) => fullDay() ? confirmed(rows) : byRange(confirmed(rows), ranges);
     coverage = dayCompare.coverage(
       selected(data.sampling.active.map(([s, e]) => ({ s, e }))),
-      selected(current.measured),
+      current.combined === current.measured ? events : selected(current.measured),
       selected(current.estimates),
       estimateSwitch.checked,
     );
@@ -438,16 +447,6 @@ function timelineSlots(l, r, position) {
       tabindex="${slots ? -1 : 0}" style="${position(from, until)}"></button>`;
   }
   return slots;
-}
-function rail(list, l, r) {
-  const position = (s, e) => `left:${100 * (s - l) / (r - l)}%;width:${100 * (e - s) / (r - l)}%`;
-  const bars = clip(list, l, r).map(({ s, e, key, app, estimated }) => {
-    const title = `${esc(name(key))} ${exactClock(s)} – ${exactClock(e)} · ${exactDuration(e - s)}`;
-    return `<i data-rank="${app.index}" data-tone="${sunAtlas.railTone(app.index)}"
-      title="${title}${estimated ? ' · 估算' : ''}" style="${position(s, e)}"></i>`;
-  });
-  return `<div class="rail" ${bars.length > 150 ? 'data-dense ' : ''}role="group" aria-label="使用时间线，可用左右方向键查看时段">
-    ${bars.join('')}${timelineSlots(l, r, position)}${nowLine(l, r)}</div>`;
 }
 function tickStep(l, r) {
   return [15, 30, 60, 120, 180, 240].find((s) => (r - l) / s <= 7) || 240;
@@ -607,6 +606,19 @@ function apiDayUrl(titles = false, date = currentDate) {
   if (titles) query.set('titles', '1');
   return '/api/day?' + query;
 }
+// 同步截止点相同仍可能有补录。直接比较接口返回的 JSON 值，避免每分钟把整月记录转成两份长字符串。
+function sameSnapshot(a, b) {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+  if (Array.isArray(a)) {
+    if (!Array.isArray(b) || a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) if (!sameSnapshot(a[i], b[i])) return false;
+    return true;
+  }
+  const keys = Object.keys(a);
+  return !Array.isArray(b) && keys.length === Object.keys(b).length &&
+    keys.every(k => Object.hasOwn(b, k) && sameSnapshot(a[k], b[k]));
+}
 async function loadDay(reason = 'load') {
   const silent = reason === 'silent';
   // 检查到相同快照时，让上一轮仍在下载的图标继续生效。
@@ -645,17 +657,13 @@ async function loadDay(reason = 'load') {
     const next = await res.json();
     if (id !== request) return;
     next.date ??= currentDate;
-    // 同一截止时间内仍可能补到窗口记录、估算和空闲修正，不能只对比时间戳。
-    if (silent && !offline && !previousUnavailable && data?.sync?.at === next.sync?.at &&
-        JSON.stringify(data) === JSON.stringify(next)) return;
+    if (silent && !offline && !previousUnavailable && data?.sync?.at === next.sync?.at && sameSnapshot(data, next)) return;
     // 仅在前日有记录时，读取同一时区下不含窗口标题的前日明细。
     let prior = null,
       failed = false;
     if ((next.yesterday > 0 || next.yesterdayHasEstimates) && dayCompare.confirmedEnd(next) !== null) {
-      const prev = new Date(currentDate + 'T00:00:00Z');
-      prev.setUTCDate(prev.getUTCDate() - 1);
       try {
-        const prevDate = prev.toISOString().slice(0, 10);
+        const prevDate = periodData.shift(currentDate, -1);
         const res = await requestData(apiDayUrl(false, prevDate), {
           cache: 'no-store',
           signal: AbortSignal.timeout(3500),
@@ -691,54 +699,70 @@ async function loadDay(reason = 'load') {
   if (silent) ++request;
   if (data.appIcons && data.events.length) void loadAppIcons(request);
 }
+// 长列表按块留好滚动空间。搜索和统计始终读取完整记录，拖动滑块或 End 可直接跳到末尾。
+let detailsObserver;
+function showRecords(container, rows, longest, at) {
+  detailsObserver?.disconnect();
+  detailsObserver = null;
+  const scale = longest && exactDuration(longest / 60000);
+  const line = (r) => {
+    const time = popupClock.label(r.s, 'seconds') + ' – ' + popupClock.label(r.e, 'seconds');
+    const note = r.estimated ? '同一应用的短暂空白 · 估算' : r.title;
+    const info = longest
+      ? `<i class="meter" aria-hidden="true" title="最长一条为 ${scale}"><i style="width:${(100 * elapsedMs(r)) / longest}%"></i></i>`
+      : esc(name(r.key));
+    return `<div class="line" data-at="${r.s}"><span>${time}</span>${longest ? '' : icon(r.key)}
+      <span class="recordInfo">${info}${note ? '<small>' + esc(note) + '</small>' : ''}</span>
+      <span>${exactDuration(r.e - r.s)}</span></div>`;
+  };
+  const size = 48;
+  if (rows.length <= size * 2 || typeof IntersectionObserver === 'undefined') {
+    container.innerHTML = rows.map(line).join('') || '<div class="empty">没有匹配记录</div>';
+    return;
+  }
+  const chunk = (i) => rows.slice(i, i + size).map(line).join('');
+  const anchor = at == null ? 0 : rows.findIndex((r) => r.s === +at);
+  let html = chunk(0);
+  for (let i = size; i < rows.length; i += size) {
+    const count = Math.min(size, rows.length - i);
+    html += i <= anchor && anchor < i + size ? chunk(i)
+      : `<div data-chunk="${i}" style="--count:${count}" aria-hidden="true"></div>`;
+  }
+  container.innerHTML = html;
+  detailsObserver = new IntersectionObserver((entries, observer) => {
+    for (const { isIntersecting, target } of entries) {
+      if (!isIntersecting || !target.isConnected || observer !== detailsObserver) continue;
+      observer.unobserve(target);
+      target.outerHTML = chunk(+target.dataset.chunk);
+    }
+  }, { scrollMargin: '700px' });
+  for (const block of container.querySelectorAll('[data-chunk]')) detailsObserver.observe(block);
+}
 function drawPopup(keepPosition = false) {
   const container = $('#entries');
   const position = keepPosition ? container.scrollTop : 0;
-  const anchor = position && [...container.children].find((row) => row.offsetTop + row.offsetHeight > position);
+  const anchor = position && Array.from(container.children).find((r) => r.offsetTop + r.offsetHeight > position);
   const delta = anchor ? position - anchor.offsetTop : 0;
-  const needle = ($('#search').value || '').trim().toLowerCase();
-  const moment = /^([01]?\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?$/.exec(needle);
-  const from = moment && +moment[1] * 60 + Number(moment[2]) + Number(moment[3] || 0) / 60;
-  const ranges = moment ? popupClock.period([from, from + (moment[3] ? 1 / 60 : 1)]) : [];
-  const filtered = popup.filter((r) =>
-    moment
-      ? ranges.some(([s, e]) => r.s < e && r.e > s)
-      : (name(r.key) + ' ' + r.key + ' ' + popupClock.label(r.s, 'seconds') + ' ' + (r.title || ''))
-          .toLowerCase()
-          .includes(needle),
-  );
-  const subtotal = total(filtered);
-  const estimatedCount = filtered.filter((r) => r.estimated).length;
-  $('#matches').textContent = needle
-    ? '匹配 ' +
-      filtered.length +
-      ' 条 · ' +
-      exactDuration(subtotal) +
-      ' · 占所查记录 ' +
-      percent(subtotal, total(popup))
-    : estimatedCount
-      ? '实测 ' + (popup.length - estimatedCount) + ' 条 · 估算 ' + estimatedCount + ' 条'
-      : popup.length === 1 ? '' : '共 ' + popup.length + ' 条记录';
-  // 单应用详情用最长一条作固定标尺，筛选后也可直接比较时长。
+  const needle = $('#search').value.trim().toLowerCase();
+  const moment = periodData.parseTime(needle);
+  const ranges = moment && popupClock.period(moment);
+  const filtered = !needle ? popup : popup.filter((r) => ranges
+    ? ranges.some(([s, e]) => r.s < e && r.e > s)
+    : (name(r.key) + ' ' + r.key + ' ' + popupClock.label(r.s, 'seconds') + ' ' + (r.title || ''))
+        .toLowerCase().includes(needle));
+  const subtotal = needle && total(filtered);
+  const estimated = !needle && filtered.filter((r) => r.estimated).length;
   const longest = container.classList.contains('sameApp')
-    ? popup.reduce((max, row) => Math.max(max, elapsedMs(row)), 0)
-    : 0;
-  if (longest && !needle) $('#matches').textContent += ' · 最长 ' + exactDuration(longest / 60000);
-  container.innerHTML =
-    filtered
-      .map((r) => {
-        const time = popupClock.label(r.s, 'seconds') + ' – ' + popupClock.label(r.e, 'seconds');
-        const note = r.estimated ? '同一应用的短暂空白 · 估算' : r.title;
-        const info = longest
-          ? `<i class="meter" aria-hidden="true" title="最长一条为 ${exactDuration(longest / 60000)}"><i style="width:${(100 * elapsedMs(r)) / longest}%"></i></i>`
-          : esc(name(r.key));
-        return `<div class="line" data-at="${r.s}"><span>${time}</span>${longest ? '' : icon(r.key)}
-          <span class="recordInfo">${info}${note ? '<small>' + esc(note) + '</small>' : ''}</span>
-          <span>${exactDuration(r.e - r.s)}</span></div>`;
-      })
-      .join('') || '<div class="empty">没有匹配记录</div>';
-  const nextAnchor = anchor && container.querySelector('[data-at="' + anchor.dataset.at + '"]');
-  restoreScroll(container, nextAnchor ? nextAnchor.offsetTop + delta : position);
+    ? popup.reduce((max, row) => Math.max(max, elapsedMs(row)), 0) : 0;
+  const count = estimated ? `实测 ${popup.length - estimated} 条 · 估算 ${estimated} 条`
+    : popup.length === 1 ? '' : `共 ${popup.length} 条记录`;
+  $('#matches').textContent = needle
+    ? `匹配 ${filtered.length} 条 · ${exactDuration(subtotal)} · 占所查记录 ${percent(subtotal, total(popup))}`
+    : count + (longest ? ' · 最长 ' + exactDuration(longest / 60000) : '');
+  const at = anchor ? anchor.dataset.at : undefined;
+  showRecords(container, filtered, longest, at);
+  const next = anchor && container.querySelector('[data-at="' + at + '"]');
+  restoreScroll(container, next ? next.offsetTop + delta : position);
 }
 function openDetails(rows, title, source = data) {
   popupDay = source;
@@ -760,7 +784,9 @@ function openDetails(rows, title, source = data) {
   drawPopup();
   showList($('#details'));
 }
+let titleRequest = 0;
 $('#titles').onchange = async () => {
+  const id = ++titleRequest;
   if (sample) return;
   if (zone !== browserZone() || lastToday !== today()) {
     refresh();
@@ -775,13 +801,13 @@ $('#titles').onchange = async () => {
       });
       if (!res.ok) throw Error();
       const full = await res.json();
-      if (popup !== rows || !$('#titles').checked) return;
+      if (id !== titleRequest || popup !== rows || !$('#details').open) return;
       if (full.startMs !== popupDay.startMs || full.timeZone !== popupDay.timeZone) throw Error();
       if (full.date && full.date !== popupDay.date) throw Error();
       const titles = dayCompare.titlesFor(rows, popupDay.events, full.events);
       rows.forEach((r, i) => (r.title = titles[i]));
     } catch {
-      if (popup !== rows || !$('#titles').checked) return;
+      if (id !== titleRequest || popup !== rows || !$('#details').open) return;
       $('#titles').checked = false;
       $('#matches').textContent = '标题加载失败，请重新打开明细后再试';
       return;
@@ -792,8 +818,11 @@ $('#titles').onchange = async () => {
 $('#close').onclick = () => $('#details').close();
 $('#details').onclose = () => {
   dayMotion.closed($('#details'), () => {
+    detailsObserver?.disconnect();
+    detailsObserver = null;
     popup = [];
     popupDay = popupClock = null;
+    $('#detailApp').onclick = $('#detailReview').onclick = null;
     $('#entries').replaceChildren();
     $('#search').value = '';
     $('#titles').checked = false;

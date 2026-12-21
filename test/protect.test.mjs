@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
@@ -74,6 +74,7 @@ test('备份生成清单并可列出、校验；恢复会先留存恢复前备�
   const manual = await protect.createBackup(db, profile, 'manual');
   assert.equal(manual.verified, true);
   assert.equal(manual.events, before.events);
+  assert.equal(manual.sampling, before.sampling);
   assert.equal(protect.isBackupName(manual.name), true);
   const manifest = JSON.parse(readFileSync(join(profile, 'backups', manual.name, 'backup.json'), 'utf8'));
   assert.equal(manifest.integrity, 'ok');
@@ -101,6 +102,8 @@ test('备份生成清单并可列出、校验；恢复会先留存恢复前备�
   assert.match(restored.safetyBackup, /^before-restore-/);
   assert.equal(db.open, false);
   assert.ok(!existsSync(join(profile, 'data', 'summary.json')), '恢复后应清掉旧摘要缓存');
+  for (const name of ['restore-staging.db', 'restore-previous.db'])
+    assert.ok(!existsSync(join(profile, 'data', name)));
 
   const reopened = openDb(file);
   track(reopened);
@@ -118,6 +121,42 @@ test('备份生成清单并可列出、校验；恢复会先留存恢复前备�
   const final = openDb(file);
   track(final);
   assert.equal(protect.fingerprint(final), afterNew.fingerprint);
+});
+
+test('校验和恢复均比对创建时的清单，拒绝记录被改但结构完整的副本', async t => {
+  const root = mkdtempSync(join(tmpdir(), 'tt-manifest-'));
+  const { profile, file, db } = await makeProfile(root);
+  const track = cleanup(t, root);
+  track(db);
+  const original = protect.fingerprint(db);
+  const { name } = await protect.createBackup(db, profile);
+  const folder = join(profile, 'backups', name);
+  const copy = openDb(join(folder, 'events.db'));
+  track(copy);
+  copy.exec("UPDATE events SET window_title='Changed'");
+  assert.equal(copy.pragma('integrity_check', { simple: true }), 'ok');
+  copy.close();
+  assert.throws(() => protect.verifyBackup(profile, name), /snapshot mismatch/);
+  await assert.rejects(protect.restoreBackup({ profile, file, db, name }), /snapshot mismatch/);
+  assert.equal(protect.fingerprint(db), original);
+  assert.equal(protect.listBackups(profile).length, 1);
+  writeFileSync(join(folder, 'backup.json'), '{}');
+  assert.throws(() => protect.verifyBackup(profile, name), /invalid manifest/);
+  assert.deepEqual(protect.listBackups(profile), []);
+});
+
+test('无清单的旧版备份仍可列出、校验和恢复', async t => {
+  const root = mkdtempSync(join(tmpdir(), 'tt-legacy-'));
+  const { profile, file, db, now } = await makeProfile(root);
+  const track = cleanup(t, root);
+  track(db);
+  const { name } = await protect.createBackup(db, profile);
+  rmSync(join(profile, 'backups', name, 'backup.json'));
+  assert.equal(protect.listBackups(profile)[0].verified, null);
+  const before = protect.verifyBackup(profile, name);
+  addEvent(db, now);
+  await protect.restoreBackup({ profile, file, db, name });
+  assert.equal(protect.snapshotInfo(file).fingerprint, before.fingerprint);
 });
 
 test('非法名称、损坏备份与换入后失败都被拒绝且原库不变', async t => {
@@ -149,6 +188,7 @@ test('非法名称、损坏备份与换入后失败都被拒绝且原库不变',
 
   // 换入之后失败（模拟核对不通过）：回退到原库，清理临时文件与自动备份
   const good = await protect.createBackup(db, profile, 'manual');
+  const count = protect.listBackups(profile).length;
   await assert.rejects(
     protect.restoreBackup({
       profile, file, db, name: good.name,
@@ -159,10 +199,26 @@ test('非法名称、损坏备份与换入后失败都被拒绝且原库不变',
   assert.equal(db.open, false);
   assert.ok(!existsSync(join(profile, 'data', 'restore-staging.db')));
   assert.ok(!existsSync(join(profile, 'data', 'restore-previous.db')));
+  assert.equal(protect.listBackups(profile).length, count);
   assert.equal(protect.listBackups(profile).filter(item => item.kind === 'before-restore').length, 0);
   const reopened = openDb(file);
   track(reopened);
   assert.equal(protect.fingerprint(reopened), original.fingerprint);
+});
+
+test('换入后清理缓存失败也会回滚，不丢失最近新增的记录', async t => {
+  const root = mkdtempSync(join(tmpdir(), 'tt-rollback-'));
+  const { profile, file, db, now } = await makeProfile(root);
+  const track = cleanup(t, root);
+  track(db);
+  const { name } = await protect.createBackup(db, profile);
+  addEvent(db, now);
+  const expected = protect.fingerprint(db);
+  mkdirSync(join(profile, 'data', 'summary.json'));
+  await assert.rejects(protect.restoreBackup({ profile, file, db, name }));
+  assert.equal(db.open, false);
+  assert.equal(protect.snapshotInfo(file).fingerprint, expected);
+  assert.equal(protect.listBackups(profile).length, 1);
 });
 
 test('迁移逐段对照通过；目标非空时拒绝覆盖；来源损坏时不产生半成品', async t => {
@@ -180,10 +236,14 @@ test('迁移逐段对照通过；目标非空时拒绝覆盖；来源损坏时�
   const report = await migrateProfile({ source, target, timeZone });
   assert.equal(report.fingerprint, before.fingerprint);
   assert.equal(report.events, before.events);
+  assert.equal(report.sampling, before.sampling);
+  assert.equal(report.confirmedUntil, before.confirmedUntil);
   assert.ok(report.daysCompared >= 2);
   assert.deepEqual(report.preferences, ['window.json', 'tray.json', 'sync.json']);
   assert.equal(JSON.parse(readFileSync(join(target, 'config', 'tray.json'), 'utf8')).appearance.view, 'b');
   assert.ok(existsSync(join(target, 'migration-report.json')));
+  assert.deepEqual(readdirSync(target).sort(), ['config', 'data', 'migration-report.json']);
+  assert.deepEqual(readdirSync(join(target, 'config')).sort(), ['sync.json', 'tray.json', 'window.json']);
   assert.equal(protect.snapshotInfo(join(target, 'data', 'events.db')).fingerprint, before.fingerprint);
   assert.equal((await compareDatabases(join(source, 'data', 'events.db'), join(target, 'data', 'events.db'), { timeZone })).ok, true);
 
@@ -210,4 +270,21 @@ test('迁移逐段对照通过；目标非空时拒绝覆盖；来源损坏时�
     await compareDatabases(join(source, 'data', 'events.db'), join(tamper, 'data/events.db'), { timeZone }),
     { ok: false, reason: 'records', days: 0 },
   );
+});
+
+test('并发迁移不会误删已发布的数据，移除目标后可再次迁移至空目录', async t => {
+  const root = mkdtempSync(join(tmpdir(), 'tt-publish-'));
+  const { profile: source, db } = await makeProfile(root, 'source');
+  const track = cleanup(t, root);
+  track(db);
+  const before = protect.fingerprint(db);
+  const target = join(root, 'target');
+  const results = await Promise.allSettled([migrateProfile({ source, target }), migrateProfile({ source, target })]);
+  assert.equal(results.filter(r => r.status === 'fulfilled').length, 1);
+  assert.equal(protect.snapshotInfo(join(target, 'data/events.db')).fingerprint, before);
+  rmSync(target, { recursive: true, force: true });
+  assert.equal(protect.fingerprint(db), before);
+  mkdirSync(target);
+  assert.equal((await migrateProfile({ source, target })).fingerprint, before);
+  assert.deepEqual(readdirSync(root).sort(), ['source', 'target']);
 });

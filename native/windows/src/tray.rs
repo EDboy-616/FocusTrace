@@ -351,6 +351,7 @@ pub fn run(
     icon: &Path,
     initial: &str,
     qa: bool,
+    prepare: impl FnOnce() -> Result<(), String>,
     mut handler: impl FnMut(&str) -> bool + 'static,
 ) -> Result<(), String> {
     let Some(_instance) = acquire(class, initial)? else {
@@ -407,9 +408,13 @@ pub fn run(
         };
         let result = if data.hIcon.is_null() {
             Err(io::Error::last_os_error().to_string())
+        } else if let Err(error) = prepare() {
+            // 只有单实例锁持有者可以迁移。其他启动请求会排入隐藏窗口的消息队列。
+            DestroyIcon(data.hIcon);
+            Err(error)
         } else {
             WINDOW.set(hwnd);
-            let tip = wide("FocusTrace · Rust 原型 · 单击看速览，双击打开");
+            let tip = wide("FocusTrace · 单击看速览，双击打开");
             data.szTip[..tip.len()].copy_from_slice(&tip);
             add_icon(&data);
             let result = if handler(initial) {

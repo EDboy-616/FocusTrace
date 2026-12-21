@@ -47,7 +47,11 @@ const appearance = (() => {
       if (current[key] !== value) current[key] = value;
     if (finish) {
       document.getElementById('settings')?.classList.remove('opening');
-      document.getAnimations().forEach((a) => a.finish());
+      // 无限旋转的同步图标没有结束帧，finish() 会抛出 InvalidStateError。
+      for (const a of document.getAnimations()) {
+        if (a.effect?.getComputedTiming().endTime === Infinity) a.cancel();
+        else a.finish();
+      }
     }
   }
   function set(key, value) {
@@ -83,7 +87,7 @@ const appearance = (() => {
       sheet.querySelector('.sheetBody').scrollTop = 0;
     };
     sheet.addEventListener('animationend', (e) => {
-      if (e.animationName === 'enterSettings') sheet.classList.remove('opening');
+      if (e.target === sheet) sheet.classList.remove('opening');
     });
     sheet.querySelector('#closeSettings').onclick = sheet.querySelector('#doneSettings').onclick = () =>
       sheet.close();

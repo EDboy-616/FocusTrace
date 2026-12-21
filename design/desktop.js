@@ -72,9 +72,8 @@
   }
   panel.onchange = () => { reflect(); publish(true); };
   new MutationObserver(() => publish()).observe(root, { attributes:true,
-    attributeFilter:['data-view','data-theme','data-scheme','data-skin','data-font','data-motion'] });
-  for (const el of [estimateSwitch,$('#source')]) el.addEventListener('change',() => publish());
-  window.addEventListener('popstate', () => publish());
+    attributeFilter:['data-source','data-view','data-theme','data-scheme','data-skin','data-font','data-motion'] });
+  estimateSwitch.addEventListener('change', () => publish());
   const stop = api.listen(({page,key,...at}) => {
     if (page === 'moving' || page === 'settled') {
       setWindowMoving(page === 'moving');

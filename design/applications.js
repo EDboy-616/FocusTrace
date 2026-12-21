@@ -36,16 +36,7 @@ function showApplications(panel, { state, model, selectedDay: day, scope, go, ch
   const value = `<div class="big apValue" title="${used ? exactDuration(used) : ''}">${used ? duration(used, true) : '—'}</div>`;
   const heading = `<h2>${icon(key)}<span title="${title}">${title}</span></h2>`;
 
-  function notices() {
-    const messages = [];
-    const failed = model.days.filter((d) => d.status === '读取失败').map((d) => short(d.date));
-    const pending = model.days.filter((d) => d.note).map((d) => short(d.date) + ' ' + d.note);
-    if (model.estimated) messages.push('全部用时含估算 ' + exactDuration(model.estimated));
-    if (pending.length) messages.push(pending.join('　'));
-    if (failed.length) messages.push('仅含已读取日期 · ' + failed.join('、') + ' 读取失败');
-    if (!used) messages.push('所选范围内没有这个应用的记录，可以改选其他应用。');
-    return messages.length ? `<p class="reportNotice">${messages.join('　')}</p>` : '';
-  }
+  const notice = rangeNotice(model, 'reportNotice', !used && '所选范围内没有这个应用的记录，可以改选其他应用。');
 
   function strip(content, label) {
     const turn = (step) => `<button data-turn="${step}" aria-label="${step < 0 ? '上一组' : '下一组'}${label}" hidden></button>`;
@@ -109,8 +100,16 @@ function showApplications(panel, { state, model, selectedDay: day, scope, go, ch
   }
   // 保持从早到晚的原始顺序，只让今天可滚动的明细默认贴到末条。
   const live = !sample && day.date === today();
-  const records = (items = rows, id = 'entries') =>
-    `<div class="apRecords" data-scroll-id="${id}"${live ? ' data-follow-latest' : ''}>${items.map(record).join('')}</div>`;
+  function records(items = rows, id = 'entries') {
+    // 首尾直接排版，保证定位到首条和最新一条。中间分组按需排版，保留全部键盘焦点。
+    const size = 32;
+    let html = '';
+    for (let i = 0; i < items.length; i += size) {
+      const chunk = items.slice(i, i + size).map(record).join('');
+      html += i && i + size < items.length ? `<div class="apBatch" style="--count:${size}">${chunk}</div>` : chunk;
+    }
+    return `<div class="apRecords" data-scroll-id="${id}"${live ? ' data-follow-latest' : ''}>${html}</div>`;
+  }
   const chart = (days = model.days, mode = period) =>
     rangeCharts({ view, days, date: day.date, period: mode, key, hour: state.hour });
 
@@ -159,27 +158,24 @@ function showApplications(panel, { state, model, selectedDay: day, scope, go, ch
       <div class="apBreakdown">${chart()}${picked(records())}</div>`;
   }
 
-  panel.innerHTML = `<div class="apPage">${notices()}<div class="apLayout ap-${view}">${{ a: tide, b: journal, c: orbit, d: mosaic }[view]()}</div></div>`;
+  panel.innerHTML = `<div class="apPage">${notice}<div class="apLayout ap-${view}">${{ a: tide, b: journal, c: orbit, d: mosaic }[view]()}</div></div>`;
   // 用户已经向上浏览时，workspace 会在重绘后恢复原位置。
   for (const list of panel.querySelectorAll('[data-follow-latest]')) restoreScroll(list, list.scrollHeight);
   const input = panel.querySelector('#findProgram');
   const index = panel.querySelector('.programList');
   function search() {
-    const needle = input.value.trim().toLowerCase();
-    let found = 0;
+    const found = matchingApps(model.apps, input.value);
     for (const button of index.querySelectorAll('[data-key]')) {
-      const k = button.dataset.key;
-      button.hidden = !(name(k) + ' ' + k + '.exe').toLowerCase().includes(needle);
-      if (!button.hidden) found++;
+      button.hidden = !!found && !found.has(button.dataset.key);
     }
-    panel.querySelector('#programCount').textContent = needle ? found + ' / ' + model.apps.length : model.apps.length;
-    panel.querySelector('#noProgram').hidden = found > 0 || !needle;
+    panel.querySelector('#programCount').textContent = found ? found.size + ' / ' + model.apps.length : model.apps.length;
+    panel.querySelector('#noProgram').hidden = found?.size !== 0;
   }
   const reveal = (list) =>
     list
       .querySelector('[aria-pressed=true]:not([hidden])')
       ?.scrollIntoView({ block: 'nearest', inline: 'nearest', container: 'nearest' });
-  search();
+  if (query.trim()) search();
   input.oninput = () => {
     search();
     index.scrollTo(0, 0);

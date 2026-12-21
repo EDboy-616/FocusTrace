@@ -274,12 +274,13 @@ module.exports = function createTray({ root, profile, config, icon, quickSession
     appearance: () => ({ ...style, material }),
     demo: () => sample, settings, release,
     visibilityChanged: () => data?.visibilityChanged(),
-    refreshDay() { if (!closing && !fresh()) invalidate(); },
+    refreshDay(force = false) { if (!closing && (force || !fresh())) invalidate(); },
     completed(result) {
       if (closing || sample) return;
       invalidate();
       if (visible()) current().webContents.send('window.navigate',{page:'sync'});
-      else if (!quick && result.ok) summary().catch(() => {});
+      // 安装版的数据进程已在同步时写入速览缓存，窗口关闭时无需再次查库。
+      else if (!resident && !quick && result.ok) summary().catch(() => {});
     },
     waking() { data?.refreshOnOpen(); clearTimeout(single); clearTimeout(recycle); destroyQuick(); },
     released() {

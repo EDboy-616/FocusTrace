@@ -174,42 +174,11 @@ const workspace = (() => {
     setDate(sample ? sampleDate : localDay);
   }
 
-  // 正在淡出的菜单仍占原位，但不拦截点击；再次打开或换页时立即归位。
-  const closingMenus = new WeakSet();
-  function settleMenu(panel) {
-    if (!closingMenus.has(panel)) return;
-    closingMenus.delete(panel);
-    for (const a of panel.getAnimations()) a.cancel();
-    panel.inert = false;
-    panel.style.pointerEvents = '';
-  }
   function closeMenus(animate = false) {
-    const reduced = document.documentElement.dataset.motion === 'reduce';
     for (const panel of document.querySelectorAll('.toolPanel')) {
-      if (panel.hidden) continue;
+      if (panel.hidden || panel.inert) continue;
       panel.previousElementSibling.setAttribute('aria-expanded', 'false');
-      settleMenu(panel);
-      const fade = animate && !reduced && typeof panel.animate === 'function' && typeof Element !== 'undefined';
-      if (!fade) {
-        panel.hidden = true;
-        continue;
-      }
-      // 主题与明暗菜单收起时轻轻回落；只动真实面板，不保留副本。
-      closingMenus.add(panel);
-      panel.inert = true;
-      panel.style.pointerEvents = 'none';
-      const settle = () => {
-        if (!closingMenus.has(panel)) return;
-        closingMenus.delete(panel);
-        panel.hidden = true;
-        panel.inert = false;
-        panel.style.pointerEvents = '';
-        for (const a of panel.getAnimations()) a.cancel();
-      };
-      panel.animate(
-        [{ opacity: 1, transform: 'translateY(0)', scale: '1' }, { opacity: 0, transform: 'translateY(-4px)', scale: '.985' }],
-        { duration: 130, easing: 'cubic-bezier(.2,.78,.2,1)', fill: 'forwards' },
-      ).finished.then(settle, settle);
+      dayMotion.dismiss(panel, animate, () => { panel.hidden = true; });
     }
   }
   function initTools() {
@@ -244,10 +213,13 @@ const workspace = (() => {
     for (const menu of document.querySelectorAll('.toolMenu')) {
       const [toggle, list] = menu.children;
       toggle.onclick = () => {
-        const open = list.hidden || closingMenus.has(list);
+        const open = list.hidden || list.inert;
         closeMenus(true);
         if (open) {
-          settleMenu(list);
+          if (list.inert) {
+            list.inert = false;
+            for (const a of list.getAnimations()) a.cancel();
+          }
           toggle.setAttribute('aria-expanded', 'true');
           list.hidden = false;
           list.querySelector('[aria-pressed=true],input:checked')?.focus({ preventScroll: true });
@@ -272,16 +244,11 @@ const workspace = (() => {
       menu.addEventListener('focusout', (e) => {
         // 点击明暗文字时焦点会先短暂落到 body，等 label 把点击转给单选项。
         // 已在淡出的菜单不再立即隐藏，让收起动画播完。
-        if (e.relatedTarget && !menu.contains(e.relatedTarget) && !closingMenus.has(list)) closeMenus();
+        if (e.relatedTarget && !menu.contains(e.relatedTarget) && !list.inert) closeMenus();
       });
     }
     document.addEventListener('pointerdown', (e) => {
-      if (!e.target.closest('.toolMenu')) {
-        for (const panel of document.querySelectorAll('.toolPanel')) {
-          if (closingMenus.has(panel)) settleMenu(panel);
-        }
-        closeMenus(true);
-      }
+      if (!e.target.closest('.toolMenu')) closeMenus(true);
     });
     $('#themeList').addEventListener('click', (e) => {
       if (!e.target.closest('button')) return;
@@ -330,17 +297,23 @@ const workspace = (() => {
 
   function frame() {
     const { page, period, date } = state;
-    root.dataset.page = page;
-    document.title = 'FocusTrace · ' + pages[page];
-    dayMotion.navigate($('#pages'), page);
-    const chosen = $('#themeList [data-view="' + view + '"]');
-    $('#themeToggle').innerHTML =
-      chosen.querySelector('svg').outerHTML + chosen.querySelector('strong').outerHTML;
-    $('#themeToggle').setAttribute(
-      'aria-label',
-      '界面主题，当前' + chosen.querySelector('strong').textContent,
-    );
-    $('#source').value = sample ? 'sample' : 'local';
+    if (root.dataset.page !== page) {
+      root.dataset.page = page;
+      document.title = 'FocusTrace · ' + pages[page];
+      dayMotion.navigate($('#pages'), page);
+    }
+    if (root.dataset.view !== view) {
+      root.dataset.view = view;
+      const chosen = $('#themeList [data-view="' + view + '"]');
+      const label = chosen.querySelector('strong');
+      $('#themeToggle').innerHTML = chosen.querySelector('svg').outerHTML + label.outerHTML;
+      $('#themeToggle').setAttribute('aria-label', '界面主题，当前' + label.textContent);
+      for (const b of document.querySelectorAll('.viewChoices button'))
+        b.setAttribute('aria-pressed', String(b.dataset.view === view));
+    }
+    const source = sample ? 'sample' : 'local';
+    if (root.dataset.source !== source) root.dataset.source = source;
+    $('#source').value = source;
     pickers.sync($('#source'));
     if (sampleOnly) $('#sourceTrigger').disabled = true;
     pickers.sync($('#part'));
@@ -371,10 +344,7 @@ const workspace = (() => {
     $('#dateLabel').classList.toggle('compact', caption.length > 12);
     $('#dateLabel').classList.toggle('numeric', caption.includes('/'));
     $('#range').hidden = $('#part').selectedIndex !== 4;
-    root.dataset.view = view;
     $('#chartTip').hidden = true;
-    for (const b of document.querySelectorAll('.viewChoices button'))
-      b.setAttribute('aria-pressed', String(b.dataset.view === view));
     for (const b of document.querySelectorAll('#period button')) {
       b.hidden = b.dataset.period === 'day' && page === 'trends';
       b.setAttribute('aria-pressed', String(b.dataset.period === period));
@@ -429,7 +399,6 @@ const workspace = (() => {
     }
     const [from, to] = range();
     const identity = [sample, zone, from, to].join('/');
-    const query = new URLSearchParams({ from, to, tz: zone });
     if (identity !== cacheKey || (!silent && problem)) {
       raw = model = sync = problem = null;
     } else if (raw && !silent) {
@@ -440,6 +409,7 @@ const workspace = (() => {
     if (sample) {
       raw = bounds.map(periodData.example);
     } else {
+      const query = new URLSearchParams({ from, to, tz: zone });
       const current = (controller = new AbortController());
       if (!silent) render();
       try {
@@ -455,8 +425,7 @@ const workspace = (() => {
         // 截止相同也可能补录；跨进已选时段时，即使没有新记录也要更新等待状态。
         const started = model?.days.some((d, i) => d.status === '尚未到该时段' &&
           next[i].startMs + d.ranges[0][0] * 60000 <= Date.now());
-        if (silent && !problem && !started && sync?.at === result.sync?.at &&
-            raw?.every((day, i) => JSON.stringify(day) === JSON.stringify(next[i]))) return;
+        if (silent && !problem && !started && sync?.at === result.sync?.at && sameSnapshot(raw, next)) return;
         sync = result.sync;
         raw = next;
       } catch {

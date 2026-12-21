@@ -22,6 +22,8 @@ v0.7.0 安装版为 `dist/candidate/v0.7.0/installer/FocusTrace-Setup-0.7.0-win-
 
 构建需要 Windows x64、PowerShell 7、Node.js 24、Rust 稳定版 MSVC 工具链、Visual Studio C++ 构建工具和 Windows SDK。运行打好的测试包无需这些开发工具。网页依赖缺失时先用 `npm install --ignore-scripts`。桌面依赖单独锁定，不在根目录重建 Electron 原生模块。
 
+打包时，esbuild 把桌面端使用的脚本和样式逐文件压缩到 `desktop/dist/renderer/`，保留原来的加载顺序和文件名。修改界面请编辑 `design/` 中的源文件。生成安装包前先运行 `pack` 更新候选包。
+
 ```pwsh
 $env:TIMETRACE_STAGE = '1'
 npm test
@@ -66,19 +68,19 @@ node scripts/check-window.mjs
 ## v0.7.0 安装、首次准备与迁移
 
 - **安装包**：`npm --prefix desktop run pack:installer`。NSIS 包安装到 `%LOCALAPPDATA%\Programs\TimeTrace\`：外层 `TimeTrace.exe` 是 Rust 入口（388 KB），`win-unpacked/` 是 Electron 界面、`resources/app.asar`（含 `workers/setup.cjs`、`workers/migrate.cjs`、`workers/pulse.cjs`）和 `LICENSE.TimeTrace.txt`。安装时创建桌面与开始菜单「时迹」快捷方式、当前用户卸载注册表项；`/S` 静默安装。卸载默认保留个人数据并只清理指向安装目录的 HKCU Run `FocusTrace`；`/currentuser /S --delete-app-data` 连同 `%LOCALAPPDATA%\TimeTrace\` 一起删除，不触碰 ActivityWatch 和旧数据目录。
-- **数据目录**：安装版为 `%LOCALAPPDATA%\TimeTrace\`，下设 `config/`、`data/events.db`、`backups/`、`logs/`、`cache/`、`updates/`。配置都在 `config/`（`tray.json`、`sync.json`、`paused.json`、`window.json`、`setup.json`、`legacy-task.json`）。QA 与开发版仍用扁平目录。
-- **首次启动准备**：外层 Rust 发现缺少 `config/setup.json` 时，用随包 Electron 以 `ELECTRON_RUN_AS_NODE=1` 运行 `resources/app.asar/workers/setup.cjs`：创建 6 个目录；若旧 `%LOCALAPPDATA%\TimeTrace-Prototype041\data\events.db` 存在且新库不存在，则用 SQLite 在线备份迁移数据库，核对完整性、事件/采样数、确认截止与逐行指纹，并按本地日期逐段对照，复制 `window.json` `tray.json` `sync.json` `paused.json`，写 `migration-report.json`（version 2）；失败自动回滚、不写 `setup.json`。新安装的 `setup.json` 记录 `migrated:false`、`loginItem:"off"`，不写 Run 项。
-- **旧登录任务接管**：只处理通过归属校验的 `TimeTrace-live`（当前用户、交互登录、最低权限、单一启用的登录触发器、Node 启动旧 `src\aw-importer\live.mjs`）。先把原始任务 XML 保存到 `config/legacy-task.json`，再停用旧任务并写入 `HKCU\...\Run` 的 `FocusTrace = "<安装目录>\TimeTrace.exe" --tray`；任一步失败回退。`setup.cjs` 容忍 `schtasks /XML` 省略默认的 `<RunLevel>` 与触发器 `<Enabled>`。
+- **数据目录**：安装版为 `%LOCALAPPDATA%\TimeTrace\`，下设 `config/`、`data/events.db`、`backups/`、`logs/`、`cache/`、`updates/`。配置都在 `config/`（`tray.json`、`sync.json`、`paused.json`、`window.json`、`setup.json`、`legacy-task.json`）。QA 隔离库采用扁平配置，开发版使用 `TimeTrace-Dev041/config/`。
+- **首次启动准备**：外层 Rust 入口取得单实例锁后，若缺少 `config/setup.json`，用随包 Electron 以 `ELECTRON_RUN_AS_NODE=1` 运行 `resources/app.asar/workers/setup.cjs`：创建 6 个目录；若旧 `%LOCALAPPDATA%\TimeTrace-Prototype041\data\events.db` 存在且新库不存在，则用 SQLite 在线备份迁移数据库，核对完整性、事件/采样数、确认截止与逐行指纹，并按本地日期逐段对照，复制 `window.json` `tray.json` `sync.json` `paused.json`，写 `migration-report.json`（version 2）；失败自动回滚、不写 `setup.json`。新安装的 `setup.json` 记录 `migrated:false`、`loginItem:"off"`，不写 Run 项。
+- **旧登录任务接管**：只处理通过归属校验的 `TimeTrace-live`（当前用户、交互登录、最低权限、单一启用的登录触发器、Node 启动旧 `src\aw-importer\live.mjs`）。先把原始任务 XML 保存到 `config/legacy-task.json`，再停用旧任务并写入 `HKCU\...\Run` 的 `FocusTrace = "<安装目录>\TimeTrace.exe" --tray`；已有相同启动项时直接复用，发生冲突或无法读取启动项时保留原任务。回退只删除本次创建且内容未变的启动项。`setup.cjs` 容忍 `schtasks /XML` 省略默认的 `<RunLevel>` 与触发器 `<Enabled>`。
 - **后台与界面**：Rust 后台调度读取 `config/` 下的偏好；到期且满足条件时以 `ELECTRON_RUN_AS_NODE=1` 运行 `resources/app.asar/workers/pulse.cjs` 同步 ActivityWatch，并回写 `config/sync.json` 的 `lastStart`/`lastSync`。安装版界面带 `--timetrace-installed --timetrace-local`，设置页显示新版登录开关并隐藏旧策略说明。
 - **实机验收**：`npm --prefix desktop run check:install`（`desktop/tools/check-install.mjs`，需机器处于未安装状态）覆盖 11 段：静默安装与文件/asar/快捷方式/卸载项核对、干净首次准备、真实 ActivityWatch 同步与空闲裁剪核对、主界面启动与窗口状态保存、覆盖安装保数据、旧数据与旧任务迁移/最小 PATH 启动、默认卸载保留数据并清登录项、重装后再同步、`--delete-app-data` 彻底卸载与清理。2026-12-21 在 REDMIBOOK-WORK 用官方 ActivityWatch v0.14.4 实测全部通过；`check:handoff -- --power`（模拟睡眠/唤醒/供电切换）、`check:data`、`check:settings`、`check:onboarding`、`npm test`（198 项，197 通过、1 跳过）与 Rust 10 项测试通过。`check:onboarding` 用隔离 QA 目录和回环模拟 ActivityWatch 验证干净配置的首次使用路径：无 `events.db` 时以示例打开 → 在「数据与同步」切到本机记录并自动建库 → 开启自动/后台同步与 1 分钟间隔 → 手动同步写入记录。验收后已把 v0.7.0 安装到本机 `%LOCALAPPDATA%\Programs\TimeTrace\`，配置为「本机记录 + 自动/后台同步 1 分钟（含电池）」由托盘后台运行，官方 ActivityWatch 真实同步导入 128 条记录。
 
 ## v0.6.0 数据保护：备份、恢复与迁移
 
 - **备份清单**：桌面试用库生成备份时，每个备份目录改为 `<manual|before-restore>-<UTC时间>-<6位随机>`，除 `events.db` 外还有 `backup.json` 清单，记录版本、类型、创建时间、完整性、记录数、采样数、确认截止和逐行内容指纹，不含窗口标题、应用名或路径。设置「隐私与存储」按时间倒序列出备份，显示大小、记录数，创建时校验的标为「创建时已校验」，没有清单的旧目录标为「旧版备份」。旧备份目录仍可校验和恢复。
-- **校验**：每份备份可单独点「校验」，按实际文件重跑 `integrity_check` 与逐行指纹，结果回执在按钮下方。
+- **校验**：每份备份可单独点「校验」，按实际文件重跑 `integrity_check` 与逐行指纹计算。有清单时还会核对指纹、记录数、采样数和确认截止时间。清单损坏或内容不符时停止恢复并保留现有库。
 - **覆盖恢复**：点「恢复…」在同一条目内展开确认，再点「确认恢复」才会执行。流程为：校验备份名字与目录、完整校验快照 → 自动生成一份 `before-restore` 恢复前备份 → 用 SQLite 在线备份把备份库复制到暂存文件并再次核对指纹 → 关闭当前数据库、清掉 WAL/SHM → 原子替换 `data/events.db` → 核对新库指纹 → 清理暂存与旧摘要缓存。任一步失败都会回退到恢复前的数据库，并清理本次暂存文件与本次自动备份，原有备份不受影响；恢复成功的自动备份会留在列表中，再次选择它恢复即可回到恢复前的状态。恢复成功后界面自动重载，顶部提示「已从备份恢复 N 条记录」。恢复和备份期间拒绝并发请求；数据进程若被强制中断，下次启动会清理残留的 `restore-staging.db` 与 `restore-previous.db`。
-- **迁移工具**：`node desktop/tools/migrate.mjs --source <profile目录> --target <profile目录> [--time-zone Asia/Shanghai]`。只用只读事务固定来源视图，再通过 SQLite 在线备份生成目标库，不直接复制运行中的数据库文件；校验完整性、记录/采样数量、确认截止与逐行指纹；按每个本地日期重算单日统计（含标题口径）逐段对照；复制 `window.json`、`tray.json`、`sync.json`、`paused.json` 四项偏好（缓存、日志、备份不随迁）。全部在目标目录内的暂存位置完成并通过后才发布 `data/` 与 `migration-report.json`。目标已有任何内容时拒绝覆盖；失败时清理暂存、不留下半成品、不改动来源；回退即删除目标目录，来源不变、可重新迁移。
-- **验证**：`npm --prefix desktop run check:protect` 用临时目录和合成记录演练 7 项：备份清单与校验、覆盖恢复并留存恢复前备份、用恢复前备份回退、异常输入与损坏备份被拒绝且原库不变、换入后失败的注入演练自动回退、迁移逐段对照、迁移拒绝覆盖/损坏来源不留半成品/删除目标回退。`test/protect.test.mjs` 覆盖同样口径。`check:settings` 增加了备份列表、单项校验、恢复确认与取消、恢复后重载提示、再次打开列表见恢复前自动备份及示例模式禁止备份/恢复的断言。睡眠、唤醒、拔插电源与时间变化用 `check:handoff --power` 的模拟消息复核，未真实休眠。
+- **迁移工具**：`node desktop/tools/migrate.mjs --source <profile目录> --target <profile目录> [--time-zone Asia/Shanghai]`。只用只读事务固定来源视图，再通过 SQLite 在线备份生成目标库，不直接复制运行中的数据库文件；校验完整性、记录/采样数量、确认截止与逐行指纹；按每个本地日期重算单日统计（含标题口径）逐段对照；复制 `window.json`、`tray.json`、`sync.json`、`paused.json` 四项偏好（缓存、日志、备份不随迁）。新安装在目标同级目录暂存，核对通过后整体发布数据库、偏好和报告。迁移至已有空目录时在目录内暂存，保留其权限。目标已有任何内容时拒绝覆盖；失败时清理暂存、不留下半成品、不改动来源；回退即删除目标目录，来源不变、可重新迁移。
+- **验证**：`npm --prefix desktop run check:protect` 与 `npm test` 共用 `test/protect.test.mjs` 中的 7 组临时库演练，覆盖清单核对、旧版兼容、覆盖恢复、回退、损坏与故障注入、逐段迁移和并发发布。`check:settings` 增加了备份列表、单项校验、恢复确认与取消、恢复后重载提示、再次打开列表见恢复前自动备份及示例模式禁止备份/恢复的断言。睡眠、唤醒、拔插电源与时间变化用 `check:handoff --power` 的模拟消息复核，未真实休眠。
 
 ## v0.5.3 仓库更名、发布准备与动效补齐
 

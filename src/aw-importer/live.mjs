@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 只监听本机。单日页使用时迹快照，旧版实时页额外读取 AW 的当前窗口。
 import http from 'node:http';
-import fs from 'node:fs';
+import { createReadStream } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openDb, activeSegments } from './sync.mjs';
@@ -10,7 +10,7 @@ import { createSchedule, runtimeApi } from '../runtime.mjs';
 import { dayBounds, localDate } from './calendar.mjs';
 import { weekData } from './day.mjs';
 import { foreground } from './timeline.mjs';
-import { dataRoutes, serveData } from '../web-data.mjs';
+import { dataRoutes, sendJson, serveData } from '../web-data.mjs';
 import { createDataService } from '../data-service.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -111,7 +111,6 @@ const syncStatus = () => {
   return { ...dataService.status(), automatic, background, minutes };
 };
 const runtime = runtimeApi(schedule, syncStatus);
-await schedule.start();
 http
   .createServer(async (req, res) => {
     const origin = 'http://' + req.headers.host;
@@ -120,17 +119,13 @@ http
       (req.headers.origin && req.headers.origin !== origin) ||
       (req.headers['sec-fetch-site'] === 'cross-site' && req.headers['sec-fetch-mode'] !== 'navigate')
     ) {
-      res.writeHead(403);
-      res.end();
-      return;
+      return res.writeHead(403).end();
     }
     let u;
     try {
       u = new URL(req.url, origin);
     } catch {
-      res.writeHead(400);
-      res.end();
-      return;
+      return res.writeHead(400).end();
     }
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Frame-Options', 'DENY');
@@ -140,11 +135,9 @@ http
       try {
         const data = await awLive(u.searchParams.get('tz') ?? undefined);
         data.sync = dataService.status();
-        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-        res.end(JSON.stringify(data));
+        sendJson(res, 200, data);
       } catch (e) {
-        res.writeHead(e instanceof RangeError ? 400 : 502, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ error: e.message, awRunning: false }));
+        sendJson(res, e instanceof RangeError ? 400 : 502, { error: e.message, awRunning: false });
       }
       return;
     }
@@ -154,22 +147,17 @@ http
     }
     // 限定页面与资源范围，数据库、仓库和配置不参与静态托管。
     const safe = u.pathname.slice(1);
-    if (
-      !/^(design|reports)\/[\w./-]+$/.test(safe) ||
-      safe.includes('..') ||
-      !Object.hasOwn(MIME, path.extname(safe))
-    ) {
-      res.writeHead(404);
-      res.end();
-      return;
-    }
-    const file = path.join(ROOT, safe);
-    if (!file.startsWith(ROOT) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
-      res.writeHead(404);
-      res.end('not found');
-      return;
-    }
-    res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream' });
-    fs.createReadStream(file).pipe(res);
+    const ext = path.extname(safe);
+    if (!/^(design|reports)\/[\w./-]+$/.test(safe) || safe.includes('..') || !Object.hasOwn(MIME, ext))
+      return res.writeHead(404).end();
+    const file = createReadStream(path.join(ROOT, safe));
+    file.once('error', () => res.headersSent ? res.destroy() : res.writeHead(404).end());
+    res.once('close', () => file.destroy());
+    res.setHeader('Content-Type', MIME[ext]);
+    file.pipe(res);
   })
-  .listen(PORT, '127.0.0.1', () => console.log(`时迹 → http://localhost:${PORT}/design/today-v4.html`));
+  .listen(PORT, '127.0.0.1', () => {
+    // 先开放本机快照，避免 ActivityWatch 暂时离线时连页面也需要等待。
+    void schedule.start();
+    console.log(`时迹 → http://localhost:${PORT}/design/today-v4.html`);
+  });

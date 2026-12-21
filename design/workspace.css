@@ -1,6 +1,5 @@
 /* 四个入口和筛选始终在原位。页签、日期和时段沿用当前视图的版式。 */
-.brand { flex: none; }
-.brand strong, #themeToggle strong { width: 2.2em; white-space: nowrap; }
+#themeToggle strong { width: 2.2em; white-space: nowrap; }
 #lightToggle span { width: 4em; text-align: center; }
 #pages, .scopeControls, #period, .periodPicker, #analyze, #calendar, .toolMenu > button, #detailLinks {
   display: flex; align-items: center;
@@ -41,7 +40,7 @@
   height: 0.4em;
 }
 [data-view='b'] #pages .pageMark { background: none; border-block: 1px solid; height: 2px; }
-[data-view='b'] :is(#pages button, .brand strong, #themeToggle strong) {
+[data-view='b'] :is(#pages button, #themeToggle strong) {
   font-family: Cambria, var(--serif); letter-spacing: 0.08em;
 }
 [data-view='b'] #pages button { font-size: 1.08rem; }
@@ -339,15 +338,10 @@
   #sourceLabel::before { margin-right: 0.25rem; }
 }
 @media (max-width: 31rem) {
-  .bar .brand { font-size: 1.15rem; }
   #themeToggle { font-size: 0.82rem; }
 }
 @media (max-height: 480px) {
   #themeList { gap: 0.4rem; padding: 0.5rem; }
   #themeList button { padding-block: 0.4rem; }
   #themeList button svg { height: 1.75rem; grid-row: auto; }
-}
-@media (max-width: 370px) {
-  .brand i { display: none; }
-  .brand strong { margin: 0; }
 }

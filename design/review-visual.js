@@ -20,10 +20,9 @@ function reviewVisual({ view, day, at, row, colors }) {
   function band(s, e) {
     const layers = new Map();
     const x = (t) => (((t - s) * 1000) / (e - s)).toFixed(4);
-    for (const r of original) {
-      if (r.s >= e) break;
-      if (r.e <= s) continue;
-      const color = view === 'd' ? colors(r.key) : r.s === row?.s && r.e === row.e ? 'var(--accent)' : 'var(--rv-other)';
+    for (let i = periodData.firstEndingAfter(original, s); i < original.length && original[i].s < e; i++) {
+      const r = original[i];
+      const color = view === 'd' ? colors(r.key) : r === row ? 'var(--accent)' : 'var(--rv-other)';
       const path = `M${x(Math.max(s, r.s))} 0.5H${x(Math.min(e, r.e))}`;
       layers.set(color, (layers.get(color) || '') + path);
     }

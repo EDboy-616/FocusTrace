@@ -8,7 +8,7 @@ const { copyFileSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync } =
 const { join, resolve } = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { version } = require('../package.json');
-const { baseConfig } = require('./pack-config.cjs');
+const { baseConfig, prepareRenderer } = require('./pack-config.cjs');
 
 const output = process.env.TIMETRACE_STAGE === '1' ? 'dist/candidate' : 'dist';
 const native = resolve('../native/windows');
@@ -39,6 +39,7 @@ const nsis = {
 
 async function main() {
   execFileSync(process.execPath, [resolve('../scripts/build-icons.mjs'), '--desktop'], { stdio: 'inherit' });
+  prepareRenderer();
   rmSync(resolve(outDir), { recursive: true, force: true });
   await build({ targets: Platform.WINDOWS.createTarget('dir', Arch.x64), config: buildConfig() });
 
@@ -48,8 +49,6 @@ async function main() {
     if (name === 'win-unpacked') continue;
     renameSync(join(flat, name), join(inner, name));
   }
-  const defaultApp = join(inner, 'resources', 'default_app.asar');
-  if (existsSync(defaultApp)) rmSync(defaultApp, { force: true });
   copyFileSync(rustExe, join(flat, 'TimeTrace.exe'));
 
   await build({

@@ -1,7 +1,7 @@
 // v0.7 首次启动准备：把旧版扁平数据迁移到安装布局，校验并切换旧的 TimeTrace-live 登录任务。
-// 只在没有 config/setup.json 时由外层 Rust 入口（或安装测试）调用；失败时不写入任何新数据。
+// 只在没有 config/setup.json 时由外层 Rust 入口（或安装测试）调用。
 const { execFileSync } = require('node:child_process');
-const { existsSync, mkdirSync, readFileSync, writeFileSync } = require('node:fs');
+const { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } = require('node:fs');
 const { dirname, isAbsolute, join, resolve } = require('node:path');
 const { migrateProfile } = require('./migrate.cjs');
 
@@ -23,8 +23,7 @@ function unquote(text) {
   return String(text || '').trim().replace(/^"+|"+$/g, '');
 }
 function value(block, tag) {
-  const match = new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)</${tag}>`, 'i').exec(block || '');
-  return match ? decode(match[1]).trim() : '';
+  return decode(blocks(block, tag)[0]).trim();
 }
 function blocks(xml, tag) {
   return [...String(xml || '').matchAll(new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)</${tag}>`, 'gi'))]
@@ -36,8 +35,7 @@ function settingsEnabled(xml) {
     .replace(/<IdleSettings>[\s\S]*?<\/IdleSettings>/gi, '')
     .replace(/<NetworkSettings>[\s\S]*?<\/NetworkSettings>/gi, '')
     .replace(/<MaintenanceSettings>[\s\S]*?<\/MaintenanceSettings>/gi, '');
-  const enabled = value(scrubbed, 'Enabled');
-  return enabled === '' || enabled.toLowerCase() !== 'false';
+  return !/^(false|0)$/i.test(value(scrubbed, 'Enabled'));
 }
 
 // 与旧网页入口 scripts/timetrace-task.ps1 的归属检查保持一致：单动作、当前用户、交互登录、
@@ -63,13 +61,14 @@ function validateLegacyTask(xml, identity) {
   const trigger = blocks(triggers, 'LogonTrigger')[0] || '';
   const triggerUser = value(trigger, 'UserId');
   if (triggerUser && !owners.includes(triggerUser.toLowerCase())) return { valid: false, reason: '触发器属于其他用户' };
-  if (!settingsEnabled(`<Settings>${blocks(trigger, 'Enabled').map(v => `<Enabled>${v}</Enabled>`).join('')}</Settings>`))
+  if (/^(false|0)$/i.test(value(trigger, 'Enabled')))
     return { valid: false, reason: '登录触发器未启用', enabled: false };
 
   const actionBlocks = blocks(xml, 'Actions');
   if (actionBlocks.length !== 1) return { valid: false, reason: '缺少操作' };
   const execs = blocks(actionBlocks[0], 'Exec');
-  if (execs.length !== 1) return { valid: false, reason: '动作数量异常' };
+  if (execs.length !== 1 || !/^\s*<Exec(?:\s[^>]*)?>[\s\S]*<\/Exec>\s*$/i.test(actionBlocks[0]))
+    return { valid: false, reason: '动作数量异常' };
   const command = unquote(value(execs[0], 'Command')).replaceAll('/', '\\');
   if (command.toLowerCase().split('\\').pop() !== 'node.exe') return { valid: false, reason: '不是由 Node 启动的旧网页入口' };
   const args = unquote(value(execs[0], 'Arguments')).replaceAll('/', '\\');
@@ -84,31 +83,18 @@ function validateLegacyTask(xml, identity) {
   return { valid: true, enabled, details: { command, arguments: args, workingDirectory: workdir } };
 }
 
-function splitValue(raw) {
-  const text = String(raw || '').trim();
-  let exe, rest;
-  if (text.startsWith('"')) {
-    const end = text.indexOf('"', 1);
-    exe = end > 0 ? text.slice(1, end) : text.slice(1);
-    rest = end > 0 ? text.slice(end + 1).trim() : '';
-  } else {
-    const space = text.indexOf(' ');
-    exe = space >= 0 ? text.slice(0, space) : text;
-    rest = space >= 0 ? text.slice(space + 1).trim() : '';
-  }
-  return { exe: resolve(exe), args: rest };
-}
-
 function readLoginItem(exec) {
   let out;
-  try { out = exec('reg.exe', ['query', RUN_KEY, '/v', LOGIN_NAME]); }
-  catch { return null; }
-  const match = /^\s*FocusTrace\s+REG_\w+\s+(.+?)\s*$/m.exec(out || '');
-  return match ? match[1].trim() : null;
+  // 只有成功列出 Run 且未找到同名项，才能确定可以新增。
+  try { out = exec('reg.exe', ['query', RUN_KEY]); }
+  catch { return undefined; }
+  if (!/^\s*FocusTrace\s+REG_/im.test(out)) return null;
+  return /^\s*FocusTrace\s+REG_SZ[ \t]+(.+?)\s*$/im.exec(out)?.[1];
 }
 
-function writeRecord(profile, record) {
-  writeFileSync(join(profile, 'config', 'legacy-task.json'), JSON.stringify(record, null, 2));
+function writeRecord(path, record) {
+  writeFileSync(path + '.tmp', JSON.stringify(record, null, 2));
+  renameSync(path + '.tmp', path);
 }
 
 async function takeoverLegacyTask({
@@ -126,63 +112,51 @@ async function takeoverLegacyTask({
     if (match) identity.sid = match[1];
   } catch {}
   const checked = validateLegacyTask(xml, identity);
-  if (!checked.valid) {
-    writeRecord(profile, {
-      version: 1, task: TASK_NAME, at: new Date().toISOString(),
-      found: true, valid: false, reason: checked.reason, switched: false,
-    });
-    return { found: true, valid: false, reason: checked.reason, switched: false };
+  const result = { found: true, valid: checked.valid, switched: false };
+  if (checked.valid) result.enabled = checked.enabled;
+  else result.reason = checked.reason;
+  const record = { version: 1, task: TASK_NAME, at: new Date().toISOString(), enabledBefore: result.enabled };
+  function save(extra = {}) {
+    const { enabled, ...status } = result;
+    writeRecord(join(profile, 'config', 'legacy-task.json'), { ...record, ...status, ...extra });
+    return result;
   }
-  if (!checked.enabled) {
-    writeRecord(profile, {
-      version: 1, task: TASK_NAME, at: new Date().toISOString(),
-      found: true, valid: true, enabledBefore: false, switched: false,
-    });
-    return { found: true, valid: true, enabled: false, switched: false };
+  if (!result.enabled) return save();
+
+  const path = resolve(installExe);
+  const expected = '"' + path + '" --tray';
+  function matches(raw) {
+    const parsed = /^(?:"([^"]+)"|([^\s"]+))\s+--tray$/.exec(raw);
+    return !!parsed && resolve(parsed[1] || parsed[2]).toLowerCase() === path.toLowerCase();
   }
-  const expected = `"${resolve(installExe)}" --tray`;
   const existing = readLoginItem(exec);
-  if (existing !== null) {
-    const parsed = splitValue(existing);
-    if (parsed.exe.toLowerCase() !== resolve(installExe).toLowerCase() || parsed.args !== '--tray') {
-      writeRecord(profile, {
-        version: 1, task: TASK_NAME, at: new Date().toISOString(),
-        found: true, valid: true, enabledBefore: true, switched: false, conflict: 'login-item', existing,
-      });
-      return { found: true, valid: true, enabled: true, switched: false, conflict: 'login-item' };
-    }
+  if (existing !== null && !matches(existing)) {
+    result.conflict = 'login-item';
+    return save({ existing });
   }
-  const at = new Date().toISOString();
+  record.originalXml = xml;
+  save({ pending: true });
+  let created = false;
   try {
-    // 先保存旧任务原始状态，再停用旧入口并启用新版登录启动；任何一步核对失败都回退。
-    writeRecord(profile, {
-      version: 1, task: TASK_NAME, at, found: true, valid: true,
-      enabledBefore: true, switched: false, pending: true, originalXml: xml,
-    });
     exec('schtasks.exe', ['/Change', '/TN', TASK_NAME, '/DISABLE']);
     const after = exec('schtasks.exe', ['/Query', '/TN', TASK_NAME, '/XML']);
     if (settingsEnabled(after)) throw Error('旧登录任务未能停用');
-    exec('reg.exe', ['add', RUN_KEY, '/v', LOGIN_NAME, '/t', 'REG_SZ', '/d', expected, '/f']);
-    const stored = readLoginItem(exec);
-    if (!stored) throw Error('新版登录启动项未能写入');
-    const parsed = splitValue(stored);
-    if (parsed.exe.toLowerCase() !== resolve(installExe).toLowerCase() || parsed.args !== '--tray')
-      throw Error('新版登录启动项路径不一致');
-    writeRecord(profile, {
-      version: 1, task: TASK_NAME, at, found: true, valid: true,
-      enabledBefore: true, switched: true, disabledAt: new Date().toISOString(),
-      loginItem: { name: LOGIN_NAME, path: resolve(installExe), args: ['--tray'] },
-      originalXml: xml,
-    });
-    return { found: true, valid: true, enabled: true, switched: true };
+    if (existing === null) {
+      exec('reg.exe', ['add', RUN_KEY, '/v', LOGIN_NAME, '/t', 'REG_SZ', '/d', expected]);
+      created = true;
+    }
+    if (!matches(readLoginItem(exec))) throw Error('新版登录启动项路径不一致');
+    result.switched = true;
+    return save({ disabledAt: new Date().toISOString(), loginItem: { name: LOGIN_NAME, path, args: ['--tray'] } });
   } catch (error) {
     try { exec('schtasks.exe', ['/Change', '/TN', TASK_NAME, '/ENABLE']); } catch {}
-    try { exec('reg.exe', ['delete', RUN_KEY, '/v', LOGIN_NAME, '/f']); } catch {}
-    writeRecord(profile, {
-      version: 1, task: TASK_NAME, at, found: true, valid: true,
-      enabledBefore: true, switched: false, error: error.message, originalXml: xml,
-    });
-    return { found: true, valid: true, enabled: true, switched: false, error: error.message };
+    // 已存在的同名项和切换期间由其他程序写入的值都不能删除。
+    if (created && readLoginItem(exec) === expected) {
+      try { exec('reg.exe', ['delete', RUN_KEY, '/v', LOGIN_NAME, '/f']); } catch {}
+    }
+    result.switched = false;
+    result.error = error.message;
+    return save();
   }
 }
 
@@ -213,7 +187,7 @@ async function setup({ profile, legacy, installExe, timeZone, deps = {} }) {
     legacyTask,
     loginItem: legacyTask.switched ? 'enabled' : legacyTask.found && legacyTask.valid && legacyTask.enabled ? 'unchanged' : 'off',
   };
-  writeFileSync(marker, JSON.stringify(record, null, 2));
+  writeRecord(marker, record);
   return record;
 }
 

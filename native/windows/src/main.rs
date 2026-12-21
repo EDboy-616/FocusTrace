@@ -236,7 +236,9 @@ fn prepare_profile(ui: &Path, profile: &Path, legacy: &Path) -> Result<(), Strin
         .and_then(|folder| folder.parent())
         .map(|root| root.join("TimeTrace.exe"))
         .unwrap_or_default();
-    let script = ui.with_file_name("resources").join("app.asar/workers/setup.cjs");
+    let script = ui
+        .with_file_name("resources")
+        .join("app.asar/workers/setup.cjs");
     let out = Command::new(ui)
         .env("ELECTRON_RUN_AS_NODE", "1")
         .arg(&script)
@@ -305,19 +307,27 @@ fn run() -> Result<(), String> {
     if !host.executable.is_file() {
         return Err("找不到界面程序，请重新安装 FocusTrace。".into());
     }
-    if qa.is_none() {
-        prepare_profile(&host.executable, &profile, &local.join("TimeTrace-Prototype041"))?;
-    }
+    let testing = qa.is_some();
     tray::run(
         &class,
         &folder.join("resources/TimeTrace.ico"),
         initial,
-        qa.is_some(),
+        testing,
+        || {
+            if testing {
+                return Ok(());
+            }
+            prepare_profile(
+                &folder.join("TimeTrace.exe"),
+                &profile,
+                &local.join("TimeTrace-Prototype041"),
+            )
+        },
         move |action| match host.action(action) {
             Ok(keep) => keep,
             Err(err) => {
                 eprintln!("{err}");
-                if action != "tick" && qa.is_none() {
+                if action != "tick" && !testing {
                     report("暂时无法打开 FocusTrace 界面。");
                 }
                 true

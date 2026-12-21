@@ -11,6 +11,7 @@ const reviewPage = (() => {
   let job,
     timer,
     context,
+    cachedRows,
     followMatch = false,
     start = 0;
   const { short, weekday } = periodData;
@@ -45,6 +46,7 @@ const reviewPage = (() => {
     context.change({ focus: { date: state.date, at } }, continuous ? 'step' : 'focus');
   }
   function resetSearch(value) {
+    cachedRows = null;
     browsing = null;
     seekOrigin = null;
     clearTimeout(timer);
@@ -69,7 +71,7 @@ const reviewPage = (() => {
       results.replaceChildren();
     }
   }
-  const stamp = (date, s, e, exe) => JSON.stringify([date, s, e, exe]);
+  const stamp = ([s, e, exe]) => JSON.stringify([s, e, exe]);
 
   async function findTitles(signal) {
     const { raw, redraw } = context;
@@ -92,10 +94,11 @@ const reviewPage = (() => {
       const stale = new Set(result.failed);
       const snapshot = new Map(raw.map((d) => [d.date, d.events]));
       for (const { date, events } of result.days) {
-        const original = new Set((snapshot.get(date) || []).map((row) => stamp(date, ...row)));
-        for (const [s, e, exe, title] of events) {
-          const id = stamp(date, s, e, exe);
-          if (original.has(id)) matches.set(id, title);
+        // 标题只关联已核对的原记录对象，定位与翻页无需反复序列化整月的记录。
+        const original = new Map((snapshot.get(date) || []).map((row) => [stamp(row), row]));
+        for (const event of events) {
+          const row = original.get(stamp(event));
+          if (row) matches.set(row, event[3]);
           else stale.add(date);
         }
       }
@@ -125,16 +128,13 @@ const reviewPage = (() => {
     }
     paint(true);
   }
-  function parseTime(text) {
-    const m = /^([01]?\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?$/.exec(text);
-    if (!m) return null;
-    const from = +m[1] * 60 + +m[2] + Number(m[3] || 0) / 60;
-    return [from, from + (m[3] ? 1 / 60 : 1)];
-  }
   function findRows() {
     const { model, raw, state } = context;
-    const text = phrase.trim().toLowerCase();
-    const time = !privateSearch && parseTime(text);
+    // 日期定位和翻页只改变光标。搜索词、标题开关或离开本页时由 resetSearch 清空。
+    if (cachedRows?.model === model && cachedRows.key === state.key && cachedRows.apps === localApps)
+      return cachedRows;
+    const time = !privateSearch && periodData.parseTime(phrase.trim());
+    const keys = !privateSearch && !time && matchingApps(model.apps, phrase);
     const groups = [], flat = [];
     let elapsed = 0;
     for (const [i, d] of model.days.entries()) {
@@ -143,17 +143,17 @@ const reviewPage = (() => {
       const rows = [];
       let ms = 0;
       for (const r of d.rows) {
-        if (state.key && r.key !== state.key) continue;
+        if ((state.key && r.key !== state.key) || (keys && !keys.has(r.key))) continue;
         let title, at = r.s;
         if (privateSearch) {
           if (r.estimated) continue;
-          title = titles.get(stamp(d.date, ...raw[i].events[r.sourceIndex]));
+          title = titles.get(raw[i].events[r.sourceIndex]);
           if (!title) continue;
         } else if (ranges) {
           const range = ranges.find(([s, e]) => e > r.s && s < r.e);
           if (!range) continue;
           at = Math.max(at, range[0]);
-        } else if (text && !(name(r.key) + ' ' + r.key + '.exe').toLowerCase().includes(text)) continue;
+        }
         const item = { d, r, at, title, idx: flat.length };
         ms += elapsedMs(r);
         flat.push(item);
@@ -162,7 +162,8 @@ const reviewPage = (() => {
       groups.push({ d, rows, ranges, offset, amount: ms / 60000 });
       elapsed += ms;
     }
-    return { groups, flat, elapsed: elapsed / 60000 };
+    cachedRows = { model, key: state.key, apps: localApps, groups, flat, elapsed: elapsed / 60000 };
+    return cachedRows;
   }
 
   function locate({ d, rows, ranges }, latest) {
@@ -172,18 +173,17 @@ const reviewPage = (() => {
     const at = latest && rows.length ? lastInstant(rows.at(-1).r)
       : focus?.at ?? browsing?.at ?? rows[0]?.at ?? ranges?.[0]?.[0];
     if (at == null) return {};
-    const row = d.original.find((r) => r.s <= at && at < r.e);
+    const index = periodData.firstEndingAfter(d.original, at);
+    const candidate = d.original[index];
+    const row = candidate?.s <= at ? candidate : null;
     const current = row && rows.find((item) => item.r.index === row.index);
-    return { at, row, focus, current };
+    return { at, index, row, focus, current };
   }
   const appLabel = (r) => esc(name(r.key)) + (r.estimated ? ' · 估算' : '');
   const stampTime = (clock, r) => clock.label(r.s, 'seconds') + ' – ' + clock.label(r.e, 'seconds');
-  function neighbors(d, at, current) {
+  function neighbors(d, index, current) {
     const { original, clock } = d;
-    const next = current ? current.index + 1 : original.findIndex((r) => r.s > at);
-    const prev = current ? current.index - 1 : (next < 0 ? original.length : next) - 1;
-    const before = original[prev],
-      after = original[next];
+    const before = original[index - 1], after = original[current ? index + 1 : index];
     const show = (r, label) => {
       if (!r) {
         const edge = label === '前一条' ? '当天没有更早的记录' : '当天没有更晚的记录';
@@ -212,7 +212,7 @@ const reviewPage = (() => {
     return `${segment}<div class="neighbors">${show(before, '前一条')}${show(after, '后一条')}</div>${breaks}`;
   }
 
-  function selection({ d, ranges }, flat, { at, row, focus, current }, tone) {
+  function selection({ d, ranges, rows, offset }, flat, { at, index, row, focus, current }, tone) {
     const { state } = context;
     const here = state.period === 'day' ? '' : '<h3>' + dayLabel(d.date) + '</h3>';
     const missing = (msg) => {
@@ -240,9 +240,7 @@ const reviewPage = (() => {
     else if (row && !current) extra = '相邻记录 · 不计入搜索结果';
     const idx = current?.idx ?? -1;
     // 从非匹配的前后文或空白时段返回时，以当前时刻为界找最近的前后两条。
-    const later =
-      idx < 0 ? flat.findIndex((item) => item.d.date > d.date || (item.d === d && item.r.s > at)) : idx + 1;
-    const next = later < 0 ? flat.length : later;
+    const next = idx >= 0 ? idx + 1 : rows.find((item) => item.r.s > at)?.idx ?? offset + rows.length;
     const prev = idx < 0 ? next - 1 : idx - 1;
     const arrow = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>';
     const nav = flat.length ? `<div class="reviewStep" role="group" aria-label="浏览匹配记录">
@@ -253,7 +251,7 @@ const reviewPage = (() => {
     const readout = `<div class="reviewSelection"><strong>${d.clock.label(at, 'seconds')}</strong>${label}</div>`;
     const heading = `<div class="reviewHeading"><div class="reviewFocus">${here}${readout}</div>${nav}</div>`;
     const figure = reviewVisual({ view, day: d, at, row, colors: (key) => color(tone(key)) });
-    const adjacent = `<div class="reviewAdjacent">${neighbors(d, at, row)}
+    const adjacent = `<div class="reviewAdjacent">${neighbors(d, index, row)}
       ${extra ? '<p class="reviewMemo">' + extra + '</p>' : ''}
       ${current?.title ? '<p class="reviewMemo">' + esc(current.title) + '</p>' : ''}</div>`;
     if (view === 'a') return `<div class="waveDetail">${figure}<div>${heading}${adjacent}</div></div>`;

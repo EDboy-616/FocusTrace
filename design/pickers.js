@@ -3,7 +3,6 @@
 // 所有选择面板都挂在触发器所在的模态层。原表单仍是筛选、历史恢复和统计的唯一数据源。
 const pickers = (() => {
   let active;
-  const leaving = new WeakMap();
   // 只有用户主动收起时才淡出；换页、换主题或触发器消失时立即移除。
   function close(restore = false, animate = false) {
     if (!active) return;
@@ -12,22 +11,7 @@ const pickers = (() => {
     anchor.setAttribute('aria-expanded', 'false');
     anchor.removeAttribute('aria-controls');
     anchor.removeAttribute('aria-activedescendant');
-    const reduced = document.documentElement.dataset.motion === 'reduce';
-    const supported = typeof panel.animate === 'function' && typeof Element !== 'undefined';
-    if (animate && !reduced && supported) {
-      // 淡出期间保留节点但不拦截点击，快速重开时同一触发器直接撤销淡出。
-      leaving.set(anchor, panel);
-      panel.style.pointerEvents = 'none';
-      panel.inert = true;
-      const finish = () => {
-        if (leaving.get(anchor) === panel) leaving.delete(anchor);
-        panel.remove();
-      };
-      panel.animate(
-        [{ opacity: 1, transform: 'translateY(0)', scale: '1' }, { opacity: 0, transform: 'translateY(var(--slide, -4px))', scale: '.985' }],
-        { duration: 130, easing: 'cubic-bezier(.2,.78,.2,1)', fill: 'forwards' },
-      ).finished.then(finish, finish);
-    } else panel.remove();
+    dayMotion.dismiss(panel, animate, () => panel.remove());
     if (restore && anchor.isConnected) anchor.focus({ preventScroll: true });
   }
   const gap = 6,
@@ -66,12 +50,8 @@ const pickers = (() => {
   }
   function open(anchor, kind, label, build) {
     const same = active?.anchor === anchor;
-    const fading = leaving.get(anchor);
-    if (fading) {
-      leaving.delete(anchor);
-      fading.remove();
-    }
     close();
+    document.getElementById(anchor.id + 'Panel')?.remove();
     if (same) return;
     const panel = document.createElement('div');
     panel.className = 'pickerPanel ' + kind;
@@ -160,7 +140,8 @@ const pickers = (() => {
     }
     trigger.disabled = !!field.disabled;
     if (trigger.disabled && active?.anchor === trigger) close();
-    trigger.textContent = field.selectedOptions[0].text;
+    const text = field.selectedOptions[0].text;
+    if (trigger.textContent !== text) trigger.textContent = text;
   }
 
   function calendar(panel) {
@@ -379,8 +360,6 @@ const pickers = (() => {
       true,
     );
     function outside(event) {
-      // 点到正在淡出的旧面板不算新的外部点击。
-      if (leaving.size && [...leaving.values()].some((panel) => panel.contains(event.target))) return;
       if (!active || active.anchor.contains(event.target) || active.panel.contains(event.target)) return;
       close(false, event.type === 'pointerdown');
     }

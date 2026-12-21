@@ -107,6 +107,29 @@ async function check(font, scale) {
       await resize(view + '/' + key);
     }
   }
+  // 长列表只渲染视口附近的块。总数、搜索和 End 仍必须覆盖最后一条。
+  if (font === 'normal') {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await click('#pages [data-page=overview]');
+    await page.evaluate(() => {
+      demo.events = Array.from({ length: 4000 }, (_, i) =>
+        [400 + i / 4, 400 + i / 4 + 0.24, 'app-' + i % 48 + '.exe']);
+      return loadDay();
+    });
+    assert.equal(await page.locator('.rail [data-rank]').count(), 48);
+    await click('#screen .big[data-total]');
+    assert.match(await page.textContent('#matches'), /4000 条/);
+    assert.ok(await page.locator('#entries .line').count() < 200);
+    await page.locator('#entries').press('End');
+    await page.locator('#entries .line[data-at="1399.75"]').waitFor();
+    await page.fill('#search', '23:19:45');
+    assert.equal(await page.locator('#entries .line').count(), 1);
+    assert.match(await page.textContent('#entries'), /app-15/);
+    await page.fill('#search', 'app-1');
+    assert.match(await page.textContent('#matches'), /匹配 920 条/);
+    await click('#close');
+    await page.waitForFunction(() => !document.getElementById('entries').childElementCount);
+  }
   assert.deepEqual(errors, []);
   await page.close();
   console.log(`${font} · ${scale}×，${sizes.length} 种窗口尺寸通过`);

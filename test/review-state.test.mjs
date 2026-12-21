@@ -48,3 +48,71 @@ test('切入标题搜索时释放旧结果事件，中文输入结束后只处�
   assert.match(run('results.innerHTML'), /示例数据不含窗口标题/);
   for (const event of ['onclick', 'onkeydown', 'onpointerdown']) assert.equal(run('results.' + event), null);
 });
+
+test('精确到秒的搜索不捎上下一秒，切换搜索和定位不沿用上次的筛选结果', () => {
+  const run = preview();
+  run(`
+    const raw = [{ date: demo.date, events: [[30/60,32/60,'wps.exe'],[32/60,35/60,'msedge.exe']] }];
+    const controls = {
+      state: { date: demo.date, period:'day', key:'' }, raw, scope:'全天',
+      model:periodData.model(raw, 0, [0,1440], demo.date)
+    };
+    reviewPage.show({}, controls);
+    const field = $('#reviewQuery');
+    function search(value) {
+      field.value = value;
+      field.oninput({});
+      return $('#reviewResults').innerHTML;
+    }
+  `);
+  const first = run("search('00:00:31')");
+  assert.match(first, /匹配 1 条/);
+  assert.match(first, /class="reviewSelection"><strong>00:00:31/);
+  assert.match(run("search('EDGE.EXE')"), /class="reviewSelection"><strong>00:00:32/);
+  assert.match(run("search('00:00')"), /匹配 2 条/);
+});
+
+test('标题核对同日原始边界，刷新、延迟响应和关闭开关都不会复用旧标题', async () => {
+  const run = preview();
+  run(`
+    sample = false;
+    const raw = [demoPrior, demo].map(({ date }) => ({ date, events: [[10,30,'wps.exe']] }));
+    const controls = {
+      state:{ date: demo.date, period:'week', key:'' }, raw, scope:'全天',
+      model:periodData.model(raw, 0, [0,1440], demo.date),
+      redraw() { reviewPage.show({}, controls); }
+    };
+    const AbortController = class { signal = {}; abort() { this.signal.aborted = true; } };
+    const AbortSignal = { any() {}, timeout() {} };
+    let requestSearch, finish;
+    setTimeout = fn => { requestSearch = fn; };
+    requestData = () => new Promise(resolve => {
+      finish = () => resolve({ ok:true, json:async () => ({ days:[
+        {date:demo.date, events:[[10,30,'wps.exe','<private>'],[10,31,'wps.exe','stale']]},
+      ]}) });
+    });
+    refresh = () => {};
+    $('#reviewBar').dataset = { app:'' };
+    controls.redraw();
+    const field = $('#reviewQuery');
+    field.focus = () => {};
+    const toggle = checked => $('#reviewPrivate').onchange({target:{checked}});
+    const results = () => $('#reviewResults').innerHTML;
+    function search(value) {
+      field.value = value;
+      field.oninput({});
+      const pending = requestSearch();
+      finish();
+      return pending;
+    }
+    toggle(true);
+  `);
+  await run("search('private')");
+  const html = run('controls.redraw(); results()');
+  assert.match(html, /匹配 1 条/);
+  assert.match(html, /&lt;private&gt;/);
+  assert.doesNotMatch(html, /stale|<private>/);
+  await run("const pending = search('late'); toggle(false); pending");
+  assert.equal(run('field.value'), '');
+  assert.doesNotMatch(run('controls.redraw(); results()'), /private|stale/);
+});

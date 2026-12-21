@@ -1,7 +1,6 @@
 /* FocusTrace 品牌标识：C2 符号与 D3 字标，开场与轻量反馈。 */
 :root { --trace: var(--accent); }
 html:has(#ft-stage:not([hidden])) { scrollbar-gutter: auto; }
-.brand { color: var(--ink); }
 #identity {
   position: relative; display: inline-flex; align-items: center; gap: 10px;
   min-height: 38px; padding: 0 4px 0 0; border-radius: 10px; flex: none;
@@ -16,7 +15,6 @@ html:has(#ft-stage:not([hidden])) { scrollbar-gutter: auto; }
 @media (max-width: 1260px) { #identity .word { width: 112px; } }
 /* 网页布局在 912 px 以下才换行；此前先收起字标，避免特大字号挤出标题栏。 */
 @media (max-width: 59rem) { #identity .word { display: none; } }
-@media (max-width: 620px) { #identity .word { display: none; } }
 
 /* 首次前台打开或点击标识重播时的完整开场。 */
 #ft-stage {

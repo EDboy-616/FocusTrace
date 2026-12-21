@@ -88,6 +88,8 @@ try {
   (await socket).write('sync '+Date.now()+' manual\njoin\n');
   await p.waitForFunction(()=>document.querySelector('#awState').textContent.includes('上次未能同步'));
   await saved('#automatic');
+  const summary = () => app.evaluate(async ({app}) => (await app.timeTraceQA.summary()).summary);
+  assert.equal((await summary()).offline, true);
   await click('#privacyTab');
   await p.waitForSelector('#createBackup:enabled');
   await click('#createBackup');
@@ -105,8 +107,10 @@ try {
   await p.waitForFunction(()=>document.querySelector('#storageMessage').textContent.includes('备份校验通过'));
   await click('#backupList [data-backup-action="restore"]');
   await p.waitForSelector('#backupList .backupConfirm');
+  assert.equal(await p.evaluate(()=>document.activeElement.dataset.backupAction),'cancel');
   await click('#backupList [data-backup-action="cancel"]');
   await p.waitForSelector('#backupList .backupConfirm',{state:'detached'});
+  assert.equal(await p.evaluate(()=>document.activeElement.dataset.backupAction),'restore');
   assert.equal((await p.evaluate(()=>timeTrace.desktop.preferences('restore','../x'))).error.code,'INVALID_ARGUMENT');
   assert.equal((await p.evaluate(()=>timeTrace.desktop.preferences('verify-backup','manual-x'))).error.code,'INVALID_ARGUMENT');
   await click('#backupList [data-backup-action="restore"]');
@@ -115,6 +119,7 @@ try {
   await click('#backupList [data-backup-action="confirm"]');
   await p.waitForFunction(()=>document.querySelector('#ft-notice')?.textContent.includes('已从备份恢复'),null,{timeout:20000});
   await p.waitForSelector('#screen .big');
+  assert.equal((await summary()).offline, false, '恢复后应立即丢弃内存中已缓存的离线状态');
   await p.waitForSelector('#aboutTab',{state:'attached'});
   assert.equal(await p.evaluate(()=>sample),false);
   assert.equal(readdirSync(dir).length,2);

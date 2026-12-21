@@ -172,10 +172,12 @@
     message.textContent = key === 'status' ? '' : key === 'sync' ? '正在获取本机记录…' : '正在保存…';
     if (sample) return show();
     pending = key;
+    if (key === 'sync') window.focusBrand?.syncStart();
     show();
     try {
       if (key === 'status') return await reload();
       const result = await request(key, value);
+      if (key === 'sync') window.focusBrand?.syncDone(!!result.sync.ok);
       if (!local && taskKeys.includes(key)) {
         task = result.task;
         message.textContent = task.error ? '没能保存自动启动设置。' : task[key] !== value ?
@@ -187,6 +189,7 @@
           status.sync.pending ? '已同步，最近几条记录还在核对。' : '同步完成。';
       }
     } catch {
+      if (key === 'sync') window.focusBrand?.syncDone(false);
       message.textContent = '暂时无法确认是否成功，请刷新查看。';
     } finally {
       pending = null;

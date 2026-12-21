@@ -46,6 +46,7 @@ async function start() {
     if (backingUp || exclusive || jobs.size) throw busy();
     exclusive = true;
     try {
+      await service.drain();
       const result = await restoreBackup({ profile, file: writer.file, db, name });
       reopen();
       return result;

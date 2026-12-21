@@ -5,44 +5,77 @@ import { hostName } from './source.mjs';
 
 const iso = (ms) => new Date(ms).toISOString();
 
-function query(db, from, to, host, titles = false) {
+// SQLite 为满足 ORDER BY，默认从最早记录一直扫描到查询结束。
+// 靠近库尾时用一元 + 解除排序列对起点索引的偏好，允许按终点索引筛完再排序。
+function orderHint(db, from, to) {
+  const [first, last] = db
+    .prepare('SELECT (SELECT MIN(ts_start) FROM events), (SELECT MAX(ts_end) FROM events)')
+    .raw().get();
+  return from - Date.parse(first) >= Date.parse(last) - to ? '+' : '';
+}
+
+function query(db, from, to, host, titles = false, hint = orderHint(db, from, to)) {
   return db
     .prepare(
       `SELECT ts_start,ts_end,exe ${titles ? ',window_title' : ''} FROM events
     WHERE ts_end>? AND ts_start<? AND sync_source='aw' AND host IN (?, '')
-    ORDER BY ts_start, COALESCE(aw_start,ts_start), length(aw_id), aw_id, id`,
+    ORDER BY ${hint}ts_start, COALESCE(aw_start,ts_start), length(aw_id), aw_id, id`,
     )
+    .raw()
     .all(iso(from), iso(to), host)
-    .map((row) => ({
-      s: Date.parse(row.ts_start),
-      e: Date.parse(row.ts_end),
-      exe: row.exe,
-      title: row.window_title,
-    }));
+    .map(([s, e, exe, title]) => ({ s: Date.parse(s), e: Date.parse(e), exe, title }));
 }
 
-// 同一条 UTC 记录可以落入任意时区的两个日期，查询时按相交范围裁剪。
-export function dayData(db, date, timeZone, titles = false, host = hostName) {
-  const bounds = dayBounds(date, timeZone);
-  const rows = query(db, bounds.prevStartMs, bounds.endMs, host, titles);
-  return buildDay(db, bounds, rows, titles, host);
+// 两个有序结果集都按日向前移动，跨日记录保留到真正结束，避免每一天重新过滤整月。
+function byDay(rows) {
+  let i = 0, active = [], previous = -Infinity;
+  return (from, to) => {
+    if (to < previous) { i = 0; active = []; }
+    previous = to;
+    for (; i < rows.length; i++) {
+      if (rows[i].s >= to) break;
+      active.push(rows[i]);
+    }
+    active = active.filter(row => row.s < to && row.e > from);
+    return active;
+  };
 }
 
-// 范围查询只做一次窗口扫描。统计还需前日数据，标题查询仅读请求范围，不取估算或前日标题。
-export function createRangeReader(db, first, last, titles = false, host = hostName) {
-  const rows = query(db, titles ? first.startMs : first.prevStartMs, last.endMs, host, titles);
+// 统计还需前日数据。标题检索仅读请求范围，不取估算或前日标题。
+export function createRangeReader(db, first, last, search = false, host = hostName, titles = search) {
+  const from = search ? first.startMs : first.prevStartMs;
+  const hint = orderHint(db, from, last.endMs);
+  const windows = byDay(query(db, from, last.endMs, host, titles, hint));
+  const samples = !search && byDay(db
+    .prepare(`SELECT s,e,exe FROM sampling WHERE host=? AND s<? AND e>? ORDER BY ${hint}s,exe`)
+    .all(host, last.endMs, from));
   return (date) => {
     const bounds = dayBounds(date, first.timeZone);
-    const start = titles ? bounds.startMs : bounds.prevStartMs;
-    const selected = rows.filter(({ s, e }) => e > start && s < bounds.endMs);
-    if (titles) return { ...bounds, events: measure(bounds, selected, true).events };
-    return buildDay(db, bounds, selected, false, host);
+    const { startMs, prevStartMs, endMs } = bounds;
+    const rows = windows(search ? startMs : prevStartMs, endMs);
+    const { events, yesterdayMs, overlapMs } = measure(bounds, rows, titles);
+    if (search) return { ...bounds, events };
+    const sampling = samples(prevStartMs, endMs);
+    return {
+      ...bounds, events,
+      sampling: daySampling(sampling, bounds, events),
+      yesterdayHasEstimates: !yesterdayMs && sampling.some(row => row.exe && row.s < startMs),
+      overlapMs, yesterday: yesterdayMs / 60000,
+    };
   };
+}
+
+export function dayData(db, date, timeZone, titles = false, host = hostName) {
+  const bounds = dayBounds(date, timeZone);
+  return createRangeReader(db, bounds, bounds, false, host, titles)(date);
+}
+
+function totalMs(rows, from, to) {
+  return rows.reduce((sum, { s, e }) => sum + Math.max(0, Math.min(e, to) - Math.max(s, from)), 0);
 }
 
 function measure(bounds, rows, titles) {
   const { startMs, endMs, prevStartMs } = bounds;
-  const raw = rows.reduce((n, { s, e }) => n + Math.max(0, Math.min(e, endMs) - Math.max(s, startMs)), 0);
   const events = [];
   let yesterdayMs = 0,
     todayMs = 0;
@@ -56,26 +89,7 @@ function measure(bounds, rows, titles) {
     if (titles) event.push(title || '');
     events.push(event);
   }
-  return { events, yesterdayMs, overlapMs: raw - todayMs };
-}
-
-function buildDay(db, bounds, rows, titles, host) {
-  const { startMs, prevStartMs } = bounds;
-  const { events, yesterdayMs, overlapMs } = measure(bounds, rows, titles);
-  const sampling = daySampling(db, host, bounds, events);
-  const yesterdayHasEstimates =
-    !yesterdayMs &&
-    !!db
-      .prepare("SELECT 1 FROM sampling WHERE host=? AND exe!='' AND s<? AND e>? LIMIT 1")
-      .get(host, startMs, prevStartMs);
-  return {
-    ...bounds,
-    events,
-    sampling,
-    yesterdayHasEstimates,
-    overlapMs,
-    yesterday: yesterdayMs / 60000,
-  };
+  return { events, yesterdayMs, overlapMs: totalMs(rows, startMs, endMs) - todayMs };
 }
 
 // 旧版实时页也按本地日界统计，避免按 UTC 字符串分组。
@@ -86,9 +100,9 @@ export function weekData(db, now, timeZone, host = hostName) {
     days.unshift(day);
     cursor = day.startMs - 1;
   }
-  const rows = [...foreground(query(db, days[0].startMs, days.at(-1).endMs, host))];
+  const windows = byDay([...foreground(query(db, days[0].startMs, days.at(-1).endMs, host))]);
   return days.map(({ date, startMs, endMs }) => {
-    const total = rows.reduce((sum, { s, e }) => sum + Math.max(0, Math.min(e, endMs) - Math.max(s, startMs)), 0);
+    const total = totalMs(windows(startMs, endMs), startMs, endMs);
     return { date, hours: Math.round(total / 360000) / 10 };
   });
 }

@@ -44,7 +44,6 @@ const host = process.env.COMPUTERNAME || (await import('node:os')).hostname();
 const windowBucket = 'aw-watcher-window_' + host;
 const runKey = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run';
 const prefFiles = ['window.json', 'tray.json', 'sync.json', 'paused.json'];
-const powershell = join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
 
 class Failure extends Error {}
 function check(ok, message) { if (!ok) throw new Failure(message); }
@@ -59,8 +58,8 @@ function run(exe, list, { timeout = 180000, env = process.env, allowFail = false
   return result;
 }
 function ps(script) {
-  const wrapped = '[Console]::OutputEncoding=[System.Text.Encoding]::UTF8; ' + script;
-  return run(powershell, ['-NoProfile', '-NonInteractive', '-Command', wrapped], { timeout: 30000 }).stdout.trim();
+  const wrapped = '[Console]::OutputEncoding=[System.Text.UTF8Encoding]::new($false); ' + script;
+  return run('pwsh', ['-NoProfile', '-NonInteractive', '-Command', wrapped], { timeout: 30000 }).stdout.trim();
 }
 function jsonPs(script) {
   const text = ps(script);

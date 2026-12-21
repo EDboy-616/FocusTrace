@@ -45,13 +45,9 @@ const openAnalysis = (() => {
     </details>`;
   }
   function peakHours() {
-    hours = [];
     const [start, end] = extent();
-    for (let s = start; s < end; s += 60) {
-      const e = Math.min(end, s + 60);
-      const rows = clip(events, s, e);
-      hours.push({ label: clock(s) + ' – ' + clock(e), m: total(rows), rows });
-    }
+    hours = timeBins(events, start, end, 60).map(({ s, e, rows, value }) =>
+      ({ label: clock(s) + ' – ' + clock(e), m: value, rows }));
     const peak = hours.reduce((a, b) => (a.m >= b.m ? a : b));
     const bars = hours.map((hour, i) => {
       const label = `${hour.label} · ${exactDuration(hour.m)}`;

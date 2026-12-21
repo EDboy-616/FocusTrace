@@ -40,13 +40,7 @@ function showTrends(panel, { state, model, selectedDay: current, scope, go, chan
       ? '与前日相同'
       : '比前日' + (changeMs > 0 ? '多 ' : '少 ') + duration(Math.abs(changeMs) / 60000);
   }
-  const flags = [];
-  if (model.estimated) flags.push('含估算 ' + exactDuration(model.estimated));
-  for (const d of days) if (d.note) flags.push(short(d.date) + ' ' + d.note);
-  const failed = days.filter((d) => d.status === '读取失败');
-  if (failed.length) flags.push(failed.map((d) => short(d.date)).join('、') + ' 读取失败，仅汇总已读取日期');
-  if (key && !selected) flags.push('所选范围未见该应用');
-  const notes = flags.length ? `<p class="trNotes">${flags.map(esc).join('　·　')}</p>` : '';
+  const notes = rangeNotice(model, 'trNotes', key && !selected && '所选范围未见该应用');
 
   const header = (title) => `<header><div><h2>${range}${title}</h2>${stats}</div>${pin}${actions}</header>${notes}`;
   function tide() {

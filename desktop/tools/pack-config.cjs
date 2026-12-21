@@ -1,7 +1,17 @@
 // 开发候选包（dir）和安装包（NSIS）共用的 electron-builder 配置。
 const { dirname, resolve } = require('node:path');
-const { existsSync, rmSync } = require('node:fs');
+const { rmSync } = require('node:fs');
 const { files: designFiles } = require('../main/assets.cjs');
+
+// 只压缩打包副本。各文件仍是独立的经典脚本，保留跨文件全局名、加载顺序和按需加载。
+const renderer = designFiles.filter(file => /\.(js|css)$/.test(file));
+const assets = designFiles.filter(file => !renderer.includes(file));
+function prepareRenderer() {
+  require('esbuild').buildSync({
+    entryPoints: renderer.map(file => resolve('../design', file)),
+    outdir: 'dist/renderer', minify: true, charset: 'utf8', target: 'esnext',
+  });
+}
 
 // 每次调用都返回全新数组：electron-builder 合并配置时会原地改写 files 里的条目（字符串并进对象、留下 null 占位），
 // 复用同一数组会导致同一进程内第二次 build() 崩溃。
@@ -18,7 +28,8 @@ function makeFiles() {
       'data-service.mjs', 'schedule.cjs', 'app-icons/index.mjs',
       'aw-importer/{sync,source,calendar,day,range,timeline,sampling}.mjs',
     ] },
-    { from: '../design', to: 'design', filter: [...designFiles] },
+    { from: '../design', to: 'design', filter: [...assets] },
+    { from: 'dist/renderer', to: 'design', filter: [...renderer] },
     { from: '../shared/contracts', to: 'shared/contracts', filter: ['v1.cjs', 'summary.cjs'] },
   ];
 }
@@ -38,13 +49,9 @@ function baseConfig() {
     ],
     extraFiles: [{ from: '../LICENSE', to: 'LICENSE.TimeTrace.txt' }],
     files: makeFiles(),
+    afterPack: async ({ appOutDir }) => rmSync(resolve(appOutDir, 'resources/default_app.asar'), { force: true }),
     win: { icon: 'icons/focustrace.ico', signExecutable: false },
   };
 }
 
-function removeDefaultApp(appOutDir) {
-  const file = resolve(appOutDir, 'resources/default_app.asar');
-  if (existsSync(file)) rmSync(file, { force: true });
-}
-
-module.exports = { makeFiles, baseConfig, removeDefaultApp };
+module.exports = { baseConfig, prepareRenderer };

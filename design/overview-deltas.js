@@ -3,15 +3,10 @@
 // 总览和用时分析共用 prepare() 裁剪后的两天记录。应用按原始标识匹配，保留只出现于前一天的应用。
 const overviewDeltas = (() => {
   function byApp() {
-    const map = new Map();
-    for (const [dayKey, rows] of [
-      ['now', events],
-      ['before', comparison.prior],
-    ]) {
-      for (const { key, m } of rank(rows)) {
-        if (!map.has(key)) map.set(key, { key, now: 0, before: 0 });
-        map.get(key)[dayKey] = m;
-      }
+    const map = new Map(apps.map(({ key, m }) => [key, { key, now: m, before: 0 }]));
+    for (const { key, m } of rank(comparison.prior)) {
+      if (map.has(key)) map.get(key).before = m;
+      else map.set(key, { key, now: 0, before: m });
     }
     return [...map.values()].map((item) => ({
       ...item,

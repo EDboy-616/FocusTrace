@@ -147,8 +147,7 @@ summary::-webkit-details-marker { display: none; }
   #themeList { width: min(22rem, 100% - 2 * var(--space)); }
 }
 @media (max-width: 425px) {
-  :root[data-font='xl'] .brand i, #lightToggle::after { display: none; }
-  :root[data-font='xl'] .brand strong { margin: 0; }
+  #lightToggle::after { display: none; }
   #lightToggle { justify-content: center; width: var(--control); }
 }
 @media (max-width: 370px) {

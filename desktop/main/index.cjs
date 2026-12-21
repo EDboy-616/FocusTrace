@@ -189,7 +189,7 @@ if (!app.requestSingleInstanceLock()) {
     const startup = require('./startup.cjs')(app, testing, contract,
       { path: join(process.resourcesPath, '../../TimeTrace.exe') });
     const preferences = require('./preferences.cjs')({profile, data, contract, testing,
-      restored: () => tray?.refreshDay() });
+      restored: () => tray?.refreshDay(true) });
     require('../ipc/index.cjs')(contract, () => main, openMain, data, tray, startup, preferences);
     app.on('before-quit', event => {
       if (quitting) return;

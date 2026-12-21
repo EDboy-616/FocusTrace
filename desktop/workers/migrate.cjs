@@ -1,15 +1,15 @@
 // v0.7 数据迁移核心：先完整校验来源，再用 SQLite 在线备份生成目标库，
 // 逐段对照通过后才发布；目标已有任何内容时拒绝覆盖。
 // 来源是 v0.5/v0.6 的扁平数据目录；目标使用 v0.7 安装布局（data/ 与 config/ 分开）。
-const { createHash, randomBytes } = require('node:crypto');
+const { createHash } = require('node:crypto');
 const {
-  constants, copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync,
+  existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync,
   renameSync, rmSync, writeFileSync,
 } = require('node:fs');
-const { isAbsolute, join, resolve } = require('node:path');
+const { dirname, isAbsolute, join, resolve } = require('node:path');
 const { pathToFileURL } = require('node:url');
 const Database = require('better-sqlite3');
-const { fingerprint } = require('./protect.cjs');
+const { copySnapshot, fingerprint } = require('./protect.cjs');
 
 // 只迁移用户可见的界面、托盘、同步与暂停偏好。缓存、日志、备份和浏览器数据不随迁。
 const PREF_FILES = ['window.json', 'tray.json', 'sync.json', 'paused.json'];
@@ -26,19 +26,6 @@ async function load() {
   return modules;
 }
 
-function describe(db) {
-  if (db.pragma('integrity_check', { simple: true }) !== 'ok') throw Error('数据库完整性检查未通过');
-  db.prepare('SELECT ts_start, ts_end FROM events LIMIT 0').all();
-  db.prepare('SELECT key, value FROM sync_state LIMIT 0').all();
-  db.prepare('SELECT host, s, e, exe FROM sampling LIMIT 0').all();
-  return {
-    events: db.prepare('SELECT count(*) FROM events').pluck().get(),
-    sampling: db.prepare('SELECT count(*) FROM sampling').pluck().get(),
-    confirmedUntil: db.prepare("SELECT value FROM sync_state WHERE key='confirmed_until'").pluck().get() ?? null,
-    fingerprint: fingerprint(db),
-  };
-}
-
 function digest(value) {
   return createHash('sha256').update(JSON.stringify(value)).digest('hex');
 }
@@ -46,27 +33,33 @@ function digest(value) {
 // 逐段对照：两个数据库的逐行指纹完全一致，并且按每个本地日期重算的
 // 记录分段、时长口径、估算与重叠统计也逐日完全一致，返回核对的天数。
 async function compareDatabases(aFile, bFile, { timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone } = {}) {
-  const [{ dayData }, { dayBounds, localDate }] = await load();
+  const modules = await load();
   const a = new Database(aFile, { readonly: true, fileMustExist: true });
-  const b = new Database(bFile, { readonly: true, fileMustExist: true });
+  let b;
   try {
+    b = new Database(bFile, { readonly: true, fileMustExist: true });
     if (fingerprint(a) !== fingerprint(b)) return { ok: false, reason: 'records', days: 0 };
-    const range = a.prepare('SELECT min(ts_start) AS first, max(ts_end) AS last FROM events').get();
-    if (!range.first) return { ok: true, days: 0 };
-    let date = localDate(Date.parse(range.first), timeZone);
-    const lastDate = localDate(Date.parse(range.last), timeZone);
-    let days = 0;
-    while (date <= lastDate) {
-      if (digest(dayData(a, date, timeZone, true)) !== digest(dayData(b, date, timeZone, true)))
-        return { ok: false, reason: 'segment', date, days };
-      days++;
-      date = localDate(dayBounds(date, timeZone).endMs, timeZone);
-    }
-    return { ok: true, days };
+    return compareDays(a, b, timeZone, modules);
   } finally {
     a.close();
-    b.close();
+    b?.close();
   }
+}
+
+function compareDays(a, b, timeZone, [{ dayData }, { localDate }]) {
+  const range = a.prepare('SELECT min(ts_start) AS first, max(ts_end) AS last FROM events').get();
+  if (!range.first) return { ok: true, days: 0 };
+  let date = localDate(Date.parse(range.first), timeZone);
+  const lastDate = localDate(Date.parse(range.last), timeZone);
+  let days = 0;
+  while (date <= lastDate) {
+    const day = dayData(a, date, timeZone, true);
+    if (digest(day) !== digest(dayData(b, date, timeZone, true)))
+      return { ok: false, reason: 'segment', date, days };
+    days++;
+    date = localDate(day.endMs, timeZone);
+  }
+  return { ok: true, days };
 }
 
 async function migrateProfile({
@@ -74,101 +67,58 @@ async function migrateProfile({
   target,
   timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone,
 }) {
-  await load();
+  const modules = await load();
   if (typeof source !== 'string' || typeof target !== 'string' || !isAbsolute(source) || !isAbsolute(target))
     throw Error('来源和目标都需要绝对路径');
   const from = resolve(source);
   const to = resolve(target);
   if (from.toLowerCase() === to.toLowerCase()) throw Error('来源与目标不能相同');
-  const sourceInfo = lstatSync(from, { throwIfNoEntry: false });
-  if (!sourceInfo || !sourceInfo.isDirectory() || sourceInfo.isSymbolicLink()) throw Error('来源目录无效');
   const sourceFile = join(from, 'data', 'events.db');
-  const sourceDbInfo = lstatSync(sourceFile, { throwIfNoEntry: false });
-  if (!sourceDbInfo || !sourceDbInfo.isFile() || sourceDbInfo.isSymbolicLink() || sourceDbInfo.nlink !== 1)
-    throw Error('来源数据库无效');
+  if (!lstatSync(from, { throwIfNoEntry: false })?.isDirectory()) throw Error('来源目录无效');
   const existing = lstatSync(to, { throwIfNoEntry: false });
   if (existing) {
     if (!existing.isDirectory() || existing.isSymbolicLink() || readdirSync(to).length)
       throw Error('目标已有内容，拒绝覆盖');
   }
-  const preferences = [];
-  for (const name of PREF_FILES) {
-    const info = lstatSync(join(from, name), { throwIfNoEntry: false });
-    if (!info) continue;
-    if (!info.isFile() || info.isSymbolicLink() || info.nlink !== 1) throw Error('来源偏好文件无效');
-    JSON.parse(readFileSync(join(from, name), 'utf8'));
-    preferences.push(name);
-  }
-
-  let createdTarget = false;
-  let published = false;
-  const startedAt = Date.now();
-  if (!existing) {
-    mkdirSync(to, { recursive: true });
-    createdTarget = true;
-  }
-  const staging = join(to, `.migration-${randomBytes(6).toString('hex')}`);
-  const stagedData = join(staging, 'data');
-  const stagedDb = join(stagedData, 'events.db');
-  const stagedConfig = join(staging, 'config');
-  mkdirSync(stagedData, { recursive: true });
-  mkdirSync(stagedConfig, { recursive: true });
+  // 新安装在目标同级暂存，核对后整体发布。已有空目录保持原权限。
+  const parent = existing ? to : dirname(to);
+  mkdirSync(parent, { recursive: true });
+  const staging = mkdtempSync(join(parent, '.migration-'));
+  const published = [];
   try {
-    // 只读事务固定 WAL 视图，用 SQLite 在线备份生成一致副本，不直接复制运行中的库文件。
-    let expected;
-    const original = new Database(sourceFile, { readonly: true, fileMustExist: true });
-    original.pragma('query_only = ON');
-    original.exec('BEGIN');
-    try {
-      expected = describe(original);
-      await original.backup(stagedDb);
-    } finally {
-      try {
-        original.exec('ROLLBACK');
-      } catch {}
-      original.close();
+    mkdirSync(join(staging, 'data'));
+    mkdirSync(join(staging, 'config'));
+    const preferences = [];
+    for (const name of PREF_FILES) {
+      const path = join(from, name);
+      const info = lstatSync(path, { throwIfNoEntry: false });
+      if (!info) continue;
+      if (!info.isFile() || info.isSymbolicLink() || info.nlink !== 1) throw Error('来源偏好文件无效');
+      const contents = readFileSync(path, 'utf8');
+      JSON.parse(contents);
+      writeFileSync(join(staging, 'config', name), contents, { flag: 'wx' });
+      preferences.push(name);
     }
-    const copy = new Database(stagedDb, { fileMustExist: true });
-    let actual;
-    try {
-      actual = describe(copy);
-    } finally {
-      copy.close();
-    }
-    if (actual.fingerprint !== expected.fingerprint || actual.events !== expected.events ||
-        actual.sampling !== expected.sampling || actual.confirmedUntil !== expected.confirmedUntil)
-      throw Error('迁移副本逐条核对失败');
-    const compared = await compareDatabases(sourceFile, stagedDb, { timeZone });
-    if (!compared.ok) throw Error('迁移逐段对照失败');
-    for (const name of preferences)
-      copyFileSync(join(from, name), join(stagedConfig, name), constants.COPYFILE_EXCL);
-
-    if (lstatSync(join(to, 'data'), { throwIfNoEntry: false })) throw Error('目标已有数据，拒绝覆盖');
-    if (lstatSync(join(to, 'config'), { throwIfNoEntry: false })) throw Error('目标已有配置，拒绝覆盖');
-    renameSync(stagedData, join(to, 'data'));
-    published = true;
-    renameSync(stagedConfig, join(to, 'config'));
+    const copy = await copySnapshot(sourceFile, join(staging, 'data', 'events.db'),
+      (a, b) => compareDays(a, b, timeZone, modules));
     const report = {
-      version: 2,
-      migratedAt: new Date(startedAt).toISOString(),
-      timeZone,
-      integrity: 'ok',
-      events: actual.events,
-      sampling: actual.sampling,
-      confirmedUntil: actual.confirmedUntil,
-      fingerprint: actual.fingerprint,
-      daysCompared: compared.days,
-      preferences,
+      version: 2, migratedAt: new Date().toISOString(), timeZone, integrity: 'ok', ...copy, preferences,
     };
-    writeFileSync(join(to, 'migration-report.json'), JSON.stringify(report, null, 2), { flag: 'wx' });
+    writeFileSync(join(staging, 'migration-report.json'), JSON.stringify(report, null, 2), { flag: 'wx' });
+    if (!existing) {
+      if (lstatSync(to, { throwIfNoEntry: false })) throw Error('目标已有内容，拒绝覆盖');
+      renameSync(staging, to);
+    } else {
+      if (readdirSync(to).length !== 1) throw Error('目标已有内容，拒绝覆盖');
+      for (const name of ['config', 'migration-report.json', 'data']) {
+        if (lstatSync(join(to, name), { throwIfNoEntry: false })) throw Error('目标已有内容，拒绝覆盖');
+        renameSync(join(staging, name), join(to, name));
+        published.push(name);
+      }
+    }
     return report;
   } catch (error) {
-    if (published) {
-      rmSync(join(to, 'data'), { recursive: true, force: true });
-      rmSync(join(to, 'config'), { recursive: true, force: true });
-      rmSync(join(to, 'migration-report.json'), { force: true });
-    }
-    if (createdTarget) rmSync(to, { recursive: true, force: true });
+    for (const name of published.reverse()) renameSync(join(to, name), join(staging, name));
     throw error;
   } finally {
     rmSync(staging, { recursive: true, force: true });
