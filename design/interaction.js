@@ -58,24 +58,29 @@ const restoreScroll = (() => {
     }
     return state;
   }
-  function rebound(pane, previous, top) {
+  // 触顶/触底时只轻推正文内容（由 CSS 传给 .page），不改原生滚动位置。
+  function rebound(pane, previous, top, direction) {
     if (!customThumb || !pane.animate || forcedColors.matches || document.documentElement.dataset.motion === 'reduce')
       return;
     const height = pane.clientHeight;
     const total = pane.scrollHeight;
     const end = total - height;
-    // 允许缩放造成的亚像素误差。到达末端只触发一次，横向滚动不参与。
-    if (end <= 0 || top < end - 1 || (previous > 0 && previous >= end - 1)) return;
-    const size = Math.min(14, Math.max(4, height * height / total * 0.16));
+    // 允许缩放造成的亚像素误差。上下边界各触发一次，横向滚动不参与。
+    if (end <= 0) return;
+    const bottom = direction > 0 && top >= end - 1 && previous < end - 1;
+    const topEdge = direction < 0 && top <= 1 && previous > 1;
+    if (!bottom && !topEdge) return;
+    // 内容位移保持克制：最高 5px，向下分量直接跟随滚动方向，再轻轻回收。
+    const size = Math.min(5, Math.max(2.5, height * 0.006));
+    const offset = -direction * size;
     return pane.animate(
       [
         { '--scroll-pulse': '0px', easing: 'ease-out' },
-        { '--scroll-pulse': size + 'px', offset: 0.23, easing: 'ease-in-out' },
-        { '--scroll-pulse': -size * 0.4 + 'px', offset: 0.54, easing: 'ease-in-out' },
-        { '--scroll-pulse': size * 0.12 + 'px', offset: 0.78, easing: 'ease-out' },
+        { '--scroll-pulse': offset + 'px', offset: 0.18, easing: 'ease-out' },
+        { '--scroll-pulse': -offset * 0.14 + 'px', offset: 0.6, easing: 'ease-in-out' },
         { '--scroll-pulse': '0px' },
       ],
-      { id: 'timetrace-scroll', duration: 390 },
+      { id: 'timetrace-scroll', duration: 300 },
     );
   }
 
@@ -89,8 +94,16 @@ const restoreScroll = (() => {
       const top = pane.scrollTop;
       const left = pane.scrollLeft;
       if (top === state.top && left === state.left) return;
-      if (top < state.top) state.bounce?.cancel();
-      if (top > state.top) state.bounce = rebound(pane, state.top, top) || state.bounce;
+      const direction = Math.sign(top - state.top);
+      if (direction) {
+        if (state.direction && direction !== state.direction) {
+          state.bounce?.cancel();
+          state.bounce = null;
+        }
+        const bounce = rebound(pane, state.top, top, direction);
+        if (bounce) state.bounce = bounce;
+        state.direction = direction;
+      }
       state.top = top;
       state.left = left;
       if (!state.timer) pane.dataset.scroll = 'active';
@@ -98,6 +111,7 @@ const restoreScroll = (() => {
       state.timer = setTimeout(() => {
         state.timer = null;
         state.bounce = null;
+        state.direction = 0;
         pane.dataset.scroll = hovered === pane ? 'hover' : 'idle';
       }, 650);
     },

@@ -26,6 +26,8 @@ body > header {
   app-region: drag;
   user-select: none;
 }
+/* 正文已是独立滚动区，模态层锁定 body 时不再给它保留原生滚动条槽，避免打开设置时整窗横向跳动。 */
+body:has(dialog:modal) { scrollbar-gutter: auto; }
 /* 正文独立滚动：滚动条只在顶栏下方出现，不会穿过原生窗口按钮。 */
 main {
   flex: 1 1 auto; min-height: 0;

@@ -18,13 +18,15 @@
 | 滚动条自动隐藏 | 自定义滚动条默认完全透明（`--scroll-alpha: 0%`），滚动时显示、停稳 650ms 后淡出；指针靠近滚动区右缘 16px 内临时显露对应滚动区，离开即收起；在浏览器与真实 Electron 中均验证 active → idle → hover → idle 状态切换 |
 | 顶栏与系统按钮 | 顶栏独立于滚动视口，滚动条只出现在顶栏下方，不再穿过 Windows 原生三按钮；顶栏右侧按 `titleBarOverlay` 实时预留控制区，Electron 实测 1440/1280/1100/1024/900/760/640、最大化与全屏下工具区距原生按钮均保留 16px 安全间隔，换行顶栏高度 92px 时导航行位于第二行 |
 | 视觉打磨 | 工具按钮收进与主题圆角一致的轻量胶囊容器；日期导航改为同款胶囊条，与右侧时段选择平衡；顶栏与页面背景加入低对比度渐变光晕；品牌标识与按钮补充悬停/按压反馈，并遵守减少动态效果偏好；保留四套主题各自的圆角、字体与配色 |
+| 触边回弹（第二轮反馈） | 触顶、触底都触发回弹，不再只有向下触底；回弹改为轻推整个正文内容（新增 `main > .page` 包裹层，`translate: 0 var(--scroll-pulse)`），滚动条滑块不再变形。位移上限 5px、时长 300ms、仅 14% 轻微回收；反向滚动立即取消；减少动态效果、系统高对比度与恢复阅读位置不触发。正文滚动仍不改写真实 `scrollTop`，滚动到边界才触发 |
+| 设置弹窗稳定（第二轮反馈） | 修复点击设置后整窗内容变窄横移：桌面正文已是独立滚动区，但模态层原来的 `body:has(dialog:modal){scrollbar-gutter:stable}` 会在桌面壳里额外占 15px；`desktop.css` 改为 `scrollbar-gutter:auto`。实测打开/关闭设置前后主界面与顶栏宽度完全一致（Electron 1024 窗口均为 1023px） |
 | 验证 | `npm test` 198 项（197 通过、1 跳过）；`check:dpi` 2880 组（1/1.25/1.5/1.75/2 DPI × 5 尺寸组）通过；`check:settings` 120 组、`check:compact` 192 组、`check:onboarding`、`check:pickers` 32 组、`check:material` 通过；复核多宽度、四主题、四字号的横向溢出与顶栏碰撞 0 问题。`check:displays` 在本机 1.75 缩放环境下出现跨屏高度 3px 偏差（1280×797 对预期 1280×794，改动前既有窗口边界问题，与本次 CSS 无关） |
 | 安装状态 | 新 v0.7.0 候选包已静默覆盖安装到 `%LOCALAPPDATA%\Programs\TimeTrace\`，`app.asar` 已核对包含新样式；正式数据库保留并已恢复托盘后台运行（`--tray`）。改动本地提交、未推送 |
 | 未改 | 官方 ActivityWatch 程序/数据/配置、`src/aw-importer/sync.mjs` 裁剪/跨日/去重规则、v0.9 发布候选计划均未改动 |
 
 ### 2026-12-21 v0.7 安装测试
 
-**v0.7 安装版已构建并在本机（REDMIBOOK-WORK）完成实机验收。** 安装包在 `desktop/dist/candidate/v0.7.0/installer/FocusTrace-Setup-0.7.0-win-x64.exe`（123,090,798 字节，SHA256 `74FF69FB6011832BF99AF0DE176B9874A52D26FEB3B52900ED86F3AAE24D74D4`），候选目录 `desktop/dist/candidate/v0.7.0/` 已按最新源码重打（含 2026-12-21 桌面体验打磨）。验收清理后已把该安装包装回本机 `%LOCALAPPDATA%\Programs\TimeTrace\`，完成界面首次使用路径核对并配置为本机记录 + 自动/后台同步，托盘后台运行；登录自启保持新安装默认关闭。改动已本地提交、未推送。
+**v0.7 安装版已构建并在本机（REDMIBOOK-WORK）完成实机验收。** 安装包在 `desktop/dist/candidate/v0.7.0/installer/FocusTrace-Setup-0.7.0-win-x64.exe`（123,090,940 字节，SHA256 `5DD190EE013D608B8161AAE9BF6CDC0BCEFC90297C91C7F06530B2B0EAE681F9`），候选目录 `desktop/dist/candidate/v0.7.0/` 已按最新源码重打（含 2026-12-21 桌面体验打磨与第二轮回弹/设置弹窗修正）。验收清理后已把该安装包装回本机 `%LOCALAPPDATA%\Programs\TimeTrace\`，完成界面首次使用路径核对并配置为本机记录 + 自动/后台同步，托盘后台运行；登录自启保持新安装默认关闭。改动已本地提交、未推送。
 
 | 项目 | 当前状态 |
 |---|---|
