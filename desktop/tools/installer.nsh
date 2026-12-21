@@ -36,7 +36,7 @@
     EnableWindow $ftCheck $0
   FunctionEnd
   Function ftChoose
-    !insertmacro MUI_HEADER_TEXT "在这台电脑上开始记录" "FocusTrace 0.8.1  ·  ActivityWatch 0.14.4  ·  仅保存在本机"
+    !insertmacro MUI_HEADER_TEXT "在这台电脑上开始记录" "FocusTrace 0.8.2  ·  ActivityWatch 0.14.4  ·  仅保存在本机"
     nsDialogs::Create 1018
     Pop $0
     StrCpy $ftAction "install"

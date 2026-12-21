@@ -29,6 +29,47 @@ function installer(state='absent') {
     async verify(path){calls.push(path);},
     async install(file,args){calls.push(args);state='stopped';}};
 }
+test('只有联动停止成功才在下次打开时恢复一次，不依赖是否记住',async t=>{
+  const {config}=fixture(t);
+  const id=permission.setAccess(config,true);
+  const ask=async()=>({response:1,checkboxChecked:false});
+  for(const mode of ['stop','ask']) {
+    assert.equal(await exit.decide(mode,ask,assert.fail,async stop=>stop?0:1,()=>exit.mark(config,id)),true);
+    assert.equal(exit.consume(config,id),true);
+    assert.equal(exit.consume(config,id),false);
+  }
+  for(const state of [0,2,3]) {
+    await exit.decide('stop',ask,assert.fail,async()=>state,assert.fail);
+    assert.equal(exit.consume(config,id),false);
+  }
+  await exit.decide('keep',assert.fail,assert.fail,assert.fail,assert.fail);
+  await exit.decide('stop',ask,assert.fail,async stop=>stop?2:1,assert.fail);
+  await exit.decide('ask',async()=>({response:2}),assert.fail,async()=>1,assert.fail);
+  assert.equal(exit.consume(config,id),false);
+});
+test('撤权、重新授权、损坏的恢复标记不唤起采集',t=>{
+  const {config}=fixture(t);
+  exit.mark(config,'one');
+  assert.equal(exit.consume(config,null),false);
+  exit.mark(config,'one');
+  assert.equal(exit.consume(config,'two'),false);
+  assert.equal(exit.consume(config,'one'),false);
+  writeFileSync(join(config,'resume-watch.json'),'{');
+  assert.equal(exit.consume(config,'one'),false);
+});
+test('恢复只允许启动已登记组件，启动前失去授权则取消',async()=>{
+  const running=installer('running');
+  await component.activate('start',false,null,running);
+  assert.deepEqual(running.calls,[]);
+  const stopped=installer('stopped');
+  await component.activate('start',false,null,stopped,()=>false);
+  assert.deepEqual(stopped.calls,[]);
+  await component.activate('start',false,null,stopped,()=>true);
+  assert.deepEqual(stopped.calls,['registered']);
+  const absent=installer('absent');
+  await assert.rejects(component.activate('start',false,null,absent));
+  assert.deepEqual(absent.calls,[]);
+});
 test('重新安装只恢复官方程序，保留原授权、暂停和同步设置',async t=>{
   const {dir,config}=fixture(t), deps=installer();
   permission.setAccess(config,false);

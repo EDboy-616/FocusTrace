@@ -1,6 +1,22 @@
 // 托盘退出与「关窗即退出」共用；系统关机、安装升级、界面进程回收不走此处。
 const { execFile } = require('node:child_process');
 const { join } = require('node:path');
+const { readFileSync, unlinkSync } = require('node:fs');
+const { store } = require('../workers/access.cjs');
+
+// 只在明确停止成功后写入。按授权代次匹配，先消费再检查，防止后台重试或重新授权后误启动。
+const pending = 'resume-watch.json';
+function mark(config, token) {
+  if (token) store(config,pending,{token});
+}
+function consume(config, token) {
+  const file = join(config,pending);
+  try {
+    const raw = readFileSync(file,'utf8');
+    unlinkSync(file);
+    return !!token && JSON.parse(raw)?.token === token;
+  } catch { return false; }
+}
 
 function watch(stop) {
   const exe = join(process.resourcesPath,'../../TimeTrace.exe');
@@ -11,7 +27,7 @@ function watch(stop) {
 
 const valid = value => ['keep','stop'].includes(value) ? value : 'ask';
 
-async function decide(mode, prompt, remember, service = watch) {
+async function decide(mode, prompt, remember, service = watch, stopped = () => {}) {
   if (mode === 'keep') return true;
   const state = await service(false);
   if (state === 0 || state === 3) return true;
@@ -19,7 +35,7 @@ async function decide(mode, prompt, remember, service = watch) {
   if (state === 1 && choice === 'ask') {
     const answer = await prompt({
       message:'退出后，继续记录吗？',
-      detail:'ActivityWatch 可独立运行。停止记录不会更改登录启动设置。',
+      detail:'停止后，下次打开 FocusTrace 自动恢复记录。登录启动设置不变。',
       buttons:['继续记录','停止记录','取消'], defaultId:0, cancelId:2,
       checkboxLabel:'记住我的选择', checkboxChecked:false,
     });
@@ -35,8 +51,9 @@ async function decide(mode, prompt, remember, service = watch) {
     });
     return answer.response === 1;
   }
+  if (choice === 'stop') stopped();
   if (save) remember(choice);
   return true;
 }
 
-module.exports = { valid, decide };
+module.exports = { valid, decide, mark, consume, watch };

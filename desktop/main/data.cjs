@@ -3,10 +3,11 @@ const { join } = require('node:path');
 const { writeFileSync, renameSync } = require('node:fs');
 const { readSummary } = require('../workers/summary-cache.cjs');
 const { read } = require('./layout.cjs');
+const exit = require('./exit.cjs');
 
 module.exports = function createDesktopData({ profile, config, root, helper, contract, testing, visible, completed, changed, powerMonitor, resident }) {
   const { ok, error } = contract;
-  let draining, paused = false;
+  let draining, opening, paused = false;
   let child, serial = 0, closing = false;
   const requests = new Map();
 
@@ -130,9 +131,18 @@ module.exports = function createDesktopData({ profile, config, root, helper, con
   return {
     power, release, check:monitor.check, health:monitor.health, authorized:()=>!!token,
     quality:()=>last?.failure ? 'failure' : last?.stale ? 'stale' : last?.missing ? 'gap' : null,
-    refreshOnOpen() { if (resident) plan.opened(); },
+    stoppedWatch() { if (enabled()) exit.mark(config,token); },
+    opening:()=>opening,
+    refreshOnOpen() {
+      if (!resident) return;
+      plan.opened();
+      if (testing || opening || !exit.consume(config,token) || !enabled()) return;
+      const generation = token;
+      opening = monitor.resume(()=>enabled() && token === generation)
+        .catch(()=>{}).finally(()=>{ opening = null; });
+    },
     visibilityChanged() { if (resident) plan.publish(); },
-    busy: () => !!(notifying || requests.size || draining || plan.status().syncing),
+    busy: () => !!(opening || notifying || requests.size || draining || plan.status().syncing),
     pause(value) { paused = value; applyPolicy(); },
     sample(value) {
       if (demo === value) return;

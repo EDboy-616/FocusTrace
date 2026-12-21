@@ -273,10 +273,11 @@ module.exports = function createTray({ root, profile, config, icon, quickSession
       return visible() ? dialog.showMessageBox(current(),box) : dialog.showMessageBox(box);
     };
     try {
+      await data?.opening?.();
       const allowed = testing || !resident || await exit.decide(prefs.exitMode,prompt,mode=>{
         prefs.exitMode = mode;
         save(file,prefs);
-      });
+      },undefined,()=>data?.stoppedWatch());
       if (!allowed || closing) return;
       if (resident) resident.exit(); else app.quit();
       return;

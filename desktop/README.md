@@ -1,6 +1,6 @@
-# FocusTrace Windows 桌面版 v0.8.1
+# FocusTrace Windows 桌面版 v0.8.2
 
-安装包为 `dist/candidate/v0.8.1/installer/FocusTrace-Setup-0.8.1-win-x64.exe`，适用于 Windows x64，未签名。使用一个安装包即可。运行不要求另装 Node、PowerShell 或编译工具。
+安装包为 `dist/candidate/v0.8.2/installer/FocusTrace-Setup-0.8.2-win-x64.exe`，适用于 Windows x64，未签名。使用一个安装包即可。运行不要求另装 Node、PowerShell 或编译工具。
 
 ## 首次使用
 
@@ -13,7 +13,9 @@
 ## 退出与卸载
 
 - 默认点叉只关闭窗口。右键托盘选择「退出」，已启用关窗即退出时也可点叉。ActivityWatch 正在运行时，可选「继续记录」「停止记录」或「取消」，并可勾选「记住我的选择」。在「设置 → 启动与后台 → 退出 FocusTrace 时」可改为每次询问、继续或停止。
-- 停止仅影响本次运行，不会修改登录自启。下次需要时在「数据与同步」启动记录。强制结束进程、系统关机和安装维护不会应用退出偏好。任务管理器强制结束 FocusTrace 后 ActivityWatch 可能仍在运行。
+- 选「停止记录」并成功停止后，下次打开主窗口或速览会在后台恢复 ActivityWatch，不用手动启动。不勾选记住也会恢复。记住选择只决定下次退出是否再询问。
+- 仅在本机记录已授权且未暂停时执行一次恢复。示例模式、静默登录托盘、用户在 ActivityWatch 中独立退出或撤权后不会触发恢复。不会因此改变登录自启或手动同步策略。识别失败时可在「数据与同步」重新检测。
+- 强制结束进程、系统关机和安装维护不会应用退出偏好。任务管理器强制结束 FocusTrace 后 ActivityWatch 可能仍在运行。
 - 默认仅卸载 FocusTrace，保留个人数据。勾选「同时卸载 ActivityWatch」后由 Windows 请求正常关闭，再调用官方卸载程序，保留 ActivityWatch 历史。另一个选项单独控制 FocusTrace 数据和备份，删除需要二次确认。静默卸载和更新均不卸载 ActivityWatch。
 - 联动面向当前用户默认目录内已登记的官方 Windows 经典版。识别不清、便携版或其他用户安装的组件需单独处理。重装时若保留了旧档案而缺少采集程序，可勾选一并安装，登录启动另选，原读取授权和暂停状态不变。
 

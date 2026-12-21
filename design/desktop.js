@@ -14,6 +14,7 @@
         <option value="keep">继续记录</option>
         <option value="stop">停止记录</option>
       </select>
+      <small id="exitHint" hidden>下次打开时自动恢复记录。登录启动设置不变。</small>
     </div>
     <div class="option memoryChoice">
       <label for="trayMemoryTrigger">快速重开</label>
@@ -58,6 +59,7 @@
     memory.disabled = retain.disabled || !retain.checked;
     pickers.sync(memory);
     pickers.sync(exitMode);
+    $('#exitHint').hidden = exitMode.value !== 'stop';
     $('#trayMemoryTrigger').setAttribute('aria-describedby','memoryHint');
     $('#memoryHint').textContent = !retain.checked ? '保留图标后才能使用快速重开。'
       : '保留窗口能更快打开 FocusTrace，但会多占一点内存。';

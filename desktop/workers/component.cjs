@@ -57,7 +57,7 @@ const defaults = {
   detect, launch, available, verify,
   install: (file,args) => execute(file,args,{windowsHide:true}),
 };
-async function activate(action, login, file, deps = defaults) {
+async function activate(action, login, file, deps = defaults, valid = () => true) {
   const before = await deps.available();
   if (before === 'online') return;
   if (before !== 'offline') throw Error('本机服务无法识别');
@@ -76,7 +76,7 @@ async function activate(action, login, file, deps = defaults) {
   const current = await deps.available();
   if (current === 'online') return;
   if (current !== 'offline') throw Error('需重新检测');
-  await deps.launch(found.exe);
+  if (valid()) await deps.launch(found.exe);
 }
 async function onboard(profile, action, login, file, deps) {
   const config = join(profile,'config');
