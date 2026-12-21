@@ -8,16 +8,38 @@
 @container settings (max-width: 16rem) {
   .memoryChoice { grid-template-columns: minmax(0,1fr); row-gap: 0.4rem; }
 }
-/* 仅由桌面协议加载。Windows 在这一行绘制原生标题按钮。 */
+/* 仅由桌面协议加载。Windows 在顶栏右侧绘制原生标题按钮。 */
+:root { --space: clamp(14px, 1.6vw, 30px); }
+html { scrollbar-gutter: auto; }
+body {
+  height: 100dvh; overflow: hidden;
+  display: flex; flex-direction: column;
+  background:
+    radial-gradient(1100px 520px at 8% -12%, color-mix(in srgb, var(--accent) 9%, transparent), transparent 68%),
+    radial-gradient(900px 460px at 100% 0%, color-mix(in srgb, var(--c2) 6%, transparent), transparent 64%),
+    var(--canvas);
+}
 body > header {
-  position: sticky; top: 0; z-index: 25;
+  flex: none; position: relative; z-index: 25;
+  background: linear-gradient(180deg, var(--bg), color-mix(in srgb, var(--bg) 82%, var(--canvas)));
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
   app-region: drag;
   user-select: none;
 }
-html { scroll-padding-top: 64px; }
+/* 正文独立滚动：滚动条只在顶栏下方出现，不会穿过原生窗口按钮。 */
+main {
+  flex: 1 1 auto; min-height: 0;
+  width: 100%; max-width: none; margin: 0;
+  padding-left: calc(var(--space) + 10px); padding-right: var(--space); padding-bottom: 6px;
+  overflow-x: hidden; overflow-y: auto;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+}
 .bar {
-  --caption-space: max(158px, calc(100vw - env(titlebar-area-width, 100vw) + 18px));
+  --caption-space: max(152px, calc(100vw - env(titlebar-area-width, 100vw) + 16px));
+  width: 100%; max-width: none; margin: 0;
   min-height: 56px; padding-block: 0;
+  padding-left: calc(var(--space) + 10px);
   padding-right: max(var(--space), var(--caption-space));
 }
 .bar :is(button, input, label, .toolPanel) { app-region: no-drag; }
@@ -34,16 +56,15 @@ html { scroll-padding-top: 64px; }
 }
 @media (max-width: 1040px) {
   .bar { flex-wrap: wrap; gap: 0; padding-right: var(--space); }
-  .bar .tools { margin-right: max(0px, calc(var(--caption-space) - var(--space))); min-height: 56px; }
+  .bar .tools { margin-right: max(0px, calc(var(--caption-space) - var(--space))); }
   #pages { order: 3; width: 100%; padding: 0; margin: 0; }
   #pages::before { display: none; }
   #pages button { width: auto; flex: 1; min-height: 2.25rem; }
   #pages .pageMark { bottom: 0; }
-  html { scroll-padding-top: 108px; }
 }
 @media (max-width: 810px) {
   #sourceLabel { display: none; }
-  .tools { gap: 6px; }
+  .bar .tools { gap: 3px; }
   .toolMenu > button { padding-inline: 0.45rem; }
 }
 @media (min-width: 591px) and (max-width: 59rem) {
@@ -58,27 +79,53 @@ html { scroll-padding-top: 64px; }
   .bar #identity { min-height: 56px; width: 100%; }
   .bar .tools { min-height: var(--control); margin: 0 0 0.2rem auto; }
   .bar .toolPanel { top: calc(56px + var(--control) + 0.25rem); }
-  html { scroll-padding-top: calc(64px + var(--control) + 2.25rem); }
 }
 
-/* 让工具按钮与窗口控制区分开，中间空白保留原生拖动。 */
-.bar .tools { gap: 0.25rem; flex: none; }
+/* 工具按钮收进一个轻量胶囊容器，和右侧原生窗口按钮保持安全距离。 */
+.bar .tools {
+  gap: 2px; flex: none;
+  padding: 3px;
+  min-height: 40px;
+  border-radius: calc(var(--field-radius) + 4px);
+  border: 1px solid color-mix(in srgb, var(--line) 62%, transparent);
+  background: color-mix(in srgb, var(--soft) 66%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--bg) 45%, transparent);
+}
 .bar :is(.toolMenu > button,#settingsButton,#sourceLabel) {
   border: 1px solid transparent; border-radius: var(--field-radius);
-  min-height: min(40px,var(--control)); background: transparent;
+  min-height: 32px; background: transparent;
 }
 .bar :is(.toolMenu > button,#settingsButton,#sourceLabel):is(:hover,[aria-expanded=true]) {
-  background: var(--wash); color: var(--accent);
+  background: var(--bg); color: var(--accent);
+  box-shadow: 0 1px 4px color-mix(in srgb, var(--canvas) 30%, transparent);
 }
-.bar #sourceLabel { padding-inline: 0.62rem; margin-inline-end: 0.55rem; position:relative; }
+.bar #sourceLabel {
+  padding-inline: 0.55rem 0.62rem; margin: 0; position: relative;
+  font-size: 0.78rem; letter-spacing: 0.01em;
+}
+.bar #sourceLabel::before { margin-right: 6px; vertical-align: 0; }
 .bar #sourceLabel::after {
-  content:''; position:absolute; right:-0.45rem; top:25%; height:50%; border-right:1px solid var(--line);
+  content:''; position:absolute; right:-1px; top:26%; height:48%; border-right:1px solid var(--line);
 }
 .bar :is(#lightToggle,#settingsButton) {
-  width:min(40px,var(--control)); padding:0; justify-content:center;
+  width: min(36px,var(--control)); padding: 0; justify-content: center;
 }
-.bar #lightToggle::after, .bar :is(#lightToggle,#settingsButton) span { display:none; }
-.bar #themeToggle { background: var(--wash); padding-inline:0.65rem; }
+.bar #lightToggle::after, .bar :is(#lightToggle,#settingsButton) span { display: none; }
+.bar #themeToggle {
+  background: transparent; padding-inline: 0.6rem;
+  color: var(--accent);
+}
+.bar #themeToggle:hover, .bar #themeToggle[aria-expanded=true] { background: var(--bg); }
+@media (max-width: 1040px) {
+  .bar .tools {
+    min-height: 56px; margin-right: max(0px, calc(var(--caption-space) - var(--space)));
+    padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none;
+  }
+  .bar #themeToggle[aria-expanded=true], .bar .tools button[aria-expanded=true] { background: var(--wash); }
+}
+@media (max-width: 440px) {
+  .bar .tools { min-height: var(--control); margin: 0 0 0.2rem auto; }
+}
 #pages button:focus-visible, .bar .tools button:focus-visible, #settings button:focus-visible {
   outline:2px solid var(--accent); outline-offset:-2px;
 }
@@ -201,3 +248,30 @@ html { scroll-padding-top: 64px; }
   border-top:1px solid var(--line); padding-top:0.5rem; font-size:var(--small);
 }
 #settings .backupConfirm span { line-height:1.55; }
+
+/* 工具栏、导航与控件的细节打磨：保持四套主题各自的圆角语言。 */
+.datebar {
+  padding: 3px 4px; gap: 2px;
+  border: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
+  border-radius: calc(var(--field-radius) + 4px);
+  background: color-mix(in srgb, var(--soft) 68%, transparent);
+}
+.datebar #prev, .datebar #next, .datebar #calendar, #today { border-radius: var(--field-radius); }
+.datebar #prev:hover:not(:disabled), .datebar #next:hover:not(:disabled) {
+  background: var(--bg); color: var(--accent);
+  box-shadow: 0 1px 4px color-mix(in srgb, var(--canvas) 28%, transparent);
+}
+.datebar #calendar:hover:not(:disabled) { background: color-mix(in srgb, var(--bg) 72%, transparent); }
+.datebar #today { background: var(--bg); box-shadow: 0 1px 5px color-mix(in srgb, var(--canvas) 28%, transparent); }
+#pages button { border-radius: 10px; }
+#pages button:hover:not(:disabled):not([aria-current='page']) {
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+#identity .sign { transition: transform 240ms var(--ease); transform-origin: 42% 56%; }
+#identity:hover .sign { transform: rotate(-5deg) scale(1.05); }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='reduce']) :is(#pages button, .bar button, .toolbar button, .settingAction, .periodPicker button) {
+    transition: color 160ms var(--ease), background-color 160ms var(--ease), border-color 160ms var(--ease), box-shadow 160ms var(--ease), transform 160ms var(--ease);
+  }
+  :root:not([data-motion='reduce']) :is(.bar button, .toolbar button, .settingAction):active:not(:disabled) { transform: translateY(0.5px); }
+}

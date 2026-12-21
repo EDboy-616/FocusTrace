@@ -98,11 +98,46 @@ const restoreScroll = (() => {
       state.timer = setTimeout(() => {
         state.timer = null;
         state.bounce = null;
-        pane.dataset.scroll = 'idle';
+        pane.dataset.scroll = hovered === pane ? 'hover' : 'idle';
       }, 650);
     },
     { capture: true, passive: true },
   );
+
+  // 滚动条停稳后完全隐藏；指针靠近滚动区右缘时只显露对应区域，离开即收起。
+  let hovered = null, pointing = false, pointX = 0, pointY = 0;
+  function paneAt(x, y) {
+    const start = document.elementFromPoint(x, y);
+    if (!start) return null;
+    if (document.documentElement.scrollHeight > innerHeight + 1 && x >= innerWidth - 16) return document.documentElement;
+    for (let node = start; node; node = node.parentElement) {
+      if (!(node instanceof HTMLElement) || node.scrollHeight <= node.clientHeight + 1) continue;
+      const rect = node.getBoundingClientRect();
+      if (x < rect.right - 16 || x > rect.right + 1 || y < rect.top || y > rect.bottom) continue;
+      const overflow = getComputedStyle(node).overflowY;
+      if (overflow === 'auto' || overflow === 'scroll') return node;
+    }
+    return null;
+  }
+  function setHover(pane) {
+    if (hovered === pane) return;
+    if (hovered && !position(hovered).timer) hovered.dataset.scroll = 'idle';
+    hovered = pane;
+    if (pane && !position(pane).timer) pane.dataset.scroll = 'hover';
+  }
+  document.addEventListener('pointermove', (event) => {
+    if (event.pointerType === 'touch') return;
+    pointX = event.clientX;
+    pointY = event.clientY;
+    if (pointing) return;
+    pointing = true;
+    requestAnimationFrame(() => {
+      pointing = false;
+      setHover(paneAt(pointX, pointY));
+    });
+  }, { passive: true });
+  document.addEventListener('pointerleave', () => setHover(null), { passive: true });
+  window.addEventListener('blur', () => setHover(null));
 
   // 重绘后记住浏览器实际恢复的位置，随后的 scroll 事件不再视为新操作。
   return (pane, top, left) => {

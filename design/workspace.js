@@ -5,6 +5,14 @@ const workspace = (() => {
   const pages = { overview: '总览', trends: '趋势', apps: '应用', review: '回看' };
   const { limits, dateCaption, shift, month, dates } = periodData;
   const panel = $('#explore');
+  // 桌面版正文在 main 内独立滚动；浏览器预览仍由页面本身滚动。
+  const pageScroller = () => {
+    const main = $('main');
+    return main && typeof getComputedStyle === 'function' && getComputedStyle(main).overflowY === 'auto'
+      ? main
+      : document.documentElement;
+  };
+  const pageScrollTop = () => { const s = pageScroller(); return s === document.documentElement ? scrollY : s.scrollTop; };
   const maxDay = () => (sample ? sampleDate : today());
   const page = Object.hasOwn(pages, params.get('page')) ? params.get('page') : 'overview';
   const period =
@@ -59,7 +67,7 @@ const workspace = (() => {
       part: $('#part').selectedIndex,
       start: $('#start').value,
       end: $('#end').value,
-      scroll: push ? 0 : scrollY,
+      scroll: push ? 0 : pageScrollTop(),
       inner: push
         ? {}
         : Object.fromEntries(
@@ -97,7 +105,7 @@ const workspace = (() => {
       const top = pendingScroll.inner?.[el.dataset.scrollId];
       if (top != null) restoreScroll(el, top);
     }
-    restoreScroll(document.documentElement, pendingScroll.scroll, 0);
+    restoreScroll(pageScroller(), pendingScroll.scroll, 0);
     pendingScroll = null;
   }
   // 顶栏切页沿用统计范围。正文里的跳转仍由 go 带上目标记录。
@@ -112,7 +120,9 @@ const workspace = (() => {
     $('#screen').replaceChildren();
     panel.replaceChildren();
     panel.onclick = null;
-    window.scrollTo(0, 0);
+    const scroller = pageScroller();
+    if (scroller === document.documentElement) window.scrollTo(0, 0);
+    else restoreScroll(scroller, 0, 0);
   }
   function startPage(page) {
     resetSelection();

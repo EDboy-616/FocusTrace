@@ -50,19 +50,25 @@ dialog:modal { overscroll-behavior: contain; box-shadow: 0 18px 64px rgb(5 15 28
 @property --scroll-alpha {
   syntax: '<percentage>';
   inherits: true;
-  initial-value: 38%;
+  initial-value: 0%;
 }
 @media (forced-colors: none) {
-  * { --scroll-alpha: 38%; --scroll-pulse: 0px; }
-  [data-scroll='active'] { --scroll-alpha: 62%; }
+  * { --scroll-alpha: 0%; --scroll-pulse: 0px; }
+  /* 滚动条默认完全隐藏；滚动时出现，停下后淡出。靠近滑块边缘时单独显露，方便拖动。 */
+  [data-scroll='hover'] { --scroll-alpha: 36%; }
+  [data-scroll='active'] { --scroll-alpha: 64%; }
   @media (prefers-reduced-motion: no-preference) {
     :root:not([data-motion='reduce'])[data-scroll='active'],
     :root:not([data-motion='reduce']) [data-scroll='active'] {
-      transition: --scroll-alpha 120ms ease-out;
+      transition: --scroll-alpha 110ms ease-out;
+    }
+    :root:not([data-motion='reduce'])[data-scroll='hover'],
+    :root:not([data-motion='reduce']) [data-scroll='hover'] {
+      transition: --scroll-alpha 150ms ease-out;
     }
     :root:not([data-motion='reduce'])[data-scroll='idle'],
     :root:not([data-motion='reduce']) [data-scroll='idle'] {
-      transition: --scroll-alpha 360ms ease-out;
+      transition: --scroll-alpha 320ms ease-out;
     }
   }
   @supports selector(::-webkit-scrollbar) {
