@@ -24,7 +24,11 @@ FocusTrace 是一款 Windows 本地时间追踪工具。它把 [ActivityWatch](h
 
 ### 在 Windows 上记录
 
-**v0.8.6 · Windows x64**　安装包 `FocusTrace-Setup-0.8.6-win-x64.exe` 仅在本地构建，未签名，未上传至 [GitHub Releases（历史版本）](https://github.com/EDboy-616/FocusTrace/releases)。[查看本版更新](docs/FocusTrace-v0.8.6-更新说明.md) · [本地构建步骤](desktop/README.md#构建说明)
+**[下载 FocusTrace v0.8.6 · Windows x64](https://github.com/EDboy-616/FocusTrace/releases/download/v0.8.6/FocusTrace-Setup-0.8.6-win-x64.exe)**　197 MiB · 未签名
+
+[发行说明](https://github.com/EDboy-616/FocusTrace/releases/tag/v0.8.6) · [SHA-256 校验文件](https://github.com/EDboy-616/FocusTrace/releases/download/v0.8.6/FocusTrace-Setup-0.8.6-win-x64.exe.sha256) · [升级与校验步骤](docs/FocusTrace-v0.8.6-更新说明.md) · [本地构建](desktop/README.md#构建说明)
+
+已安装 v0.8.5 可直接覆盖升级。建议先同步，在旧版的 **设置 → 隐私与存储** 创建备份。使用「随应用启停」时，升级期间采集会短暂停止。升级后打开主窗口，点顶栏记录状态确认两路记录继续更新。
 
 运行安装包即可选择如何开始，无需另装 Node.js 或 PowerShell。
 

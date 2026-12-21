@@ -1,6 +1,6 @@
 # FocusTrace v0.8.6 · Windows x64
 
-2026-12-21 · 本地候选版，未签名，尚未发布到 GitHub Releases。
+2026-12-21 · [GitHub Releases](https://github.com/EDboy-616/FocusTrace/releases/tag/v0.8.6) · Windows x64 · 未签名
 
 ## 从速览回到正在看的页面
 
@@ -22,8 +22,22 @@
 
 修复 Windows 175% 缩放下反复移动窗口后的高度偏差。此次界面调整保留原有空闲裁剪、跨日切分与去重规则。选择本机记录后，首次读取仍需授权。收回授权后保留已同步的历史。
 
-## 本地安装包
+## 下载与校验
 
-`desktop/dist/candidate/v0.8.6/installer/FocusTrace-Setup-0.8.6-win-x64.exe`
+[下载安装包](https://github.com/EDboy-616/FocusTrace/releases/download/v0.8.6/FocusTrace-Setup-0.8.6-win-x64.exe) · [下载 SHA-256 校验文件](https://github.com/EDboy-616/FocusTrace/releases/download/v0.8.6/FocusTrace-Setup-0.8.6-win-x64.exe.sha256)
 
-安装包在本地生成，未添加到 Git。构建、使用和备份说明见 [Windows 桌面版文档](../desktop/README.md)。
+安装包共 206,714,047 字节。在下载目录用 PowerShell 7 运行以下命令。
+
+```pwsh
+(Get-FileHash -Algorithm SHA256 -LiteralPath '.\FocusTrace-Setup-0.8.6-win-x64.exe').Hash
+```
+
+结果应为 `5C2E9B879DD86418B0E4E9A3907D3C3F3E2BB3D67FA654E2498576FCA85F8228`。若不一致，请停止安装并重新下载。
+
+## 从 v0.8.5 升级
+
+1. 在旧版「数据与同步」点「立即同步」，再到「隐私与存储」创建并校验备份。
+2. 运行新版安装包，直接更新原安装目录。开启「随应用启停」时，升级期间采集会短暂停止。
+3. 打开 FocusTrace，在「关于」确认版本为 v0.8.6。检查原记录和备份，再点「立即同步」，确认窗口与空闲两路时间继续推进。
+
+本次实机验证覆盖 v0.8.5 安装版。使用更早的便携版时，请先保留原目录和数据备份。构建、使用和备份说明见 [Windows 桌面版文档](../desktop/README.md)。
