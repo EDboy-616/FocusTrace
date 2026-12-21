@@ -64,6 +64,7 @@ try {
   assert.ok(await p.isHidden('#desktopStartup'));
   await shot('background');
   await p.keyboard.press('ArrowDown');
+  await click('#awToggle');
   await p.waitForSelector('#automatic:enabled');
   await shot('data');
   const saved = async selector => {
@@ -138,6 +139,7 @@ try {
   await p.keyboard.press('Escape');
   await click('#sourceLabel');
   await p.waitForSelector('#runtimeSettings');
+  await click('#awToggle');
   await click('#sourceTrigger');
   await click('#sourceTriggerPanel [role=option]:last-child');
   await p.waitForFunction(()=>sample);

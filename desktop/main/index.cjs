@@ -42,6 +42,8 @@ const root = app.isPackaged ? app.getAppPath() : join(__dirname, '../..');
 const design = join(root, 'design');
 const icon = app.isPackaged ? join(process.resourcesPath, 'TimeTrace.ico') : join(__dirname, '../icons/focustrace.ico');
 const stateFile = join(config, 'window.json');
+const firstUse = !existsSync(stateFile) && !existsSync(join(profile,'data/events.db')) &&
+  (!testing || process.env.TIMETRACE_QA_GUIDE === '1');
 const types = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.ico': 'image/x-icon' };
 const policy = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 protocol.registerSchemesAsPrivileged([{ scheme: 'timetrace', privileges: { standard: true, secure: true } }]);
@@ -63,7 +65,7 @@ function localOnly(ses = session.defaultSession) {
           Object.entries({view,theme,skin,font,motion,material}).map(([k,v]) => 'data-'+k+'="'+v+'"').join(' ') + '>');
       }
       if (file === 'today-v4.html') body = body.toString().replace('</head>',
-        '<link rel="stylesheet" href="desktop.css"><script defer src="desktop.js"></script><script defer src="desktop-settings.js"></script></head>');
+        '<link rel="stylesheet" href="desktop.css"><script defer src="desktop.js"></script><script defer src="desktop-settings.js"></script><script defer src="activity.js"></script><script defer src="guide.js"></script></head>');
       return new Response(body, { headers: {
         'Content-Type': types[extname(file)],
         'Content-Security-Policy': policy,
@@ -106,6 +108,7 @@ function openMain(blank = false) {
     webPreferences: {
       preload: join(__dirname, '../preload/index.cjs'),
       additionalArguments: [...(sampleOnly ? [] : ['--timetrace-local']), ...(pipe ? ['--timetrace-prototype'] : []),
+        ...(firstUse ? ['--timetrace-guide'] : []),
         ...(app.isPackaged && !testing ? ['--timetrace-installed'] : []),
         ...(testing ? ['--timetrace-qa', ...(process.env.TIMETRACE_QA_INTRO === '1' ? ['--timetrace-intro'] : [])] : [])],
       contextIsolation: true, sandbox: true, nodeIntegration: false, webviewTag: false,
@@ -162,7 +165,7 @@ if (!app.requestSingleInstanceLock()) {
       join(root, 'node_modules/.cache/timetrace/WindowsIcons.exe');
     const data = sampleOnly ? null : require('./data.cjs')({
       root, profile, config, helper, contract, testing, visible, powerMonitor, resident,
-      completed: result => tray?.completed(result),
+      completed: result => tray?.completed(result), changed: () => tray?.update(),
     });
     const listeners = [];
     function system(kind, onBattery) {

@@ -44,7 +44,7 @@
   const root = document.documentElement;
   function reflect() {
     $('#trayHint').textContent = retain.checked
-      ? '单击图标看速览，双击打开 FocusTrace，右键可以退出。'
+      ? '单击看速览，双击打开主窗口。'
       : '关闭窗口就退出 FocusTrace。最小化不受影响。';
     memory.disabled = retain.disabled || !retain.checked;
     pickers.sync(memory);

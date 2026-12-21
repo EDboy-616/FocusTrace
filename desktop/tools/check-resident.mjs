@@ -28,7 +28,7 @@ const server=createServer(async(req,res)=>{
   assert.equal(req.method,'GET');
   if(offline) return res.writeHead(503).end();
   const path=new URL(req.url,'http://localhost').pathname;
-  if(path.endsWith('/info')) return res.end('{}');
+  if(path.endsWith('/info')) return res.end('{"version":"v0.14.4","hostname":"qa","testing":true}');
   const bucket=k=>'aw-watcher-'+k+'_'+hostName;
   if(path.endsWith('/buckets/')) return res.end(JSON.stringify({[bucket('window')]:{},[bucket('afk')]:{}}));
   const window=path.includes('watcher-window');

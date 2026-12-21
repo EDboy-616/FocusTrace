@@ -117,7 +117,11 @@ function draw(state) {
   const stamp = s.through && new Date(s.through);
   const time = stamp && (stamp.toDateString()===new Date().toDateString() ? '' :
     (stamp.getMonth()+1)+'/'+stamp.getDate()+' ')+stamp.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
-  const flag = paused?'暂停':s.offline?'离线':s.pending?'待确认':'';
+  const health = state.health;
+  const flag = !state.authorized && state.authorized !== undefined ? '未授权' : paused ? '暂停' :
+    health && health.state !== 'online' ? (health.installation === 'stopped' ? '未启动' : '离线') :
+    state.quality === 'stale' ? '记录延迟' : state.quality === 'gap' ? '有缺口' :
+    s.offline ? '离线' : s.pending ? '待确认' : '';
   el('state').toggleAttribute('data-warn',!!flag);
   el('state').textContent = sample ? Number(m)+' 月 '+Number(d)+' 日' :
     flag ? flag+(time?' · '+time:'') : time?'更新到 '+time:'还没同步';

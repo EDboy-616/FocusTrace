@@ -1,4 +1,4 @@
-// v0.7 安装包构建：electron-builder + NSIS（当前用户安装，无需管理员）。
+// v0.8 安装包构建：electron-builder + NSIS（当前用户安装，无需管理员）。
 // 分两步：
 // 1) 先用 dir 目标打出普通 Electron 包（让 electron-builder 自己完成校验、图标与元数据写入）；
 // 2) 把目录重排成和 v0.5.3 一致的布局：根目录的 TimeTrace.exe 是外层 Rust 入口，
@@ -7,8 +7,9 @@ const { build, Platform, Arch } = require('electron-builder');
 const { copyFileSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync } = require('node:fs');
 const { join, resolve } = require('node:path');
 const { execFileSync } = require('node:child_process');
+const aw = require('../workers/component.cjs');
 const { version } = require('../package.json');
-const { baseConfig, prepareRenderer } = require('./pack-config.cjs');
+const { baseConfig, prepareCode } = require('./pack-config.cjs');
 
 const output = process.env.TIMETRACE_STAGE === '1' ? 'dist/candidate' : 'dist';
 const native = resolve('../native/windows');
@@ -25,6 +26,8 @@ const buildConfig = () => ({
 });
 const nsis = {
   oneClick: false,
+  language: '2052',
+  installerLanguages: ['zh_CN'],
   perMachine: false,
   allowElevation: false,
   allowToChangeInstallationDirectory: false,
@@ -38,8 +41,14 @@ const nsis = {
 };
 
 async function main() {
+  const component = resolve('dist/upstream', aw.name);
+  if (!existsSync(component)) {
+    mkdirSync(resolve('dist/upstream'),{recursive:true});
+    execFileSync('curl.exe',['-fsSL','--retry','3',aw.release,'-o',component],{windowsHide:true});
+  }
+  await aw.verify(component);
   execFileSync(process.execPath, [resolve('../scripts/build-icons.mjs'), '--desktop'], { stdio: 'inherit' });
-  prepareRenderer();
+  prepareCode();
   rmSync(resolve(outDir), { recursive: true, force: true });
   await build({ targets: Platform.WINDOWS.createTarget('dir', Arch.x64), config: buildConfig() });
 
@@ -50,6 +59,10 @@ async function main() {
     renameSync(join(flat, name), join(inner, name));
   }
   copyFileSync(rustExe, join(flat, 'TimeTrace.exe'));
+  copyFileSync(component,join(inner,'resources',aw.name));
+  await aw.verify(join(inner,'resources',aw.name));
+  for (const file of ['ActivityWatch.txt','LICENSE.ActivityWatch.txt'])
+    copyFileSync(join(__dirname,file),join(flat,file));
 
   await build({
     prepackaged: flat,

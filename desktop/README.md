@@ -1,15 +1,20 @@
-# FocusTrace Windows 桌面版 v0.7.0（开发中）
+# FocusTrace Windows 桌面版 v0.8.0
 
-v0.7.0 安装版为 `dist/candidate/v0.7.0/installer/FocusTrace-Setup-0.7.0-win-x64.exe`（NSIS，x64，未签名测试包）。静默安装用 `FocusTrace-Setup-0.7.0-win-x64.exe /S`，默认装到 `%LOCALAPPDATA%\Programs\TimeTrace\` 并创建桌面与开始菜单「时迹」快捷方式；运行时不依赖系统 Node、编译工具或 PowerShell 7。整个 v0.7.0 目录与 `win-unpacked` 一并保留，不要只移动单个文件。也能打开[独立网页](../design/today-v4.html)预览前端。
+安装包为 `dist/candidate/v0.8.0/installer/FocusTrace-Setup-0.8.0-win-x64.exe`，适用于 Windows x64，未签名。使用一个安装包即可。运行不要求另装 Node、PowerShell 或编译工具。
 
-**数据与升级。** 安装版把个人数据放在 `%LOCALAPPDATA%\TimeTrace\`（`config/`、`data/events.db`、`backups/`、`logs/`、`cache/`、`updates/`）。首次启动若发现旧的 `%LOCALAPPDATA%\TimeTrace-Prototype041\` 数据会先核对再迁移，旧目录原样保留；也会校验并停用旧的 `TimeTrace-live` 登录任务，改为当前用户的新版登录启动项。新安装默认关闭登录自启，首次启动不会直接取数，需要在「设置 → 数据与同步」切到本机记录并开启自动/后台同步。默认卸载保留个人数据；加 `/currentuser /S --delete-app-data` 会连同个人数据目录一起删除。回退前请从托盘完全退出。
+## 首次使用
 
-## 日常使用
+- **开始记录**。安装器先检查本机服务。确认后优先复用现有 ActivityWatch，缺少时校验并调用包内官方经典版 0.14.4。新装默认不添加登录启动项。在已有服务上首次连接时会读取最近 48 小时的活动，包括窗口标题。
+- **先看示例**。不会安装或启动 ActivityWatch，也不会读取活动。静默安装 `/S` 不授予新权限。后续可在「数据与同步」展开「同步设置」，切换到本机记录并授权。旧档案保留同步与后台偏好。
+- **新手引导**。首次打开总览会展示两个可跳过的提示。按 Esc 或点击空白处关闭，在「设置 → 关于 FocusTrace」可重看。
+- **数据与同步**。点顶栏的记录状态可立即同步。展开同步设置可暂停、调整频率或切换示例。「读取权限与连接详情」显示两路时间和停止记录方法。暂停或撤权保留历史，之后可能补读。完全停止采集需使用 ActivityWatch 托盘的退出选项。卸载两款软件分别进行。
+- **启动与后台**。关闭主窗口默认保留托盘，空闲后释放界面进程。新授权默认每 5 分钟同步，电池供电时不在后台定时同步。手动同步不修改自动策略。
 
-- 关闭窗口后默认只保留右下角的托盘。最小化会保留窗口。全部窗口关掉、同步完成并空闲约两秒后，界面进程退出。要彻底退出 FocusTrace 请用托盘右键菜单。ActivityWatch 仍按原样运行。
-- 本机已从 v0.4.0 的隔离库建立独立快照。这个新副本在接电和使用电池时都每分钟检查一次记录。打开主窗口或速览时，如果距上次取数已有 15 秒，会顺便再查一次。记录以窗口与空闲状态都能确认到的时间为准，离线时可查看上次保存的记录。
-- 可在「设置 → 托盘与同步」中立即同步，或调整后台更新、用电池时的更新与间隔。主动查看时追加的一次检查只用于开启了自动及后台同步的 1 分钟档。没有快照的新环境先展示示例，不会自动取数。切换来源用「设置 → 外观与数据 → 数据来源」。
-- 这一版由程序管理内存，保留完整绘制。v0.7 安装版在首次准备或迁移旧任务后接管登录自启（新安装默认关闭；旧 `TimeTrace-live` 任务停用后改为 HKCU Run 的 `FocusTrace`）。从开发目录、旧候选包或 QA 隔离库启动时仍不写登录项。上版基准见[v0.4.1 验收记录](../docs/Windows桌面版Rust原型验收.md)。
+## 构建说明
+
+`npm --prefix desktop run pack:installer` 使用安装器文件 `desktop/dist/upstream/activitywatch-v0.14.4-windows-x86_64-setup.exe`。首次缺少文件会从官方发行地址下载。离线构建可预先放置原文件。打包和补安装前均校验 [固定 SHA-256](workers/component.cjs)。安装版附带 [上游来源与公告](tools/ActivityWatch.txt) 及 [MPL 2.0](tools/LICENSE.ActivityWatch.txt)。本机服务仅通过回环 GET 读取。
+
+Rust 管理单实例、托盘、窗口唤起、电源事件、同步排期和安装前探测。Electron 和 JavaScript 承担界面、权限、导入与统计。esbuild 只压缩明确列出的打包副本，`src/aw-importer/sync.mjs` 原文件和上游安装器按原始字节随包。完整流程见 [v0.8 安装与采集](../docs/FocusTrace-v0.8.0-安装与采集方案.md)。
 
 ## 托盘与速览
 
@@ -46,7 +51,8 @@ npm --prefix desktop run check:visual
 npm --prefix desktop run check:data
 npm --prefix desktop run check:protect
 npm --prefix desktop run check:onboarding
-npm --prefix desktop run check:install
+npm --prefix desktop run check:activity
+# check:install 仅限专用空白测试机器，会执行卸载和数据清理。
 npm --prefix desktop run check:displays
 npm --prefix desktop run check:dpi
 npm --prefix desktop run check:window
@@ -60,10 +66,10 @@ $env:NODE_PATH = (Resolve-Path desktop/node_modules).Path
 node scripts/check-window.mjs
 ```
 
-- `pack` 会先构建 Rust 发布版，再打包 Electron（`TIMETRACE_STAGE=1` 时输出到 `desktop/dist/candidate`）。已有同一源码的发布版时可用 `pack -- --prebuilt`。如需在长测期间另建候选包，把 `TIMETRACE_STAGE` 设为 `1`，对应原型测试和构建改用 `desktop/dist/candidate`。`pack:installer` 会运行 Rust 构建、Electron 目录打包和 NSIS 两步构建，生成 `desktop/dist/candidate/v0.7.0/installer/FocusTrace-Setup-0.7.0-win-x64.exe`（可加 `-- --prebuilt` 跳过 cargo）；请勿覆盖正在运行的程序。
+- `pack` 会先构建 Rust 发布版，再打包 Electron（`TIMETRACE_STAGE=1` 时输出到 `desktop/dist/candidate`）。已有同一源码的发布版时可用 `pack -- --prebuilt`。如需在长测期间另建候选包，把 `TIMETRACE_STAGE` 设为 `1`，对应原型测试和构建改用 `desktop/dist/candidate`。`pack:installer` 会运行 Rust 构建、Electron 目录打包和 NSIS 两步构建，生成 `desktop/dist/candidate/v0.8.0/installer/FocusTrace-Setup-0.8.0-win-x64.exe`（可加 `-- --prebuilt` 跳过 cargo）；请勿覆盖正在运行的程序。
 - `check:native`、`check:fresh`、`check:handoff` 走顶层 Rust 程序。`-LocalData` 为合成库。内存采样使用 Windows 11 x64 的私有工作集计数器。运行界面测试时尽量避免其他窗口抢焦点。
 - `check:visual` 需要保留 v0.4.0 的对照包，检查两版界面和动效（v0.5.2 起在 150% 屏上旧版速览尺寸为 340 × 302 DIP，脚本改为核对新版速览为 336 × 296 DIP，并忽略速览左上角新增的 C2 标识区域）。v0.5.3 起截图前会临时关闭速览页的指针事件并合成移动一次鼠标，清掉真实系统光标停在卡片上产生的悬停底色，避免与旧版逐像素对照时误报。其他窗口脚本使用隔离的 Electron 入口核对现有功能。`npm --prefix desktop start` 只用于单独调试 Electron。网页布局脚本依赖 Playwright，缺少 Chromium 时可用 `desktop/node_modules/.bin/playwright.cmd install chromium`。
-- 开发、原型、自动化测试分别使用 `%LOCALAPPDATA%` 下的 `TimeTrace-Dev041`、`TimeTrace-Prototype041`、`TimeTrace-QA-<32位随机十六进制标识>`；v0.7 安装版使用独立的 `%LOCALAPPDATA%\TimeTrace\`（旧 `TimeTrace-Prototype041` 仅作迁移来源）。包内[资源清单](main/assets.cjs)和[构建配置](tools/pack.cjs)不包含数据库、个人设置、截图、报告或 AW。
+- 开发、原型、自动化测试分别使用 `%LOCALAPPDATA%` 下的 `TimeTrace-Dev041`、`TimeTrace-Prototype041`、`TimeTrace-QA-<32位随机十六进制标识>`；安装版使用独立的 `%LOCALAPPDATA%\TimeTrace\`（旧 `TimeTrace-Prototype041` 仅作迁移来源）。包内[资源清单](main/assets.cjs)和[构建配置](tools/pack.cjs)不包含数据库、个人设置、截图、报告。官方 ActivityWatch 安装器仅随完整安装包提供。
 
 ## v0.7.0 安装、首次准备与迁移
 

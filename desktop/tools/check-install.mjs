@@ -346,6 +346,7 @@ async function main() {
 
   // 3. 真实 ActivityWatch 数据获取
   step('3 真实 ActivityWatch 数据同步（安装版后台任务）');
+  require('../workers/access.cjs').setAccess(configDir,true);
   openDb(dbFile).close();
   writeSeedTray();
   writeSeedSync({ lastStart: 0 });

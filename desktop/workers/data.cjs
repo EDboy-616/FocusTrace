@@ -3,7 +3,8 @@ const { lstatSync } = require('node:fs');
 const { pathToFileURL } = require('node:url');
 const { acquireWriter } = require('./storage.cjs');
 const { createBackup, listBackups, verifyBackup, restoreBackup, cleanInterruptedRestore } = require('./protect.cjs');
-const [root, profile, helper] = process.argv.slice(2);
+const {access,guardedRead} = require('./access.cjs');
+const [root, profile, helper, config] = process.argv.slice(2);
 const { ok, error, encodeDay } = require(join(root, 'shared/contracts/v1.cjs'));
 const port = process.parentPort;
 
@@ -19,7 +20,10 @@ async function start() {
   cleanInterruptedRestore(writer.file);
   let db = openDb(writer.file);
   const icons = createIconLookup(exes => extract(exes, helper));
-  let service = createDataService(db, { icons });
+  const source = await load('aw-importer/source.mjs');
+  let active;
+  const read = (...args) => active.read(...args);
+  let service = createDataService(db, { icons, read });
   let backingUp = false;
   let exclusive = false;
   const busy = () => Object.assign(Error('busy'), { code: 'BUSY' });
@@ -29,7 +33,7 @@ async function start() {
     const info = lstatSync(writer.file, { throwIfNoEntry: false });
     if (!info || !info.isFile()) return;
     db = openDb(writer.file);
-    service = createDataService(db, { icons });
+    service = createDataService(db, { icons, read });
   }
 
   async function backup() {
@@ -91,9 +95,18 @@ async function start() {
       }
       case 'apps.getIcons': return service.apps(params);
       case 'sync.run': {
-        const result = await service.sync({ warmIcons: !args.silent });
+        const valid = () => !!args.token && args.token === access(config, profile);
+        if (!valid() || active) throw busy();
+        const controller = new AbortController();
+        const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(60000)]);
+        const channels = {};
+        active = { controller, read: guardedRead(source, valid, signal, channels) };
+        let result;
+        try { result = await service.sync({ warmIcons: !args.silent }); }
+        finally { active = null; }
+        if (!valid()) throw busy();
         if (typeof args.summaryEstimates === 'boolean') warmSummary(profile, service, localDate, summarize, args.summaryEstimates);
-        return result;
+        return {...result,channels};
       }
       case 'sync.getStatus': return service.status();
       default: throw RangeError();
@@ -101,6 +114,7 @@ async function start() {
   }
   const jobs = new Set();
   port.on('message', async ({ data: { id, method, input } }) => {
+    if (method === 'cancel') return active?.controller.abort();
     if (method === 'close') {
       await Promise.allSettled(jobs);
       try {

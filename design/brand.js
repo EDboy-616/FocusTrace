@@ -213,28 +213,32 @@ window.focusBrand = (() => {
   function resetSync() {
     clearTimeout(syncTimer);
     if (spin) { spin.cancel(); spin = null; }
-    if (syncLabel) syncLabel.textContent = '立即同步';
+    if (syncLabel) syncLabel.textContent = syncButton.dataset.actionLabel || '立即同步';
+    if (syncButton) {
+      delete syncButton.dataset.receipt;
+      if (syncButton.dataset.actionLabel) syncButton.setAttribute('aria-label',syncButton.dataset.actionLabel);
+    }
   }
   function syncStart() {
     if (syncing) return;
     syncing = true;
     clearTimeout(syncTimer);
     syncTimer = setTimeout(() => syncDone(false), 95000);
-    if (!active()) return;
     if (syncLabel) syncLabel.textContent = '同步中';
+    if (!active()) return;
     if (syncIcon) {
       if (spin) spin.cancel();
       spin = syncIcon.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(360deg)' }], { duration: 780, iterations: Infinity, easing: 'linear' });
     }
   }
-  function syncDone(ok = true) {
+  function syncDone(ok = true, changed) {
     if (!syncing && !spin) return;
     syncing = false;
     clearTimeout(syncTimer);
     if (spin) { spin.cancel(); spin = null; }
-    if (!active()) { resetSync(); return; }
-    if (syncLabel) syncLabel.textContent = ok ? '已完成' : '未完成';
-    if (ok) {
+    syncButton.dataset.receipt = 'true';
+    if (syncLabel) syncLabel.textContent = ok ? changed === false ? '已是最新' : '已同步' : '未完成';
+    if (ok && active()) {
       stroke(symbol, 'd');
       if (syncIcon) play(syncIcon, [{ transform: 'scale(1)' }, { transform: 'scale(1.18)' }, { transform: 'scale(1)' }], 320);
     }

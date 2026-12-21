@@ -62,6 +62,6 @@ test('共用服务合并在途同步，离线保持上次已确认截止', async
   const result = await Promise.all([service.sync(), service.sync()]);
   assert.equal(calls, 1);
   assert.ok(result[0].ok && result[0].at);
-  assert.deepEqual(await service.sync(), { ok:false, at:result[0].at });
+  assert.deepEqual(await service.sync(), { ok:false, at:result[0].at, failure:'read', successAt:result[0].successAt });
   await service.drain();
 });

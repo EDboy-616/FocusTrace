@@ -31,11 +31,13 @@ function encodeDay(day) {
 }
 
 const methods = ['records.getDay', 'records.getDetails', 'records.getRange', 'records.searchTitles',
-  'apps.getIcons', 'sync.getStatus', 'sync.run', 'sync.visible', 'sync.setPreferences', 'window.openMain'];
+  'apps.getIcons', 'sync.getStatus', 'sync.run', 'sync.visible', 'sync.setPreferences', 'sync.control', 'window.openMain'];
 
 function valid(method, input) {
   if (!input || Object.getPrototypeOf(input) !== Object.prototype) return false;
   const only = (...names) => Object.keys(input).every(key => names.includes(key));
+  if (method === 'sync.control') return only('action') &&
+    ['grant','revoke','pause','resume','check','details','start','install','official'].includes(input.action);
   if (method === 'sync.setPreferences') return only('key', 'value') &&
     (['automatic','background','battery'].includes(input.key) ? typeof input.value === 'boolean' :
       input.key === 'minutes' && [1, 5, 15, 30].includes(input.value));

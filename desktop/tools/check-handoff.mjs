@@ -41,12 +41,12 @@ function mockService() {
     if (req.method !== 'GET') return reject();
     const url = new URL(req.url, 'http://127.0.0.1');
     const path = decodeURIComponent(url.pathname);
-    if (path === '/api/0/info') mock.calls++;
+    if (path === '/api/0/info' && !req.headers['x-focustrace-check']) mock.calls++;
     if (mock.offline && ['/api/0/info','/api/1/info'].includes(path)) {
-      if (path === '/api/0/info') mock.failures++;
+      if (path === '/api/0/info' && !req.headers['x-focustrace-check']) mock.failures++;
       return res.writeHead(503).end();
     }
-    if (path === '/api/0/info') return res.end('{}');
+    if (path === '/api/0/info') return res.end('{"version":"v0.14.4","hostname":"qa","testing":true}');
     if (path === '/api/0/buckets/') return res.end(JSON.stringify({[win]:{}, [afk]:{}}));
     const focus = path === '/api/0/buckets/' + win + '/events';
     if (!focus && path !== '/api/0/buckets/' + afk + '/events') return reject();

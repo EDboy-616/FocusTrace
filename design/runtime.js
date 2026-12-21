@@ -18,8 +18,7 @@
     $('#desktopBattery').onchange = e => change('battery',e.target.checked);
     $('#taskState').closest('.serviceGroup').hidden = true;
     $('#startup').closest('label').hidden = true;
-    panel.querySelector('.serviceTip').textContent =
-      '桌面版单独保存记录，不影响网页版。退出 FocusTrace 后停止同步。';
+
   }
   function clockText(stamp) {
     const date = new Date(stamp);
@@ -92,21 +91,24 @@
     const available = !sample && status;
     const sync = status?.sync;
     const locked = !!pending || !available;
-    $('#serviceOptions').hidden = !available;
+    $('#serviceOptions').hidden = !available || status.authorized === false;
     if (window.timeTrace?.desktop && !sampleOnly) $('#sourceTrigger').disabled = !!pending;
-    $('#reloadService').disabled = !!pending;
-    $('#chooseSource').hidden = sampleOnly || !sample;
-    $('#syncNow').hidden = sample;
-    $('#syncNow').disabled = locked || status.syncing || status.paused;
-    $('#serviceState').toggleAttribute('data-offline', !available);
-    $('#serviceState').textContent = sample ? '示例模式' : loading ? '正在查看同步状态' :
-      !available ? (local ? '暂时读不到本机记录' : '未连接到 FocusTrace') :
-      status.paused ? '同步已暂停' : status.syncing ? '正在同步' : local ? '本机记录' : '已连接到 FocusTrace';
-    $('#serviceTime').textContent = sampleOnly ? '当前版本只展示示例，不会读取本机记录。' :
-      sample ? '切换到本机记录后，可以设置自动同步。' :
-      !available ? (loading ? '' : local ? '请稍后刷新再试。' : '请先启动 FocusTrace，再刷新。') :
-      status.paused ? 'ActivityWatch 仍在采集。右键单击托盘图标，选择「恢复同步」后可补入记录。' :
-      (sync.ok === false ? '上次同步未完成' : sync.at ? '记录更新到 ' + clockText(sync.at) : '暂无同步记录');
+    if (window.activityPanel) window.activityPanel.render(available || null,pending);
+    else {
+      $('#reloadService').disabled = !!pending;
+      $('#chooseSource').hidden = sampleOnly || !sample;
+      $('#syncNow').hidden = sample;
+      $('#syncNow').disabled = locked || status.syncing || status.paused;
+      $('#serviceState').toggleAttribute('data-offline', !available);
+      $('#serviceState').textContent = sample ? '示例模式' : loading ? '正在查看同步状态' :
+        !available ? (local ? '暂时读不到本机记录' : '未连接到 FocusTrace') :
+        status.paused ? '同步已暂停' : status.syncing ? '正在同步' : local ? '本机记录' : '已连接到 FocusTrace';
+      $('#serviceTime').textContent = sampleOnly ? '当前版本只展示示例，不会读取本机记录。' :
+        sample ? '切换到本机记录后，可以设置自动同步。' :
+        !available ? (loading ? '' : local ? '请稍后刷新再试。' : '请先启动 FocusTrace，再刷新。') :
+        status.paused ? 'ActivityWatch 仍在采集。右键单击托盘图标，选择「恢复同步」后可补入记录。' :
+        (sync.ok === false ? '上次同步未完成' : sync.at ? '记录更新到 ' + clockText(sync.at) : '暂无同步记录');
+    }
     if (window.timeTrace?.desktop && $('#backgroundSettings')) {
       $('#backgroundOptions').hidden = !available || !status.automatic;
       $('#powerHint').textContent = sample ? '正在查看示例数据，后台同步已停用。' :
@@ -114,10 +116,6 @@
         !status.automatic ? '在「数据与同步」开启自动同步后，可设置后台和电池策略。' :
         status.paused ? '同步已暂停。可从托盘菜单恢复。' :
         status.onBattery ? '当前使用电池供电。' : '当前已接通电源。';
-      $('#awState').textContent = !available ? '' : sync.missing ? '未找到完整的窗口或空闲记录，请检查 ActivityWatch 采集器。' :
-        sync.stale ? '采集记录暂未更新，请检查 ActivityWatch 是否在运行。' :
-        sync.ok === false ? '上次未能同步，请检查 ActivityWatch 和本机连接后重试。' :
-        sync.ok ? '上次已从 ActivityWatch 读取记录。' : '尚未确认 ActivityWatch 连接，可点击「立即同步」检查。';
       $('#powerMessage').textContent = message.textContent;
     }
     if (!available) return;
@@ -177,7 +175,8 @@
     try {
       if (key === 'status') return await reload();
       const result = await request(key, value);
-      if (key === 'sync') window.focusBrand?.syncDone(!!result.sync.ok);
+      if (key === 'sync') window.focusBrand?.syncDone(local ? !!result.sync.successAt && !result.sync.failure : !!result.sync.ok, result.sync.changed);
+      if (local && result.authorized === false && key === 'sync') return;
       if (!local && taskKeys.includes(key)) {
         task = result.task;
         message.textContent = task.error ? '没能保存自动启动设置。' : task[key] !== value ?
@@ -185,12 +184,15 @@
       } else {
         observe(result, true);
         message.textContent = key !== 'sync' ? '同步设置已保存。' :
+          status.sync.failure === 'storage' ? '写入失败，已保留原记录。请检查磁盘和权限。' :
+          status.sync.missing ? '已同步，部分历史时段缺少记录。' :
+          status.sync.stale ? '已同步，采集记录暂未更新。' :
           !status.sync.ok ? '同步未完成，请确认 ActivityWatch 正在运行。' :
           status.sync.pending ? '已同步，最近几条记录还在核对。' : '同步完成。';
       }
     } catch {
       if (key === 'sync') window.focusBrand?.syncDone(false);
-      message.textContent = '暂时无法确认是否成功，请刷新查看。';
+      message.textContent = status?.authorized === false ? '已停止读取，已存记录保留。' : '暂时无法确认是否成功，请刷新查看。';
     } finally {
       pending = null;
       show();
@@ -219,7 +221,7 @@
     }
     $('#resetSettings').hidden = tab.id !== 'appearanceTab';
     const service = tab.id === 'runtimeTab' || tab.id === 'backgroundTab';
-    $('#reloadService').hidden = !service || sample;
+    $('#reloadService').hidden = local || !service || sample;
     if (service) change('status');
   }
   $('#settingsButton').addEventListener('click', () => switchPage($('#appearanceTab')));
@@ -234,7 +236,16 @@
     trigger.click();
   };
   $('#reloadService').onclick = () => change('status');
-  $('#syncNow').onclick = () => change('sync');
+  $('#syncNow').onclick = () => window.activityPanel ? window.activityPanel.primary() : change('sync');
+  if (local) window.activityRuntime = {
+    run:() => change('sync'),
+    update(result) {
+      if (sample || (pending && pending !== 'sync')) return;
+      observe(result);
+      show();
+    },
+    current:()=>status,
+  };
   for (const key of [...syncKeys, ...taskKeys]) $('#' + key).onchange = (e) => change(key, e.target.checked);
   for (const button of minutes) button.onclick = () => change('minutes', +button.dataset.minutes);
 
@@ -257,6 +268,7 @@
         Number.isFinite(result.next) && result.next - result.minutes * 60000 >= started;
       const reconnected = previous && !status;
       observe(result, ran || reconnected);
+      if (local && !sheet.open) window.activityPanel?.render(status,pending);
       if (sheet.open && (!panel.hidden || $('#backgroundSettings')?.hidden === false)) show();
     } catch {
       if (!stale()) {
@@ -275,7 +287,7 @@
   $('#source').addEventListener('change', () => {
     if (sheet.open && !panel.hidden) {
       status = null;
-      $('#reloadService').hidden = sample;
+      $('#reloadService').hidden = local || sample;
       change('status');
     }
     visible();

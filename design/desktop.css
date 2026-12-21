@@ -277,3 +277,62 @@ main {
   }
   :root:not([data-motion='reduce']) :is(.bar button, .toolbar button, .settingAction):active:not(:disabled) { transform: translateY(0.5px); }
 }
+
+/* 本机连接状态 */
+#runtimeSettings { container: activity / inline-size; }
+#awToggle { display:flex; gap:.5rem; align-items:center; width:100%; min-height:3.4rem; }
+#awToggle > span { width:.45rem; height:.45rem; border:solid var(--muted); border-width:0 1.5px 1.5px 0; rotate:45deg; }
+#settings .subSettings { border-top:1px solid var(--line); margin:0; }
+#settings .subSettings summary { display:flex; align-items:center; gap:.65rem; padding-block:1rem; cursor:pointer; }
+#settings .subSettings summary::after { margin-left:auto; }
+#settings #awOptions { margin-top:.5rem; }
+#settings #awOptions .option { min-height:3.65rem; }
+#settings #awOptions #nextSync { display:block; font-size:var(--caption); color:var(--muted); margin-top:.15rem; }
+#settings #serviceMessage:empty { display:none; }
+#settings #diagnostics { line-height:1.65; }
+#settings #backgroundSettings > .serviceGroup:first-child { margin-bottom:0; }
+#awToggle[aria-expanded=true] > span { rotate:225deg; }
+#awToggle #serviceTime { margin:0 0 0 auto; font-variant-numeric:tabular-nums; }
+.serviceHead { gap:.65rem; padding:.85rem; white-space:nowrap; font-size:var(--small); }
+.serviceHead canvas { color:var(--accent); height:32px; width:1px; flex:auto; min-width:0; }
+.serviceHead:has([data-offline]) canvas { color:var(--muted); }
+#serviceState { font-size:var(--small); display:inline-block; text-align:center; width:6em; }
+#serviceState::before { display:none; }
+#syncNow { justify-content:center; width:8em; padding-inline:.3rem; }
+#awInfo { white-space:pre-line; font-variant-numeric:tabular-nums; }
+#awOptions details details { margin-block:1rem; font-size:var(--small); }
+#awOptions details details summary { display:flex; align-items:center; gap:.55rem; color:var(--accent); cursor:pointer; }
+.awConfirm { font-size:var(--small); padding:1rem; line-height:1.55; }
+.awConfirm p { margin:0 0 .7rem; }
+#sourceLabel[data-health=down]::before { background:#d89135; }
+#sourceLabel[data-health=live]::before { background:var(--accent); }
+#sourceLabel[data-health=idle]::before { background:var(--muted); }
+@container activity (max-width:27rem) {
+  #syncNow { width:2.55rem; height:2.55rem; }
+  #syncNow span { display:none; }
+  .serviceHead { gap:.3rem; padding:.5rem; }
+}
+
+/* 首次使用和主动重看共用一个轻提示。 */
+#ftGuide {
+  position:fixed; inset:auto; margin:0; padding:1rem 1.1rem; overflow:visible;
+  color:var(--ink); background:var(--bg); border:1px solid var(--line);
+  width:min(20rem,100vw - 30px); border-radius:1rem;
+  box-shadow:0 12px 40px rgb(15 35 30 / .18); app-region:no-drag;
+}
+#ftGuide::before {
+  content:''; position:absolute; top:-7px; left:calc(var(--tip) - 7px); width:12px; height:12px;
+  rotate:45deg; background:inherit; border:solid var(--line); border-width:1px 0 0 1px;
+}
+#ftGuide p { color:var(--muted); font-size:var(--small); line-height:1.65; margin:.4rem 0 .8rem; }
+#ftGuide footer { display:flex; align-items:center; justify-content:space-between; gap:.75rem; }
+#ftGuide button { font-size:var(--small); color:var(--muted); padding:.45rem .25rem; }
+#ftGuide button:last-child { padding-inline:1rem; background:var(--wash); color:var(--accent); border-radius:.65rem; font-weight:600; }
+#ftGuide footer span { display:flex; gap:5px; }
+#ftGuide footer span::before, #ftGuide footer span::after {
+  content:''; width:6px; height:6px; border-radius:9px; background:var(--line);
+}
+#ftGuide[data-step="1"] footer span::before, #ftGuide[data-step="2"] footer span::after { width:16px; background:var(--accent); }
+@media (prefers-reduced-motion:no-preference) {
+  :root:not([data-motion=reduce]) #ftGuide:popover-open { animation:settingsIn 180ms var(--ease); }
+}

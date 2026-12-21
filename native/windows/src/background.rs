@@ -235,6 +235,10 @@ impl Background {
         if path.try_exists().ok()? {
             state["paused"] = Value::Bool(json(path)?.as_bool()?);
         }
+        let access = self.config.join("access.json");
+        if access.try_exists().ok()? && json(access)?["token"].as_str().is_none() {
+            state["sample"] = Value::Bool(true);
+        }
         Some(state)
     }
     pub fn menu(&self, busy: bool) -> tray::MenuState {
@@ -248,7 +252,7 @@ impl Background {
         }
     }
     pub fn pause(&self, paused: bool) -> io::Result<()> {
-        // Only Rust writes this flag. Appearance saves cannot undo a tray action.
+        // Shared with explicit settings actions. Appearance saves cannot undo a tray action.
         let temp = self.config.join("paused.json.tmp");
         fs::write(&temp, paused.to_string())?;
         fs::rename(temp, self.config.join("paused.json"))

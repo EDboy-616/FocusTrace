@@ -1,0 +1,13 @@
+FocusTrace 0.8.0 · ActivityWatch 0.14.4 (Windows x64, classic)
+ActivityWatch is distributed unmodified. Copyright ActivityWatch contributors.
+Mozilla Public License 2.0, see LICENSE.ActivityWatch.txt.
+Installer and upstream notices
+https://github.com/ActivityWatch/activitywatch/releases/tag/v0.14.4
+Corresponding source, including pinned submodules
+https://github.com/ActivityWatch/activitywatch/tree/v0.14.4
+git clone --recursive --branch v0.14.4 https://github.com/ActivityWatch/activitywatch.git
+SHA-256 eb1437b1876fbb72907eec74abc4383c22ba64127a1f9cef422e0c0ec3a77cfa
+
+退出或卸载 FocusTrace 后，ActivityWatch 可能仍在记录。
+需要停止时请在 ActivityWatch 托盘菜单取消 Start at login 并选择 Quit ActivityWatch。
+如需卸载，请在 Windows 的已安装应用中单独卸载 ActivityWatch。

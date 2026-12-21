@@ -13,10 +13,12 @@ export function createDataService(db, { icons = createIconLookup(), read, warn =
   let syncing, warming;
   async function tick(warmIcons) {
     try {
-      const { at, missing, stale, pending } = await runSync({ db, read });
-      last = { at, ok: !missing && !stale, missing, stale, pending };
+      const { at, missing, stale, pending, inserted, updated, removed } = await runSync({ db, read });
+      last = { at, ok: !missing && !stale, missing, stale, pending, successAt: Date.now(),
+        changed: at !== last.at || inserted + updated + removed > 0 };
     } catch (error) {
-      last = { at: last.at, ok: false };
+      last = { at: last.at, ok: false, failure: error.reason || (String(error.code).startsWith('SQLITE') ? 'storage' : 'read'),
+        successAt: last.successAt };
       warn(error);
     }
     if (warmIcons) warming = icons.warm(db);

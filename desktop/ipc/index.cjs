@@ -40,6 +40,11 @@ module.exports = function register(contract, current, openMain, data, tray, star
       if (!contract.valid(method, input)) return contract.error('INVALID_ARGUMENT');
       if (!data || method === 'window.openMain') return contract.dispatch(method, input, openMain);
       if (sample) return contract.error('FORBIDDEN');
+      if (method === 'sync.control' && ['pause','resume'].includes(input.action)) {
+        if (tray.demo()) return contract.error('FORBIDDEN');
+        tray.actions.pause(input.action === 'pause', true);
+        return data.request('sync.getStatus', {});
+      }
       if (method === 'sync.visible' && (!win.isVisible() || win.isMinimized()))
         return data.request('sync.getStatus', {});
       return data.request(method, input);

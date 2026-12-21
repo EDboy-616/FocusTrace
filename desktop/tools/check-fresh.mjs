@@ -32,7 +32,7 @@ async function mockService() {
     function reject() { data.errors++; res.writeHead(400).end(); }
     if (req.method !== 'GET') return reject();
     const path = decodeURIComponent(url.pathname);
-    if (path === '/api/0/info') return res.end('{}');
+    if (path === '/api/0/info') return res.end('{"version":"v0.14.4","hostname":"qa","testing":true}');
     if (path === '/api/0/buckets/') return res.end(JSON.stringify({ [window]: {}, [afk]: {} }));
     const focused = path === '/api/0/buckets/' + window + '/events';
     if (!focused && path !== '/api/0/buckets/' + afk + '/events') return reject();

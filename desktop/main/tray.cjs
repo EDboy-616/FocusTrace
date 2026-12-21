@@ -17,7 +17,7 @@ module.exports = function createTray({ root, profile, config, icon, quickSession
   if (resident && existsSync(flag)) prefs.paused = read(flag) !== false;
   data?.pause(prefs.paused);
   const tray = resident ? null : new Tray(nativeImage.createFromPath(icon));
-  let sample = !data || !existsSync(join(profile,'data/events.db'));
+  let sample = !data || saved?.sample === true || (!data.authorized() && !existsSync(join(profile,'data/events.db')));
   let style = { view: 'd', theme: 'light', skin: 'auto', motion: 'normal', font: 'normal', estimates: false };
   let followSystem = false, material = 'solid';
   function surface() {
@@ -68,7 +68,7 @@ module.exports = function createTray({ root, profile, config, icon, quickSession
     return cache?.key === key() && (sample || (now >= cache.created && now-cache.created < ttl));
   }
   function payload() {
-    return { ...style, material, sample, paused: !sample && prefs.paused,
+    return { ...style, material, sample, health:data?.health(), quality:data?.quality(), authorized:data?.authorized(), paused: !sample && prefs.paused,
       summary: fresh() ? cache.value : null };
   }
   function update() {
@@ -152,6 +152,7 @@ module.exports = function createTray({ root, profile, config, icon, quickSession
     if (closing) return;
     if (quick) return destroyQuick();
     data?.refreshOnOpen();
+    data?.check().then(update).catch(() => {});
     const revealAt = performance.now() + guard;
     const target = placement(trayBounds);
     const win = quick = new BrowserWindow({
@@ -226,8 +227,9 @@ module.exports = function createTray({ root, profile, config, icon, quickSession
     else return contract.error('INVALID_ARGUMENT');
     return contract.ok({});
   });
-  function pause(value) {
+  function pause(value, fromSettings = false) {
     if (!data || (sample && !resident)) return;
+    if (fromSettings) require('../workers/access.cjs').store(config,'paused.json',value);
     prefs.paused = typeof value === 'boolean' ? value : !prefs.paused;
     data.pause(prefs.paused);
     save(file,prefs);
@@ -251,7 +253,7 @@ module.exports = function createTray({ root, profile, config, icon, quickSession
     return Menu.buildFromTemplate([
       { label:'打开 FocusTrace', click: () => openMain() },
       { type:'separator' },
-      { label:'立即同步', enabled:!sample && !prefs.paused && !syncing, click:sync },
+      { label:'立即同步', enabled:!sample && data.authorized() && !prefs.paused && !syncing, click:sync },
       { label:prefs.paused ? '恢复同步' : '暂停同步', enabled:!sample, click:pause },
       { type:'separator' },
       { label:'设置', click:() => send({ page:'settings' }) },
@@ -273,6 +275,7 @@ module.exports = function createTray({ root, profile, config, icon, quickSession
     actions: { click, sync, pause, dismiss:destroyQuick, settings:()=>send({page:'settings'}), busy:()=>data?.busy() },
     appearance: () => ({ ...style, material }),
     demo: () => sample, settings, release,
+    update,
     visibilityChanged: () => data?.visibilityChanged(),
     refreshDay(force = false) { if (!closing && (force || !fresh())) invalidate(); },
     completed(result) {

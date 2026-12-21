@@ -348,7 +348,51 @@ fn report(text: &str) {
     }
 }
 
+// 安装前只探测服务信息。0 可复用，1 本机无监听，2 状态不明。
+fn probe_service() -> i32 {
+    use std::io::{Read, Write};
+    use std::net::{Ipv4Addr, SocketAddr, TcpStream};
+    use std::time::Duration;
+    let timeout = Duration::from_millis(1500);
+    let addr = SocketAddr::from((Ipv4Addr::LOCALHOST, 5600));
+    for api in [0, 1] {
+        let mut stream = match TcpStream::connect_timeout(&addr, timeout) {
+            Ok(s) => s,
+            Err(e) if api == 0 && e.kind() == io::ErrorKind::ConnectionRefused => return 1,
+            _ => return 2,
+        };
+        let request = format!(
+            "GET /api/{api}/info HTTP/1.0\r\nHost: 127.0.0.1:5600\r\nConnection: close\r\n\r\n"
+        );
+        let mut text = String::new();
+        if stream.set_read_timeout(Some(timeout)).is_err()
+            || stream.write_all(request.as_bytes()).is_err()
+            || stream.take(16384).read_to_string(&mut text).is_err()
+        {
+            return 2;
+        }
+        if let Some((head, body)) = text.split_once("\r\n\r\n") {
+            if head.split_whitespace().nth(1) == Some("404") {
+                continue;
+            }
+            if head.split_whitespace().nth(1) == Some("200")
+                && let Ok(data) = serde_json::from_str::<serde_json::Value>(body)
+                && data["version"].is_string()
+                && data["hostname"].is_string()
+                && (data["testing"].is_boolean() || data["device_id"].is_string())
+            {
+                return 0;
+            }
+        }
+        return 2;
+    }
+    2
+}
+
 fn main() {
+    if env::args().nth(1).as_deref() == Some("--probe-service") {
+        std::process::exit(probe_service());
+    }
     if let Err(err) = run() {
         if env::var_os("TIMETRACE_QA").is_none() {
             report(&err);

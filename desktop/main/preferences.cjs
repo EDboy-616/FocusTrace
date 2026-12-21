@@ -26,9 +26,11 @@ module.exports = function preferences({ profile, data, contract, testing, restor
   return async (win, action, arg, demo) => {
     const display = screen.getDisplayMatching(win.getBounds());
     const version = app.getVersion();
+    const health = !demo && data?.health();
     const diagnostics = ['FocusTrace '+version, 'Windows '+require('node:os').release()+' '+process.arch,
       'Electron '+process.versions.electron, 'Chromium '+process.versions.chrome,
-      '显示器 '+screen.getAllDisplays().length+' 台，当前缩放 '+Math.round(display.scaleFactor*100)+'%'].join('\n');
+      '显示器 '+screen.getAllDisplays().length+' 台，当前缩放 '+Math.round(display.scaleFactor*100)+'%',
+      ...(health ? ['ActivityWatch '+(health.version || '—')+' · '+health.state+' · '+new Date(health.checked).toISOString()] : [])].join('\n');
     switch (action) {
       case 'about': return ok({version, diagnostics});
       case 'copy':

@@ -69,36 +69,38 @@
     <div class="serviceMessage" role="status" id="powerMessage"></div></div>`;
   $('#loginPolicy').hidden = !api.prototype || api.installed;
   $('#powerSection').before(startup,$('.traySettings'));
-  if (api.prototype) $('.traySettings').insertAdjacentHTML('beforeend',
-    '<p class="settingNote">关窗后自动释放界面内存。托盘常驻时没有运行时长限制。</p>');
+  if (api.prototype) $('.traySettings .serviceGroup').remove();
   for (const id of ['#background','#desktopBattery']) if ($(id)) $('#backgroundOptions').append($(id).closest('label'));
-  $('#background').closest('label').querySelector('small').textContent = '最小化或收入托盘后，按「数据与同步」里的间隔同步。';
-  $('#runtimeSettings').prepend($('#source').closest('.option'));
-  $('#runtimeSettings .serviceHead').insertAdjacentHTML('afterend','<p class="settingNote" id="awState"></p>');
-  $('#runtimeSettings').append($('#includeEstimates').closest('.option'));
-  $('#runtimeSettings .serviceTip').textContent = '后台同步和电池策略可在「启动与后台」设置。';
+  $('#background').closest('label').querySelector('small').textContent = '最小化或关闭窗口后继续同步。';
+  $('#runtimeSettings .serviceTip').remove();
   $('#privacySettings').innerHTML = `
-    <div class="serviceGroup"><h3>本机数据库</h3><span id="dbSize"></span></div>
+    <div class="serviceGroup"><h3>本机存储</h3><span id="dbSize"></span></div>
     <div class="option"><span>数据位置<small id="dbPath"></small></span>
       <button class="settingAction" id="openData">打开目录</button></div>
-    <div class="option"><span>应用图标缓存<small>保存在 FocusTrace 数据库中，已计入占用。</small></span><span id="iconCount"></span></div>
+
     <div class="serviceGroup"><h3>备份与恢复</h3></div>
-    <p class="settingNote">备份保存在本机，包含活动记录、窗口标题和图标，不含外观偏好。请妥善保管备份文件。</p>
+    <p class="settingNote">备份含窗口标题，请妥善保管。</p>
     <div class="settingActions"><button class="settingAction" id="createBackup">创建备份</button>
       <button class="settingAction" id="openBackups">打开备份目录</button></div>
     <div class="serviceMessage" role="status" id="storageMessage"></div>
     <div id="backupList" class="backupList" aria-label="备份列表"></div>
-    <div class="serviceGroup"><h3>标题与诊断</h3></div>
-    <p class="settingNote">回看可在本机搜索窗口标题。托盘速览隐藏标题。诊断信息只列出软件版本和显示环境。复制后可自行分享，FocusTrace 不会自动上传日志。</p>`;
+    <details class="subSettings"><summary>隐私与存储详情</summary>
+      <p class="settingNote">标题仅供本机回看，速览不显示标题。备份含记录、标题和图标，不含外观偏好。</p>
+      <p class="settingNote">已缓存 <span id="iconCount"></span>应用图标，计入本机存储。</p>
+    </details>`;
   $('#aboutSettings').innerHTML = `
     <div class="product"><div class="lockup" role="img" aria-label="FocusTrace">${$('#identity').innerHTML}</div><div class="tagline"><span>${esc($('#ft-motto').textContent)}</span><span id="version"></span></div></div>
-    <div class="option"><span>版本更新<small>在浏览器查看 GitHub 发布记录。</small></span>
+    <div class="option"><span>使用入门</span><button class="settingAction" id="replayGuide">重看引导</button></div>
+    <div class="option"><span>版本更新</span>
       <button class="settingAction" id="updates">查看发布页 ↗</button></div>
-    <div class="serviceGroup"><h3>ActivityWatch 集成</h3></div>
-    <p class="settingNote">FocusTrace 通过本机接口只读获取 ActivityWatch 的记录，独立保存统计数据。暂停同步或退出 FocusTrace 后，ActivityWatch 仍可继续采集。</p>
-    <div class="option"><span>开源许可<small>© 2026 EDboy-616 · 安装目录内附 LICENSE.TimeTrace.txt</small></span><span>MIT</span></div>
-    <div class="option"><span>诊断信息<small id="diagnostics"></small></span>
-      <button class="settingAction" id="copyDiagnostic">复制信息</button></div>
+    <details class="subSettings"><summary>开源许可与组件</summary>
+      <p class="settingNote">FocusTrace · MIT · © 2026 EDboy-616<br>安装包随附 ActivityWatch 0.14.4 · MPL 2.0。许可和源码链接见安装目录。</p>
+    </details>
+    <details class="subSettings"><summary>诊断信息</summary>
+      <p class="settingNote">仅含版本、显示环境与连接状态，不含活动记录。不会自动上传。</p>
+      <div class="option"><span><small id="diagnostics"></small></span>
+        <button class="settingAction" id="copyDiagnostic">复制信息</button></div>
+    </details>
     <div class="serviceMessage" role="status" id="aboutMessage"></div>`;
 
   const request = (action, arg) => api.preferences(action, arg).catch(()=>({ok:false}));
@@ -178,7 +180,8 @@
       $('#dbPath').textContent = '暂时无法读取数据库，请检查本机记录。';
       return;
     }
-    $('#dbPath').textContent = result.data.path;
+    $('#dbPath').title = result.data.path;
+    $('#dbPath').textContent = '仅保存在这台电脑上';
     $('#dbSize').textContent = (result.data.bytes / 1048576).toFixed(2)+' MB';
     $('#iconCount').textContent = result.data.icons+' 个';
     for (const button of actions) button.disabled = button === create && busy;
@@ -196,7 +199,7 @@
     const result = await runBackup('backup', '正在创建并校验备份…');
     if (sample) return;
     storageMessage.textContent = result.ok && result.data.verified ?
-      `备份已通过校验（${result.data.events} 条记录），可在下方列表中查看。` : '未能完成备份，请检查磁盘空间和目录权限。';
+      `备份已通过校验（${result.data.events} 条记录）` : '未能完成备份，请检查磁盘空间和目录权限。';
     await loadBackups();
   };
   $('#backupList').onclick = async event => {

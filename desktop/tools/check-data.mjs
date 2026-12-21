@@ -164,7 +164,7 @@ try {
       if (offline) return res.writeHead(503).end();
       const path = new URL(req.url, 'http://localhost').pathname;
       const bucket = kind => 'aw-watcher-' + kind + '_' + hostName;
-      if (path.endsWith('/info')) return res.end('{}');
+      if (path.endsWith('/info')) return res.end('{"version":"v0.14.4","hostname":"qa","testing":true}');
       if (path.endsWith('/buckets/')) return res.end(JSON.stringify({ [bucket('window')]: {}, [bucket('afk')]: {} }));
       const isWindow = path.includes('watcher-window');
       if (isWindow) reads++;
@@ -198,8 +198,14 @@ try {
     assert.ok(!existsSync(file) && !reads);
     await page.click('#settingsButton');
     await page.click('#runtimeTab');
+    await page.click('#awToggle');
     await page.click('#sourceTrigger');
     await page.locator('.pickList [role=option]').first().click();
+    await page.waitForFunction(() => !sample && !!data);
+    await page.evaluate(async () => {
+      await timeTrace.sync.setPreferences({key:'automatic',value:false});
+      await timeTrace.sync.control({action:'grant'});
+    });
     await page.click('#doneSettings');
     await page.waitForFunction(() => !sample && !!data);
     const both = await Promise.all([api('sync.run'), api('sync.run')]);
@@ -228,6 +234,7 @@ try {
   if (!copy) {
     await page.click('#settingsButton');
     await page.click('#runtimeTab');
+    await page.click('#awToggle');
     await page.waitForSelector('#serviceOptions');
     assert.ok(await page.isHidden('#startup') && await page.isHidden('#background'));
     await page.click('#automatic');

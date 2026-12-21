@@ -27,7 +27,7 @@ const states = [{ id: 1, timestamp: new Date(origin).toISOString(), duration: (n
 const aw = createServer((req, res) => {
   assert.equal(req.method, 'GET');
   const path = new URL(req.url, 'http://localhost').pathname;
-  if (path.endsWith('/info')) return res.end('{}');
+  if (path.endsWith('/info')) return res.end('{"version":"v0.14.4","hostname":"qa","testing":true}');
   if (path.endsWith('/buckets/')) return res.end(JSON.stringify({ [bucket('window')]: {}, [bucket('afk')]: {} }));
   res.end(JSON.stringify(path.includes('watcher-window') ? windows : states));
 });
@@ -37,7 +37,7 @@ const awUrl = 'http://127.0.0.1:' + aw.address().port;
 
 const pipe = '\\\\.\\pipe\\TimeTrace-041-' + process.pid + '-' + Date.now();
 const env = {
-  ...process.env, TIMETRACE_STAGE: '1', TIMETRACE_QA: id, TIMETRACE_QA_DATA: '1',
+  ...process.env, TIMETRACE_STAGE: '1', TIMETRACE_QA: id, TIMETRACE_QA_DATA: '1', TIMETRACE_QA_GUIDE:'1', TIMETRACE_QA_INTRO:'1',
   TIMETRACE_QA_AW: awUrl, TIMETRACE_RESIDENT_PIPE: pipe,
   TIMETRACE_INITIAL: '1 ' + Date.now() + ' dismiss', TIMETRACE_BENCH: '0',
 };
@@ -72,19 +72,34 @@ try {
   assert.equal(JSON.parse(readFileSync(join(profile, 'tray.json'), 'utf8')).sample, true);
   assert.equal(existsSync(join(profile, 'data', 'events.db')), false);
 
+  await p.waitForSelector('#ftGuide:popover-open');
+  assert.match(await p.textContent('#guideTitle'),/示例/);
+  await p.click('#ftGuide button:last-child');
+  assert.match(await p.textContent('#guideTitle'),/同步/);
+  await p.click('#ftGuide button:last-child');
+  await p.reload();
+  await p.waitForSelector('#screen .big');
+  await p.waitForTimeout(250);
+  assert.equal(await p.locator('#ftGuide').count(),0);
+  assert.equal(existsSync(join(profile,'data/events.db')),false);
   await p.click('#sourceLabel');
   await p.waitForSelector('#settings[open]');
   await p.waitForSelector('#runtimeSettings');
+  await p.click('#awToggle');
   await p.click('#sourceTrigger');
   await p.waitForSelector('#sourceTriggerPanel [role=option]');
   assert.deepEqual(await p.locator('#sourceTriggerPanel [role=option]').allTextContents(), ['本机记录', '示例数据']);
   await p.click('#sourceTriggerPanel [role=option]:first-child');
   await p.waitForFunction(() => sample === false);
+  await p.waitForFunction(()=>document.querySelector('#serviceState').textContent==='未授权');
+  await p.click('#syncNow');
+  await p.click('.awConfirm button:last-child');
+  await p.waitForFunction(async () => (await timeTrace.sync.getStatus()).data.authorized);
   await p.waitForFunction(() => document.querySelector('#automatic')?.matches(':enabled'));
   await p.waitForFunction(() => !document.querySelector('#screen').textContent.includes('读取本机记录中'));
-  assert.equal(await p.getAttribute('#sourceLabel', 'data-source'), 'local');
+  assert.equal(await p.evaluate(() => document.documentElement.dataset.source), 'local');
   assert.equal(await p.textContent('#sourceLabel'), '本机记录');
-  assert.equal(await p.textContent('#serviceState'), '本机记录');
+  await p.waitForFunction(() => document.querySelector('#serviceState').textContent==='已连接');
   assert.equal(JSON.parse(readFileSync(join(profile, 'tray.json'), 'utf8')).sample, false);
   assert.equal(existsSync(join(profile, 'data', 'events.db')), true);
 
@@ -121,7 +136,8 @@ try {
   assert.equal(status.data.sync.ok, true);
   assert.ok(status.data.sync.at);
   await p.waitForFunction(() => document.querySelector('#screen .big'));
-  assert.match(await p.textContent('#serviceMessage'), /同步完成|已同步/);
+  assert.equal(await p.getAttribute('#sourceLabel', 'data-source'), 'local');
+  assert.match(await p.textContent('#serviceTime'), /已确认至/);
   const db = new Database(join(profile, 'data', 'events.db'), { readonly: true });
   try {
     const row = db.prepare('SELECT COUNT(*) c, MAX(ts_end) e FROM events').get();
