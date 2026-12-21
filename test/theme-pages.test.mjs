@@ -3,17 +3,25 @@ import test from 'node:test';
 import { navigationPreview, preview } from '../test-support/design.mjs';
 import { dayBounds } from '../src/aw-importer/calendar.mjs';
 
-test('正文链接定位到记录，普通切页和重选当前页清空临时选择、继承统计范围', () => {
+test('正文跳转和重选当前页保留记录定位，切到其他页才清空临时选择并继承统计范围', () => {
   const run = navigationPreview();
   const target = run(`
     workspace.detailLinks([{s:624,e:630,key:'msedge'}], {date:'2026-12-18'});
     $('#detailReview').onclick();
     history.state
   `);
+  assert.equal(target.page, 'review');
   assert.equal(target.key, 'msedge');
-  assert.equal(target.focus.at, 624);
+  assert.deepEqual({ ...target.focus }, { date: '2026-12-18', at: 624, from: 624, to: 630 });
   assert.equal(target.date, '2026-12-18');
-  for (const page of ['review', 'trends', 'apps']) {
+  assert.equal(target.anchor, '2026-12-19');
+  const count = run('frames.length');
+  run("$('#reviewQuery').value = 'edge'; scrollY = 120");
+  assert.deepEqual(run("tab('review')"), target);
+  assert.equal(run('frames.length'), count);
+  assert.equal(run('scrollY'), 120);
+  assert.equal(run("$('#reviewQuery').value"), 'edge');
+  for (const page of ['trends', 'apps', 'review']) {
     const next = run(`tab('${page}')`);
     assert.equal(next.page, page);
     assert.equal(next.date, target.anchor);
@@ -23,13 +31,15 @@ test('正文链接定位到记录，普通切页和重选当前页清空临时�
     assert.equal(next.period, 'week');
     assert.equal(next.start, '10:30');
     assert.equal(next.end, '11:45');
+    assert.equal(run("$('#reviewQuery').value"), '');
   }
 });
 
-test('换主题回到示例日全天总览，清除自定义时间、选中项、滚动与搜索，保留设置', async () => {
+test('换肤保留回看定位、时段、搜索和滚动，历史返回沿用最新主题且不记录搜索词', async () => {
   const run = navigationPreview();
   run(`
     $('#prev').onclick();
+    const oldApps = history.state;
     workspace.detailLinks([{s:624,e:630,key:'msedge'}], {date:'2026-12-11'});
     $('#detailReview').onclick();
     const oldReview = history.state;
@@ -40,81 +50,65 @@ test('换主题回到示例日全天总览，清除自定义时间、选中项�
   await run(`
     selected='msedge'; zoom=60; offset=120; step=30; gap=10;
     $('#reviewQuery').value='edge'; $('#reviewPrivate').checked=true;
-    $('#screen').innerHTML='old'; $('#explore').innerHTML='old';
     workspace.changeTheme('c')
   `);
   const fresh = run('history.state');
-  assert.equal(fresh.view, 'c');
-  assert.equal(fresh.page, 'overview');
-  assert.equal(fresh.sample, true);
-  assert.equal(fresh.date, run('sampleDate'));
-  assert.equal(fresh.anchor, fresh.date);
-  assert.equal(fresh.key, '');
-  assert.equal(fresh.hour, null);
-  assert.equal(fresh.focus, null);
-  assert.equal(fresh.part, 0);
-  assert.equal(fresh.period, 'day');
-  assert.equal(fresh.start, '09:00');
-  assert.equal(fresh.end, '18:00');
-  assert.equal(fresh.scroll, 0);
-  assert.equal(run('location.href'), 'http://preview/today-v4.html?demo=');
-  assert.deepEqual({ ...run('frames.at(-1)') }, { reason: 'view', date: fresh.date, view: 'c' });
+  assert.deepEqual({ ...fresh }, { ...run('oldReview'), view: 'c', scroll: 300 });
+  assert.equal(fresh.page, 'review');
+  assert.equal(fresh.date, '2026-12-11');
+  assert.equal(fresh.anchor, '2026-12-12');
+  assert.equal(fresh.key, 'msedge');
+  assert.equal(fresh.focus.at, 624);
+  assert.deepEqual(Object.fromEntries(new URL(run('location.href')).searchParams), {
+    demo: '', page: 'review', period: 'week', date: fresh.date,
+  });
+  assert.equal(run('frames.at(-1).reason'), 'view');
   assert.equal(run('estimateSwitch.checked'), true);
   assert.equal(run('root.dataset.theme'), 'dark');
-  assert.deepEqual([...run('[selected,zoom,offset,step,gap]')], ['', 0, null, 15, 3]);
+  assert.deepEqual([...run('[selected,zoom,offset,step,gap]')], ['msedge', 60, 120, 30, 10]);
+  assert.equal(run("$('#reviewQuery').value"), 'edge');
+  assert.equal(run("$('#reviewPrivate').checked"), true);
+  await run("back(oldApps); workspace.ready");
+  assert.equal(run('view'), 'c');
+  assert.equal(run('workspace.overview'), false);
+  assert.equal(run('currentDate'), '2026-12-12');
+  assert.equal(run("$('#part').selectedIndex"), 4);
   assert.equal(run("$('#reviewQuery').value"), '');
   assert.equal(run("$('#reviewPrivate').checked"), false);
-  assert.equal(run("$('#screen').innerHTML + $('#explore').innerHTML"), '');
-  run("workspace.changeTheme('d'); back(oldReview)");
-  assert.equal(run('workspace.overview'), true);
-  assert.equal(run("$('#part').selectedIndex"), 0);
-  assert.equal(run('history.state.page'), 'overview');
-  assert.equal(run('history.state.part'), 0);
-  assert.equal(run('history.state.date'), fresh.date);
-  run("const newApps=tab('apps'); tab('review'); back(newApps)");
-  assert.equal(run('workspace.overview'), false);
-  assert.equal(run('history.state.page'), 'apps');
 });
 
-test('从历史日期换肤重新读取今天，数据就绪后播放完整主题动效，同日直接复用', async () => {
+test('本机历史日换肤复用已读取的快照，重复选择同一主题不重播', async () => {
   const run = navigationPreview();
-  run(`
+  await run(`
     tab('overview');
-    $('#date').onchange({target:{value:'2000-01-01'}});
     sample = false;
     const AbortSignal = { timeout() {} };
     const requests = [];
     const fetch = async (url) => {
       const date = new URL(url, location.href).searchParams.get('date');
       requests.push(date);
-      return { ok: true, json: async () => ({date, events:[]}) };
+      return { ok: true, json: async () => ({date, events:[[634,640,'msedge.exe']]}) };
     };
+    $('#date').onchange({target:{value:'2000-01-01'}});
+    workspace.ready
   `);
-  await run("workspace.changeTheme('a')");
-  const today = run('today()');
-  assert.deepEqual([...run('requests')], [today]);
-  assert.equal(run('history.state.date'), today);
-  assert.equal(run('history.state.sample'), false);
-  assert.deepEqual({ ...run('frames.at(-1)') }, { reason: 'view', date: today, view: 'a' });
-  await run("workspace.changeTheme('b')");
-  assert.deepEqual([...run('requests')], [today]);
-  assert.deepEqual({ ...run('frames.at(-1)') }, { reason: 'view', date: today, view: 'b' });
+  const snapshot = run('data');
+  assert.equal(snapshot.date, '2000-01-01');
+  run('frames.length = 0');
+  for (const view of 'abcd') {
+    await run(`workspace.changeTheme('${view}'); workspace.changeTheme('${view}')`);
+    assert.equal(run('data'), snapshot);
+    assert.equal(run('history.state.date'), snapshot.date);
+    assert.equal(run('history.state.sample'), false);
+  }
+  assert.deepEqual([...run('requests')], [snapshot.date]);
+  assert.deepEqual(Array.from(run('frames'), f => ({ ...f })),
+    [...'abcd'].map(view => ({ reason: 'view', date: snapshot.date, view })));
 });
 
 test('切页使用有限动效，后台同步、连续微调和减少动态效果均不重播', () => {
   const run = preview();
-  run(`
-    class Element { animate() {} }
-    const timing = [];
-    const shape = {animate(frames, options) { timing.push(options); }};
-    const host = {querySelector:()=>shape, querySelectorAll:()=>[shape]};
-    function playPage(theme, page, reason, action) {
-      timing.length=0;
-      dayMotion.screen(host, reason, theme, page, action);
-      return timing;
-    }
-  `);
-  const play = run('playPage');
+  const play = motionProbe(run);
   for (const theme of 'abcd') {
     for (const page of ['overview', 'trends', 'apps', 'review']) {
       const timings = play(theme, page, 'load');
@@ -189,60 +183,82 @@ test('图标刷新等到当前动画及中途换入的动画完成，忽略滚�
   assert.equal(phase, 3);
 });
 
-test('时长从第一帧就显示最终数值，逐位只做淡入', () => {
+// 记录实际传给 animate 的目标，避免只检查动画时长却漏掉对整页或数字的淡入。
+function motionProbe(run) {
+  return run(`
+    class Element { animate() {} }
+    const effects = [];
+    const node = selector => ({
+      animate(frames, options) { effects.push({selector, frames, ...options}); }
+    });
+    const panel = {
+      ...node('panel'),
+      querySelector: node,
+      querySelectorAll: selector => [node(selector)],
+    };
+    $('#range').hidden = false;
+    $('#range').querySelector = node;
+    Object.assign($('#partTrigger'), node('#partTrigger'), {offsetWidth:100});
+    (theme, page, reason, action) => {
+      dayMotion.screen(panel, reason, theme, page, action);
+      return effects.splice(0);
+    }
+  `);
+}
+
+test('时长首帧即为最终数值，四主题入场和换日不对数字或整页叠加动效', () => {
   const run = preview();
   for (const m of [0, 0.2, 1, 60, 276, 10102]) {
     const markup = run(`duration(${m}, true)`);
     assert.equal(markup.replace(/<[^>]+>/g, ''), run(`duration(${m})`));
     assert.equal(markup.match(/<span>\d<\/span>/g).length, markup.match(/\d/g).length);
   }
-  run(`
-    class Element { animate() {} }
-    const fades = [];
-    const glyph = {animate(frames, options) {fades.push([frames, options.delay])}};
-    const panel = {
-      querySelector: () => null,
-      querySelectorAll: (s) => s.includes('.big b > span') ? [glyph, glyph, glyph] : [],
-    };
-    dayMotion.screen(panel, 'view', 'd');
-  `);
-  const events = run('fades');
-  assert.deepEqual(Array.from(events, ([, delay]) => delay), [0, 48, 96]);
-  for (const [frames] of events) {
-    assert.deepEqual(Object.keys(frames), ['opacity']);
-    assert.equal(frames.opacity.at(-1), 1);
+  const play = motionProbe(run);
+  for (const theme of 'abcd') {
+    for (const reason of ['view', 'calendar']) {
+      const events = play(theme, 'overview', reason);
+      assert.ok(events.some(e => e.selector !== '.empty'));
+      for (const { selector } of events)
+        assert.doesNotMatch(selector, /panel|:scope|\.big|\.orbitTime|\[data-total\]/);
+    }
   }
 });
 
-test('日期和统计周期只淡入，时段动效覆盖所有内容区且不移动控件、数字或回看搜索框', () => {
+test('前后换日方向相反，周期和时段只更新局部内容，控件原位反馈，减少动态效果时跳过', () => {
   const run = preview();
-  run(`
-    class Element { animate() {} }
-    const frames = [];
-    const node = {animate(keys, options) {frames.push([Object.keys(keys), options.duration])}};
-    const panel = {
-      querySelector: () => node,
-      querySelectorAll(s) {
-        if (s.includes('.big') || s.includes('.orbitTime')) throw Error('重播计数');
-        return s.startsWith(':scope > :not(#reviewBar, .refreshWarning)') ? [node, node] : [];
-      },
-    };
-  `);
-  for (const theme of 'abcd') {
-    for (const page of ['overview', 'trends', 'apps', 'review']) {
-      const play = (reason) => run(`frames.length=0; dayMotion.screen(panel, '${reason}', '${theme}', '${page}'); frames`);
-      play('silent');
-      assert.deepEqual([...play('load')[0][0]], ['opacity']);
-      for (const reason of ['part', 'start', 'end']) {
-        const events = play(reason);
-        assert.ok(events.length >= 2);
-        for (const [keys, duration] of events.slice(0, 2)) {
-          assert.deepEqual([...keys], ['opacity']);
-          assert.ok(duration >= 300 && duration <= 500);
+  const play = motionProbe(run);
+  const targets = {
+    a: ['.tideWater', '.rcSeaPlot > svg', '.rcWater > svg', '.rvWave > svg'],
+    b: ['.bookEntry', '.trLine', '.apRecord', '.reviewHit'],
+    c: ['.orbitInner', '.rcFace .rcDial > g', '.rcFace .rcDial > g', '.rvClock > g:first-of-type'],
+    d: ['.sunArt', '.trSegments', '.apMeasure i', '.rvDay svg'],
+  };
+  for (const [theme, selectors] of Object.entries(targets)) {
+    for (const direction of ['backward', 'forward']) {
+      const events = play(theme, 'overview', 'calendar', direction);
+      const graph = { a: '.tideWater', b: '.bookMark', c: '.orbitInner', d: '.sunArt' }[theme];
+      const { frames } = events.find(e => e.selector === graph);
+      assert.equal(Math.sign(parseFloat(frames.translate[0])), direction === 'backward' ? -1 : 1);
+      assert.equal(frames.translate.at(-1), '0 0');
+      assert.ok(frames.opacity[0] > 0);
+    }
+    for (const [i, page] of ['overview', 'trends', 'apps', 'review'].entries()) {
+      // 先确定当前页，让 load 走同页更新分支。
+      assert.equal(play(theme, page, 'silent').length, 0);
+      for (const reason of ['load', 'part', 'start', 'end']) {
+        const events = play(theme, page, reason);
+        assert.ok(events.some(e => e.selector.split(',').includes(selectors[i])), theme + '/' + page + '/' + reason);
+        for (const { selector, frames, duration } of events) {
+          assert.doesNotMatch(selector, /panel|:scope|\.big|\.orbitTime|#reviewBar|#reviewQuery|\.reviewSearch|#findProgram/);
+          assert.ok(duration > 0 && duration < 500);
+          if (selector === '#rangeLabel' || selector === '#partTrigger')
+            assert.deepEqual(Object.keys(frames), ['opacity']);
         }
       }
       run("document.documentElement.dataset.motion='reduce'");
-      assert.equal(play('part').length, 0);
+      assert.equal(play(theme, page, 'part').length, 0);
+      assert.equal(play(theme, page, 'load').length, 0);
+      assert.equal(play(theme, page, 'calendar').length, 0);
       run("document.documentElement.dataset.motion='normal'");
     }
   }

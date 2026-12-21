@@ -2,27 +2,64 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { preview } from '../test-support/design.mjs';
 
-test('手札当天折叠后仍可见末段，展开中间记录不乱序、不重复', () => {
+test('手札当天定位到有记录的最后一章末段，翻章后重绘保留阅读位置，历史日从头读', () => {
   const run = preview();
   const render = run(`
+    view = 'b';
     sample = false;
     currentDate = today();
-    (count) => {
-      data = { date: currentDate, events: Array.from({length: count}, (_, i) => [i * 10, i * 10 + 2, 'wps.exe']) };
+    previousDay = null;
+    const midnight = date => Date.parse(date + 'T00:00:00Z');
+    const now = midnight(currentDate) + 1200 * 60000;
+    Date.now = () => now;
+    const list = {scrollTop:0, scrollHeight:540};
+    const lookup = document.querySelector;
+    let book;
+    document.querySelector = s => {
+      if (s === '.bookPage') return book;
+      if (s === '.bookBody:not([hidden]) .bookEntries') return list;
+      return lookup(s);
+    };
+    const tasks = [];
+    queueMicrotask = fn => tasks.push(fn);
+    const rows = [[718, 722, 'wps.exe'], ...Array.from({length:7}, (_, i) => [730+i*10, 732+i*10, 'wps.exe'])];
+    () => {
+      data = { date: currentDate, startMs: midnight(currentDate), events: rows };
+      timeline = dayClock(data);
       prepare();
-      return journal();
+      const html = journal();
+      book = {
+        dataset: {bookContext: html.match(/data-book-context="([^"]+)"/)[1]},
+        querySelector: s => s === '.bookToggle[aria-expanded=true]'
+          ? {dataset:{bookChapter:book.opened}} : {querySelector: () => list},
+      };
+      list.scrollTop = 0;
+      tasks.splice(0).forEach(fn => fn());
+      return html;
     }
   `);
-  const starts = (html) => Array.from(html.matchAll(/data-book-from="(\d+)"/g), (m) => Number(m[1]));
-  const visible = (html) => starts(html.replace(/<details[\s\S]*?<\/details>/g, ''));
-  assert.deepEqual(visible(render(5)), [0, 10, 20, 30, 40]);
-  const six = render(6);
-  assert.match(six, /展开中间 2 段/);
-  assert.deepEqual(visible(six), [0, 10, 20, 50]);
-  assert.deepEqual(starts(six), [0, 10, 20, 30, 40, 50]);
-  assert.deepEqual(visible(render(7)), [0, 10, 20, 60]);
+  const check = (html, chapter, top) => {
+    const opened = Array.from(html.matchAll(/aria-controls="(bookBody-\d+)" aria-expanded="true"/g), m => m[1]);
+    const visible = Array.from(html.matchAll(/<section [^>]*id="(bookBody-\d+)"(?![^>]*hidden)/g), m => m[1]);
+    assert.deepEqual(opened, ['bookBody-' + chapter]);
+    assert.deepEqual(visible, opened);
+    assert.equal(run('list.scrollTop'), top);
+    const spans = Array.from(html.matchAll(/data-book-from="(\d+)" data-book-to="(\d+)"/g), m => [+m[1], +m[2]]);
+    assert.deepEqual(spans, [
+      [718,720], [720,722], [730,732], [740,742], [750,752], [760,762], [770,772], [780,782], [790,792],
+    ]);
+    assert.equal(run('minutes'), 18);
+  };
+  const first = render();
+  check(first, 1, 540);
+  assert.match(first, /aria-controls="bookBody-2" aria-expanded="false" disabled/);
+  run("book.opened = '1'; list.scrollTop = 35");
+  check(render(), 1, 35);
+  run("book.opened = '0'; list.scrollTop = 0");
+  check(render(), 0, 0);
+  run("book.opened = '1'; list.scrollTop = 35");
   run('currentDate = periodData.shift(today(), -1)');
-  assert.deepEqual(visible(render(7)), [0, 10, 20, 30]);
+  check(render(), 0, 0);
 });
 
 test('应用页四个主题均将本机当天记录定位到末端，保留原始记录序号、时段与历史日顺序', () => {
