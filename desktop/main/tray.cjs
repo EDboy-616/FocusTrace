@@ -227,6 +227,7 @@ module.exports = function createTray({ root, profile, config, icon, quickSession
       catch { return contract.error('DATA_UNAVAILABLE'); }
     }
     if (action === 'close') destroyQuick();
+    else if (action === 'openMain') openMain();
     else if (action === 'total') send({ page:'overview' });
     else if (Number.isInteger(action) && action >= 0 && cache?.key === key() && cache.value.top[action])
       send({ page:'apps', key:cache.value.top[action].key });

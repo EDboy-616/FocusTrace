@@ -32,7 +32,11 @@ function check() {
   const issues = [];
   const root = document.documentElement;
   if(root.scrollHeight>innerHeight || root.scrollWidth>innerWidth || scrollY || scrollX) issues.push('page');
-  const controls = document.querySelectorAll('#open,#state,#close,#amount,#change,#plot,#apps button,.period');
+  const controls = document.querySelectorAll('#open,#state,#openMain,#close,#amount,#change,#plot,#apps button,.period');
+  const rect=id=>document.getElementById(id).getBoundingClientRect();
+  const launch=rect('openMain');
+  if (!launch.width || !launch.height || Math.max(rect('open').right,rect('state').right)>launch.left ||
+      launch.right>rect('close').left) issues.push('openMain');
   for (const n of controls) {
     const r=n.getBoundingClientRect();
     if (r.top<0 || r.left<0 || r.bottom>innerHeight+1 || r.right>innerWidth+1 ||
@@ -105,6 +109,7 @@ try {
   extreme.top[0].ms=21*3600000+52*60000;
   await p.addInitScript(s=>{
     window.quickView={getSummary:async()=>({ok:true,data:{summary:s,view:'d',theme:'light'}}),
+      openMain(){window.openedMain=true;},
       listen(cb){window.renderSummary=cb; return ()=>{};}};
   },normal);
   await p.goto(new URL('../../design/quick.html',import.meta.url).href);
@@ -120,6 +125,10 @@ try {
       }
   }
   console.log(count,'组大小、字号、长名称、空记录和跨日状态通过');
+  await p.evaluate(()=>window.renderSummary({summary:null,view:'d',theme:'light'}));
+  assert.ok(await p.isVisible('#empty'));
+  await p.getByRole('button',{name:'打开主窗口',exact:true}).click();
+  assert.ok(await p.evaluate(()=>window.openedMain),'读取用时失败也可打开主窗口');
   const html = [...'dabc'].map((v,i)=>'<section><h2>'+['日轮','潮汐','手札','星轨'][i]+'</h2>'+
     ['light','dark'].map(t=>'<img width="336" height="296" src="data:image/png;base64,'+
     readFileSync(path('compact-'+v+'-'+t+'.png')).toString('base64')+'">').join('')+'</section>').join('');

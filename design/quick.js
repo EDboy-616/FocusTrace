@@ -133,6 +133,8 @@ function draw(state) {
   el('state').title = time ? '记录更新到 '+time : el('state').textContent;
 }
 el('total').onclick = el('open').onclick = () => bridge.total();
+// 内嵌预览的主界面就在卡片后方，收起卡片即可回到原页。
+el('openMain').onclick = () => bridge.openMain ? bridge.openMain() : bridge.close();
 window.addEventListener('keydown', e => { if (e.key==='Escape') bridge.close(); });
 el('close').onclick = () => bridge.close();
 const off = bridge.listen(draw);

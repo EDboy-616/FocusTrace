@@ -2,7 +2,7 @@
 html, body { height:100%; margin:0; overflow:clip; overscroll-behavior:none; }
 html { scrollbar-gutter:auto; background:var(--canvas); }
 body {
-  display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:26px minmax(0,1fr);
+  display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr);
   padding:10px 16px 12px; gap:3px; user-select:none;
   font:13px/1.25 'Segoe UI','Microsoft YaHei UI',sans-serif;
   font-variant-numeric:tabular-nums;
@@ -53,14 +53,21 @@ html[data-theme=dark] {
 [data-font=large] body { font-size:14px; }
 [data-font=xl] body { font-size:15px; }
 button { min-width:0; white-space:nowrap; }
-.rail, #open, #total, #apps button, .period { display:flex; align-items:center; }
-.rail { gap:8px; }
-#open { gap:7px; font-size:1.04em; }
+.rail, .quickHeading, #open, #openMain, #total, #apps button, .period { display:flex; align-items:center; }
+.rail { min-height:26px; gap:6px; }
+.quickHeading { flex:auto; min-width:0; flex-wrap:wrap; gap:2px 7px; }
+#open { flex:none; gap:7px; font-size:1.04em; }
 #logo { width:20px; height:20px; flex:none; color:var(--accent); }
 #open:hover { color:var(--accent); }
 #state { margin-left:1px; color:var(--muted); font-size:clamp(11px,.87em,12px); white-space:nowrap; }
 #state[data-warn] { color:var(--reading,var(--accent)); }
-#close { display:grid; place-items:center; flex:none; margin:0 -6px 0 auto; width:28px; height:26px; color:var(--muted); }
+#openMain {
+  flex:none; gap:4px; height:26px; padding-inline:7px; color:var(--reading,var(--accent));
+  font-size:clamp(12px,.9em,13px); font-weight:600;
+  background:color-mix(in srgb,var(--accent) 8%,transparent);
+}
+#openMain:hover { background:color-mix(in srgb,var(--accent) 15%,transparent); }
+#close { display:grid; place-items:center; flex:none; margin-right:-6px; width:28px; height:26px; color:var(--muted); }
 #close:hover { color:var(--ink); }
 #close:hover, #apps button:hover, #total:hover { background:color-mix(in srgb,var(--accent) 7%,transparent); }
 #content {

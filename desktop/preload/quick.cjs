@@ -2,6 +2,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 const invoke = action => ipcRenderer.invoke('quick.action',action);
 contextBridge.exposeInMainWorld('quickView', {
   getSummary: () => invoke('summary'),
+  openMain: () => invoke('openMain'),
   total: () => invoke('total'),
   app: index => Number.isInteger(index) && index >= 0 && index < 5 ? invoke(index) : undefined,
   close: () => invoke('close'),
