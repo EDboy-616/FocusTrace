@@ -8,9 +8,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/EDboy-616/FocusTrace/releases/download/v0.9.4/FocusTrace-Setup-0.9.4-win-x64.exe"><img src="docs/images/download.svg" alt="下载 FocusTrace v0.9.4 正式版，Windows x64" width="154"></a>
-  &nbsp;
-  <a href="https://edboy-616.github.io/FocusTrace/"><img src="docs/images/website.svg" alt="在官网体验示例数据" width="112"></a>
+  <a href="https://github.com/EDboy-616/FocusTrace/releases/download/v0.9.4/FocusTrace-Setup-0.9.4-win-x64.exe"><img src="docs/images/download.svg" alt="下载 FocusTrace v0.9.4 正式版，Windows x64" width="142"></a>
+  <a href="https://edboy-616.github.io/FocusTrace/"><img src="docs/images/website.svg" alt="在官网体验示例数据" width="102"></a>
 </p>
 
 <p align="center">
