@@ -1,14 +1,13 @@
 // 仅在示例 QA 实例中观察真实速览的显示、裁剪和销毁。主程序无采样或全局鼠标监听。
 import assert from 'node:assert/strict';
 import { _electron } from 'playwright';
-import { previewUi } from './preview.mjs';
+import { previewLaunch } from './preview.mjs';
 import { randomUUID } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { setTimeout as wait } from 'node:timers/promises';
 
-const executablePath=previewUi;
-const env={...process.env,TIMETRACE_QA:randomUUID().replaceAll('-',''),TIMETRACE_BENCH:'0'};
-const a=await _electron.launch({executablePath,env,cwd:tmpdir()});
+const env={...process.env,TIMETRACE_QA:randomUUID().replaceAll('-',''),TIMETRACE_QA_DATA:'0',TIMETRACE_BENCH:'0'};
+const a=await _electron.launch({...previewLaunch(),env,cwd:tmpdir()});
 const errors=[];
 a.on('window',page=>page.on('pageerror',e=>errors.push(e.message)));
 const stats=()=>a.evaluate(({app})=>app.cardHistory);
@@ -70,6 +69,7 @@ try {
       animations:document.getAnimations().map(a=>a.animationName),
       scale:getComputedStyle(document.body).transform,
       alpha:getComputedStyle(document.body).opacity,
+      frame:document.documentElement.dataset.frame,
       dpi:devicePixelRatio,
     }));
     assert.deepEqual(card.animations,[]);
@@ -84,11 +84,11 @@ try {
     assert.equal(log.shown.length,1,JSON.stringify(log));
     assert.ok(log.prepared !== null && log.prepared <= log.shown[0],JSON.stringify(log));
     assert.ok(log.hidden && log.closed >= log.hidden,JSON.stringify(log));
-    assert.equal(log.clips,process.platform==='win32'?1:0);
+    assert.equal(log.clips,process.platform==='win32' && card.frame!=='native'?1:0);
     visible.push(log.shown[0]);
     console.log('DPI',card.dpi,'准备',log.prepared,'显示',log.shown[0],'隐藏后释放',log.closed-log.hidden);
     await wait(260);
   }
   assert.deepEqual(errors,[]);
-  console.log('显示范围',Math.min(...visible),Math.max(...visible),'毫秒，仅在显示前裁剪一次圆角，失焦、叉号、Esc、单双击通过');
+  console.log('显示范围',Math.min(...visible),Math.max(...visible),'毫秒，圆角、失焦、叉号、Esc、单双击通过');
 } finally {await a.close()}

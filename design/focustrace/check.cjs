@@ -2,7 +2,7 @@ const path=require('node:path'),assert=require('node:assert/strict'),{pathToFile
 const {chromium}=require(path.resolve(__dirname,'../../desktop/node_modules/playwright'));
 const file=n=>path.resolve(__dirname,'../../desktop/dist/focustrace',n);
 (async()=>{
- const b=await chromium.launch();
+ const b=await chromium.launch({executablePath:process.env.PREVIEW_BROWSER});
  try{
  const p=await b.newPage({viewport:{width:1300,height:804}});
  p.setDefaultTimeout(4000);
