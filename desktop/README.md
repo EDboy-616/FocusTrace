@@ -1,6 +1,6 @@
 # FocusTrace Windows 桌面版 v0.9.3
 
-当前为 dev 分支未签名的 Windows x64 候选版。运行不要求另装 Node.js、PowerShell 或编译工具。详见[安装与验收](../docs/FocusTrace-v0.9.1-安装与验收.md)。
+[下载 Windows x64 正式版](https://github.com/EDboy-616/FocusTrace/releases/tag/v0.9.3)。安装包未签名。运行不要求另装 Node.js、PowerShell 或编译工具。详见[安装与验收](../docs/FocusTrace-v0.9.3-安装与验收.md)。
 
 ## 桌面与开始菜单
 
@@ -13,7 +13,7 @@
 | 分类 | 可调整的内容 |
 | --- | --- |
 | 外观 | 主题、明暗、强调色、文字大小、动效与窗口位置 |
-| 启动 | 三种启动模式、停止与恢复记录、后台同步和电池策略 |
+| 启动 | 三种启动模式、关闭主窗口时的操作、停止与恢复记录、后台同步和电池策略 |
 | 同步 | 本机记录、自动同步与间隔、估算、连接状态和读取权限 |
 | 存储 | 记录库位置、缓存图标数、备份与恢复 |
 | 关于 | 版本、重看引导、组件许可与诊断信息 |
@@ -48,11 +48,11 @@
 
 ## 构建说明
 
-在仓库根目录设置 `$env:TIMETRACE_STAGE = '1'` 后构建，安装包位于 `desktop/dist/candidate/v0.9.3/installer/FocusTrace-Setup-0.9.3-win-x64.exe`。
+安装依赖后，在仓库根目录用 PowerShell 7 执行 `$env:TIMETRACE_STAGE = $null`，再运行 `npm --prefix desktop run pack:installer`。正式安装包位于 `desktop/dist/v0.9.3/installer/FocusTrace-Setup-0.9.3-win-x64.exe`。发布前用 `Get-FileHash -Algorithm SHA256` 核对同目录的 `.exe.sha256`。下文测试命令设置 `$env:TIMETRACE_STAGE = '1'`，候选包单独输出到 `desktop/dist/candidate/`。
 
 `npm --prefix desktop run pack:installer` 使用安装器文件 `desktop/dist/upstream/activitywatch-v0.14.5-windows-x86_64-setup.exe`。首次缺少文件会从官方发行地址下载。离线构建可预先放置原文件。打包和补安装前均校验 [固定 SHA-256](workers/component.cjs)。安装版附带 [上游来源与公告](tools/ActivityWatch.txt) 及 [MPL 2.0](tools/LICENSE.ActivityWatch.txt)。本机服务仅通过回环 GET 读取。
 
-Rust 管理单实例、托盘、窗口唤起、电源事件、同步排期和安装前探测。Electron 和 JavaScript 承担界面、权限、导入与统计。esbuild 只压缩明确列出的打包副本，`src/aw-importer/sync.mjs` 原文件和上游安装器按原始字节随包。完整流程见 [v0.9 安装与验收](../docs/FocusTrace-v0.9.1-安装与验收.md)。
+Rust 管理单实例、托盘、窗口唤起、电源事件、同步排期和安装前探测。Electron 和 JavaScript 承担界面、权限、导入与统计。esbuild 只压缩明确列出的打包副本，`src/aw-importer/sync.mjs` 原文件和上游安装器按原始字节随包。完整流程见 [v0.9 安装与验收](../docs/FocusTrace-v0.9.3-安装与验收.md)。
 
 ## 托盘与速览
 
