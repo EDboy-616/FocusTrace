@@ -340,7 +340,11 @@ impl View {
             self.text(
                 dc,
                 [32, 134, 526, 24],
-                "FocusTrace 0.9.3   ·   Windows x64",
+                concat!(
+                    "FocusTrace ",
+                    env!("CARGO_PKG_VERSION"),
+                    "   ·   Windows x64"
+                ),
                 15,
                 true,
                 self.ink(),
