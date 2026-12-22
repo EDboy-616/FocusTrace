@@ -3,7 +3,7 @@ const { join } = require('node:path');
 const { existsSync } = require('node:fs');
 const { ttl } = require('../workers/summary-cache.cjs');
 const { read, save } = require('./layout.cjs');
-const { chooseMaterial, applyMaterial, quickShape } = require('./material.cjs');
+const { chooseMaterial, applyMaterial, quickFrame, quickShape } = require('./material.cjs');
 const position = require('./position.cjs');
 const url = 'timetrace://app/quick.html';
 
@@ -22,11 +22,15 @@ module.exports = function createTray({ root, profile, config, icon, quickSession
   const tray = resident ? null : new Tray(nativeImage.createFromPath(icon));
   const sample = !data;
   let style = { view: 'd', theme: 'light', skin: 'auto', motion: 'normal', font: 'normal', estimates: false };
-  let followSystem = false, material = 'solid';
-  function surface() {
-    const wanted = chooseMaterial(process.platform, process.getSystemVersion(), nativeTheme,
+  let followSystem = false, material = 'solid', nativeFrame = false;
+  function preferredMaterial() {
+    return chooseMaterial(process.platform, process.getSystemVersion(), nativeTheme,
       app.isHardwareAccelerationEnabled());
-    material = applyMaterial(quick, wanted, material, style.theme === 'dark');
+  }
+  function surface(wanted = preferredMaterial()) {
+    // 窗口创建后不能切换透明模式。关闭透明效果立即生效，重新开启时在下次弹出使用亚克力。
+    material = nativeFrame ? applyMaterial(quick, wanted, material, style.theme === 'dark')
+      : wanted === 'acrylic' ? 'solid' : wanted;
   }
   function systemChanged() {
     if (followSystem) style.theme = nativeTheme.shouldUseDarkColors ? 'dark' : 'light';
@@ -157,15 +161,17 @@ module.exports = function createTray({ root, profile, config, icon, quickSession
     data?.check().then(update).catch(() => {});
     const revealAt = performance.now() + guard;
     const target = placement(trayBounds);
+    const wanted = preferredMaterial();
+    nativeFrame = wanted === 'acrylic';
     const win = quick = new BrowserWindow({
-      ...target, frame: false, thickFrame: false, show: false, skipTaskbar: true, alwaysOnTop: true,
+      ...target, frame: false, ...quickFrame(nativeFrame), hasShadow:false, show: false, skipTaskbar: true, alwaysOnTop: true,
       resizable: false, minimizable: false, maximizable: false, fullscreenable: false,
-      title: 'FocusTrace · 速览', icon, backgroundColor: style.theme === 'dark' ? '#191e24' : '#f7f9f7',
+      title: 'FocusTrace · 速览', icon,
       webPreferences: { session: quickSession(), sandbox: true, contextIsolation: true,
         nodeIntegration: false, devTools: testing, preload: join(__dirname,'../preload/quick.cjs') },
     });
     material = 'solid';
-    surface();
+    surface(wanted);
     // 主窗口可见时，让标题栏的 C2 朝托盘方向掠过一颗光点；静默启动和恢复窗口不播放。
     if (visible() && current() && !current().isDestroyed())
       current().webContents.send('window.navigate', { page:'quick', ...trayBounds });
@@ -204,10 +210,13 @@ module.exports = function createTray({ root, profile, config, icon, quickSession
       }, delay);
     }
     win.once('ready-to-show', () => {
-      // The fixed card is sized by its viewport. Correcting the rounded outer
-      // bounds can shrink the content by two DIP at 175% scale.
+      // 按内容区补偿原生边框。用取整后的外框反推会在 175% 缩放时多减两像素。
       win.setBounds(target);
-      if (process.platform === 'win32') win.setShape(quickShape(target));
+      if (nativeFrame) {
+        const { width, height } = win.getContentBounds();
+        if (width !== target.width || height !== target.height)
+          win.setBounds({ ...target, width:2*target.width-width, height:2*target.height-height });
+      } else if (process.platform === 'win32') win.setShape(quickShape(target));
       painted = true;
       scheduleShow();
     });
@@ -295,7 +304,7 @@ module.exports = function createTray({ root, profile, config, icon, quickSession
 
   return {
     actions: { click, sync, pause, requestExit, dismiss:destroyQuick, settings:()=>send({page:'settings'}), busy:()=>exiting || data?.busy() },
-    appearance: () => ({ ...style, material }),
+    appearance: () => ({ ...style, material, nativeFrame }),
     demo: () => sample, settings, release,
     mode:action => data ? data.changeMode(action) : contract.error('UNAVAILABLE'),
     closeBehavior(win, action, remember) {

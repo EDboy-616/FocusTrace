@@ -55,8 +55,9 @@ body>header{position:sticky;top:0;z-index:25}
 #ft-skip{position:absolute;bottom:24px;right:30px;font-size:14px;color:#b8cada;padding:8px 14px;border-radius:100px;border:1px solid #ffffff30}
 #ft-skip:hover{background:#ffffff1c}
 #ft-path{position:fixed;inset:0;width:100%;height:100%;z-index:85;pointer-events:none;overflow:visible;visibility:hidden}
-#ft-quick{z-index:66;position:fixed;right:20px;bottom:84px;border:1px solid var(--line);width:min(338px,100vw - 24px);overflow:hidden;border-radius:16px;box-shadow:0 20px 65px #081b3940,0 2px 9px #0a122315;background:var(--bg)}
-#ft-quick iframe{display:block;border:0;width:100%}
+/* 只有速览页绘制圆角与细边，预览容器不再叠加底色或裁剪。 */
+#ft-quick{z-index:66;position:fixed;right:20px;bottom:84px;width:min(336px,100vw - 24px);background:transparent}
+#ft-quick iframe{display:block;border:0;width:100%;background:transparent}
 #ft-guide,#ft-show,#ft-notice{
  position:fixed;z-index:65;bottom:20px;left:50%;transform:translateX(-50%);display:flex;align-items:center;white-space:nowrap;color:#f5fbff;background:#0c1d30;border-radius:50px;
  box-shadow:0 7px 28px #081c372b,0 0 0 1px #9db5ce44;

@@ -16,13 +16,13 @@ FocusTrace 是一款 Windows 本地时间追踪工具。它把 [ActivityWatch](h
 
 ### 在 Windows 上记录
 
-[下载 FocusTrace v0.9.3 安装包（Windows x64）](https://github.com/EDboy-616/FocusTrace/releases/download/v0.9.3/FocusTrace-Setup-0.9.3-win-x64.exe) · [SHA-256 校验文件](https://github.com/EDboy-616/FocusTrace/releases/download/v0.9.3/FocusTrace-Setup-0.9.3-win-x64.exe.sha256)
+[下载 FocusTrace v0.9.4 安装包（Windows x64）](https://github.com/EDboy-616/FocusTrace/releases/download/v0.9.4/FocusTrace-Setup-0.9.4-win-x64.exe) · [SHA-256 校验文件](https://github.com/EDboy-616/FocusTrace/releases/download/v0.9.4/FocusTrace-Setup-0.9.4-win-x64.exe.sha256)
 
 安装包未签名，Windows 可能提示未知发布者。打开安装程序，点击「同意并开始记录」。程序安装在当前用户 C 盘，自动准备官方 ActivityWatch 0.14.5。首次允许读取后会同步最近 48 小时内的本机活动，包括窗口标题。默认仅在后台记录，登录时由 Windows 直接启动无界面的 ActivityWatch。
 
-安装完成后，可从桌面双击 **FocusTrace**，或打开 Windows 开始菜单，输入 **Focus** 查找应用。安装版只显示本机数据。还没有活动时会显示空状态。FocusTrace 运行时，单击托盘图标打开速览，双击打开总览。升级与验收见[安装说明](docs/FocusTrace-v0.9.3-安装与验收.md)。
+安装完成后，可从桌面双击 **FocusTrace**，或打开 Windows 开始菜单，输入 **Focus** 查找应用。安装版只显示本机数据。还没有活动时会显示空状态。FocusTrace 运行时，单击托盘图标打开速览，双击打开总览。升级步骤见[安装说明](docs/FocusTrace-v0.9.3-安装与验收.md#安装和更新)。
 
-上一发布版 [v0.8.6](https://github.com/EDboy-616/FocusTrace/releases/tag/v0.8.6) 仍使用旧安装流程，详见[发行说明](docs/FocusTrace-v0.8.6-更新说明.md)。
+[v0.9.4](docs/FocusTrace-v0.9.4-更新说明.md) 修复了托盘速览圆角外的方形底色。从 [v0.9.3](https://github.com/EDboy-616/FocusTrace/releases/tag/v0.9.3) 升级时可直接运行新安装包，保留已有记录与偏好。
 
 ## 四种视角
 

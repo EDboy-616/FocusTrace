@@ -61,9 +61,9 @@ function localOnly(ses = session.defaultSession) {
       let body = await fs.readFile(join(design, file));
       // 速览拿到统计之前就使用主界面的配色，避免异步读库时闪白。
       if (file === 'quick.html' && tray) {
-        const { view, theme, skin, font, motion, material } = tray.appearance();
+        const { view, theme, skin, font, motion, material, nativeFrame } = tray.appearance();
         body = body.toString().replace('<html lang="zh-CN">', '<html lang="zh-CN" ' +
-          Object.entries({view,theme,skin,font,motion,material}).map(([k,v]) => 'data-'+k+'="'+v+'"').join(' ') + '>');
+          Object.entries({view,theme,skin,font,motion,material,frame:nativeFrame?'native':'custom'}).map(([k,v]) => 'data-'+k+'="'+v+'"').join(' ') + '>');
       }
       if (file === 'today-v4.html') body = body.toString().replace('</head>',
         '<link rel="stylesheet" href="desktop.css"><link rel="stylesheet" href="sync-pulse.css"><script defer src="desktop.js"></script><script defer src="desktop-settings.js"></script><script defer src="sync-stardust.js"></script><script defer src="activity.js"></script><script defer src="guide.js"></script></head>');

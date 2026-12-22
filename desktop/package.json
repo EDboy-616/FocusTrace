@@ -1,6 +1,6 @@
 {
   "name": "focustrace",
-  "version": "0.9.3",
+  "version": "0.9.4",
   "description": "FocusTrace · 本机时间记录与应用用时分析",
   "private": true,
   "author": "EDboy-616",
