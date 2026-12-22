@@ -126,6 +126,7 @@ try {
   await p.waitForFunction(()=>!document.querySelector('#nextSync').textContent.includes('电池'));
   await p.locator('#settings').screenshot({path:fileURLToPath(new URL('../dist/resident-settings.png',import.meta.url)),scale:'css'});
   assert.equal(JSON.parse(readFileSync(join(profile,'sync.json'))).battery,false);
+  await p.evaluate(()=>timeTrace.desktop.closeBehavior('tray'));
   await p.click('#closeSettings');
   await a.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].close());
   await until(idle);

@@ -1,4 +1,4 @@
-# FocusTrace Windows 桌面版 v0.9.1
+# FocusTrace Windows 桌面版 v0.9.2
 
 当前为 dev 分支未签名的 Windows x64 候选版。运行不要求另装 Node.js、PowerShell 或编译工具。详见[安装与验收](../docs/FocusTrace-v0.9.1-安装与验收.md)。
 
@@ -22,11 +22,13 @@
 
 点「同意并开始记录」后，程序安装到当前用户 C 盘目录，自动校验和安装官方 ActivityWatch 0.14.5。已有兼容的独立实例会继续运行。安装版只显示本机记录。新装、升级和完全退出后再次打开时播放开屏动画，支持跳过，并遵循减少动态效果设置。
 
-| 设置 → 启动 | 登录 Windows | 关闭主窗口 | 完全退出 |
-| --- | --- | --- | --- |
-| 仅后台记录（推荐，默认） | 只运行官方 `aw-qt.exe --no-gui` | 完全退出 | 继续采集 |
-| 随应用启停 | 不启动 | 收至托盘 | 停止联动采集 |
-| 开机启动 FocusTrace | 静默启动，显示一个托盘图标 | 收至托盘 | 停止联动采集 |
+关闭主窗口默认询问，可选择「最小化到托盘」或「退出应用」。勾选「记住我的选择」后，重启应用或切换记录模式仍沿用该选择。在「设置 → 启动 → 关闭主窗口时」可随时修改。最小化到托盘后双击图标重新打开窗口。托盘菜单的退出命令始终直接退出。
+
+| 设置 → 启动 | 登录 Windows | 完全退出 |
+| --- | --- | --- |
+| 仅后台记录（推荐，默认） | 只运行官方 `aw-qt.exe --no-gui` | 继续采集 |
+| 随应用启停 | 不启动 | 停止联动采集 |
+| 开机启动 FocusTrace | 静默启动，显示一个托盘图标 | 停止联动采集 |
 
 第一种使用当前用户登录触发的计划任务，直接运行采集组件。后两种由 Rust 使用 Windows 作业对象管理自己启动的进程树。独立打开的 ActivityWatch 不会被接管，它的图标会保留。要改用内置启动方式，可从它自己的菜单退出，再打开 FocusTrace。
 
@@ -42,7 +44,7 @@
 
 ## 构建说明
 
-在仓库根目录设置 `$env:TIMETRACE_STAGE = '1'` 后构建，安装包位于 `desktop/dist/candidate/v0.9.1/installer/FocusTrace-Setup-0.9.1-win-x64.exe`。
+在仓库根目录设置 `$env:TIMETRACE_STAGE = '1'` 后构建，安装包位于 `desktop/dist/candidate/v0.9.2/installer/FocusTrace-Setup-0.9.2-win-x64.exe`。
 
 `npm --prefix desktop run pack:installer` 使用安装器文件 `desktop/dist/upstream/activitywatch-v0.14.5-windows-x86_64-setup.exe`。首次缺少文件会从官方发行地址下载。离线构建可预先放置原文件。打包和补安装前均校验 [固定 SHA-256](workers/component.cjs)。安装版附带 [上游来源与公告](tools/ActivityWatch.txt) 及 [MPL 2.0](tools/LICENSE.ActivityWatch.txt)。本机服务仅通过回环 GET 读取。
 
@@ -52,7 +54,7 @@ Rust 管理单实例、托盘、窗口唤起、电源事件、同步排期和安
 
 - 单击托盘图标打开或收起速览，双击唤起主窗口。速览默认 336 × 296 DIP，一屏展示今日用时、同期变化、主题图、前三应用及占比、确认时间。明暗模式和配色跟随主窗口。窗口外缘和细边使用 14 DIP 圆角。点外部、点右上角小叉或按 Esc 直接收起。点顶部「打开主窗口」可还原最小化或隐藏的窗口，保留原页面和筛选。如果界面已释放，则重新打开主窗口。点总时长回到全天总览，点应用行查看对应应用。
 - 速览遵循 Windows 的透明效果设置。Windows 11 22H2 及以上、硬件加速可用且系统允许时使用原生亚克力。关闭透明效果时显示不透明主题渐变。高对比度优先，程序不修改系统设置。
-- 右键可打开主窗口、设置或退出，也能选「立即同步」「暂停同步」或「恢复同步」。关闭自动同步后仍可手动同步。暂停时当前任务正常收尾，后续同步停下，ActivityWatch 继续记录。恢复后沿用原设置，到期时补一次。关窗行为取决于启动模式。
+- 右键可打开主窗口、设置或退出，也能选「立即同步」「暂停同步」或「恢复同步」。关闭自动同步后仍可手动同步。暂停时当前任务正常收尾，后续同步停下，ActivityWatch 继续记录。恢复后沿用原设置，到期时补一次。关窗偏好和启动模式分别保存。
 - 程序、托盘与速览使用 FocusTrace 的 C2 连笔符号，主窗口左上角并排显示 C2 与 D3 字标，窄窗口只留 C2。图标备选与预览见 [brand.png](icons/brand.png) 和 [options.png](icons/options.png)。可用 `node desktop/tools/marks.mjs` 重新渲染，需 Playwright Chromium。
 
 ## 在仓库根目录复现
@@ -88,6 +90,7 @@ npm --prefix desktop run check:activity
 npm --prefix desktop run check:displays
 npm --prefix desktop run check:dpi
 npm --prefix desktop run check:window
+npm --prefix desktop run check:close
 npm --prefix desktop run check:tray
 npm --prefix desktop run check:pop
 npm --prefix desktop run check:pickers
@@ -98,7 +101,7 @@ $env:NODE_PATH = (Resolve-Path desktop/node_modules).Path
 node scripts/check-window.mjs
 ```
 
-- `pack` 会先构建 Rust 发布版，再打包 Electron（`TIMETRACE_STAGE=1` 时输出到 `desktop/dist/candidate`）。已有同一源码的发布版时可用 `pack -- --prebuilt`。如需在长测期间另建候选包，把 `TIMETRACE_STAGE` 设为 `1`，对应原型测试和构建改用 `desktop/dist/candidate`。`pack:installer` 会运行 Rust 构建、Electron 目录打包和 NSIS 两步构建，生成 `desktop/dist/candidate/v0.9.1/installer/FocusTrace-Setup-0.9.1-win-x64.exe`（可加 `-- --prebuilt` 跳过 cargo）；请勿覆盖正在运行的程序。
+- `pack` 会先构建 Rust 发布版，再打包 Electron（`TIMETRACE_STAGE=1` 时输出到 `desktop/dist/candidate`）。已有同一源码的发布版时可用 `pack -- --prebuilt`。如需在长测期间另建候选包，把 `TIMETRACE_STAGE` 设为 `1`，对应原型测试和构建改用 `desktop/dist/candidate`。`pack:installer` 会运行 Rust 构建、Electron 目录打包和 NSIS 两步构建，生成 `desktop/dist/candidate/v0.9.2/installer/FocusTrace-Setup-0.9.2-win-x64.exe`（可加 `-- --prebuilt` 跳过 cargo）；请勿覆盖正在运行的程序。
 - `check:native`、`check:fresh`、`check:handoff` 走顶层 Rust 程序。`-LocalData` 为合成库。内存采样使用 Windows 11 x64 的私有工作集计数器。运行界面测试时尽量避免其他窗口抢焦点。
 - `check:visual` 需要保留 v0.4.0 的对照包，检查两版界面和动效（v0.5.2 起在 150% 屏上旧版速览尺寸为 340 × 302 DIP，脚本改为核对新版速览为 336 × 296 DIP，并忽略速览左上角新增的 C2 标识区域）。v0.5.3 起截图前会临时关闭速览页的指针事件并合成移动一次鼠标，清掉真实系统光标停在卡片上产生的悬停底色，避免与旧版逐像素对照时误报。其他窗口脚本使用隔离的 Electron 入口核对现有功能。`npm --prefix desktop start` 只用于单独调试 Electron。网页布局脚本依赖 Playwright，缺少 Chromium 时可用 `desktop/node_modules/.bin/playwright.cmd install chromium`。
 - 安装版使用独立的 `%LOCALAPPDATA%\FocusTrace\`。旧安装版与原型目录只用于迁移。开发与自动化测试使用隔离目录。包内[资源清单](main/assets.cjs)和[构建配置](tools/pack.cjs)不包含数据库、个人设置、截图、报告。官方 ActivityWatch 安装器仅随完整安装包提供。

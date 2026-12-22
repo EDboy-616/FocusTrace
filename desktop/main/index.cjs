@@ -121,6 +121,11 @@ function openMain(blank = false) {
   // 只允许重新载入当前页面本身（恢复备份后刷新记录）；其他跳转一律拒绝。
   web.on('will-navigate', (event, url) => { if (url !== web.getURL()) event.preventDefault(); });
   web.on('will-attach-webview', event => event.preventDefault());
+  web.on('did-start-navigation',(_event,_url,inPlace,mainFrame)=>{
+    if (mainFrame && !inPlace) win.captionReady = win.closePrompt = win.settingsOpen = false;
+  });
+  win.on('maximize',()=>web.send('window.navigate',{page:'caption',maximized:true}));
+  win.on('unmaximize',()=>web.send('window.navigate',{page:'caption',maximized:false}));
   win.on('close', event => {
     if (!quitting && win.settingsOpen) {
       event.preventDefault();

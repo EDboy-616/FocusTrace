@@ -192,7 +192,8 @@ async function lifecycle() {
   await click('#settingsButton');
   await click('#backgroundTab');
   assert.ok(await page.isHidden('#caption'));
-  await page.evaluate(()=>timeTrace.desktop.update({view,theme:'light',motion:document.documentElement.dataset.motion,skin:'auto',font:'normal',estimates:false,retain:false,memory:'low'}));
+  await click('#closeOptions [value=exit] + span');
+  await page.waitForFunction(async()=> (await timeTrace.desktop.closeBehavior()).data==='exit');
   await click('#closeSettings');
   await resize(930, 650);
   const normal = (await state()).bounds;

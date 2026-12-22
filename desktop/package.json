@@ -1,6 +1,6 @@
 {
   "name": "focustrace",
-  "version": "0.9.1",
+  "version": "0.9.2",
   "description": "FocusTrace Windows 桌面版（安装包、数据保护、本机数据库）",
   "private": true,
   "author": "EDboy-616",
@@ -23,6 +23,7 @@
     "check:onboarding": "node tools/check-onboarding.mjs",
     "check:displays": "node tools/check-displays.mjs",
     "check:dpi": "node tools/check-dpi.mjs",
+    "check:close": "node tools/check-close.mjs",
     "check:window": "node tools/window.mjs",
     "check:material": "node tools/check-material.mjs",
     "check:compact": "node tools/check-compact.mjs",

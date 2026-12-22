@@ -28,6 +28,7 @@ if ($LocalData) {
 } else {
     [void](New-Item -Path $directory -ItemType Directory)
 }
+Set-Content -LiteralPath (Join-Path $directory 'tray.json') -Value '{"closeAction":"tray"}' -Encoding utf8
 $launch = @{
     FilePath = $program
     WorkingDirectory = $directory

@@ -113,6 +113,7 @@ try {
     if (v==='b') await page.waitForSelector('#screen .big');
   }
   console.log('主题、速览权限、单双击、应用跳转、总览与失焦通过');
+  await page.evaluate(()=>timeTrace.desktop.closeBehavior('tray'));
   await a.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].close());
   assert.equal((await windows())[0].visible,false);
   await event('double-click');
@@ -123,7 +124,7 @@ try {
   assert.deepEqual(await windows(),[{id:mainId,visible:true,quick:false}]);
   await menu(5);
   await page.waitForSelector('#backgroundSettings');
-  await page.evaluate(()=>timeTrace.desktop.update({view:document.documentElement.dataset.view,theme:'light',motion:'normal',skin:'auto',font:'normal',estimates:false,retain:true,memory:'low'}));
+  await page.evaluate(()=>timeTrace.desktop.update({view:document.documentElement.dataset.view,theme:'light',motion:'normal',skin:'auto',font:'normal',estimates:false,memory:'low'}));
   await wait(150);
   await page.click('#closeSettings');
   await a.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].close());
@@ -173,7 +174,7 @@ try {
   console.log('重建后应用定位通过');
   if(stress) {
     await menu(5);
-    await page.evaluate(()=>timeTrace.desktop.update({view:document.documentElement.dataset.view,theme:'light',motion:'normal',skin:'auto',font:'normal',estimates:false,retain:true,memory:'balanced'}));
+    await page.evaluate(()=>timeTrace.desktop.update({view:document.documentElement.dataset.view,theme:'light',motion:'normal',skin:'auto',font:'normal',estimates:false,memory:'balanced'}));
     await wait(180);
     await page.click('#closeSettings');
     await a.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].close());

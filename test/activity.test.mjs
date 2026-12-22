@@ -46,12 +46,14 @@ for(const mode of ['background','linked','login']) {
       const token=permission.setAccess(config,granted);
       permission.store(config,'paused.json',paused);
       permission.store(config,'recording.json',{mode,stopped});
+      permission.store(config,'tray.json',{closeAction:'tray'});
       deps.command=async action=>{commands.push(action);return 'linked';};
       const result=await component.onboard(dir,'upgrade','file',deps);
       const active=granted && !paused && !stopped;
       assert.equal(result,!active?'inactive':mode==='background'?'existing':'linked');
       assert.deepEqual(commands,!active?['query']:mode==='background'?['query',mode,'start']:['query',mode]);
       assert.equal(permission.access(config,dir),token);
+      assert.equal(JSON.parse(readFileSync(join(config,'tray.json'))).closeAction,'tray');
       assert.deepEqual(JSON.parse(readFileSync(join(config,'recording.json'))),{mode,stopped});
       assert.equal(JSON.parse(readFileSync(join(config,'paused.json'))),paused);
     });
@@ -76,7 +78,7 @@ test('交互安装默认仅后台记录，直接启动官方采集任务',async 
   assert.equal(await component.onboard(dir,'install','verified',deps),'existing');
   assert.deepEqual(commands,['query','background','start']);
   assert.deepEqual(JSON.parse(readFileSync(join(config,'recording.json'))),{mode:'background',stopped:false});
-  assert.deepEqual(JSON.parse(readFileSync(join(config,'tray.json'))),{retain:false,sample:false});
+  assert.deepEqual(JSON.parse(readFileSync(join(config,'tray.json'))),{sample:false});
   const [file,args,entry]=deps.calls;
   assert.equal(file,'verified');
   assert.ok(args.includes('/CURRENTUSER') && args.includes('/VERYSILENT'));

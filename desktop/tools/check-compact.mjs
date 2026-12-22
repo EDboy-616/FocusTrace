@@ -79,7 +79,8 @@ try {
   await page.evaluate(()=>document.querySelector('input[name="theme"][value="system"]').click());
   await page.click('#settingsButton');
   await page.click('#backgroundTab');
-  await page.evaluate(()=>timeTrace.desktop.update({view:'d',theme:'light',motion:'normal',skin:'auto',font:'normal',estimates:false,retain:true,memory:'low',system:true}));
+  await page.evaluate(()=>timeTrace.desktop.closeBehavior('tray'));
+  await page.evaluate(()=>timeTrace.desktop.update({view:'d',theme:'light',motion:'normal',skin:'auto',font:'normal',estimates:false,memory:'low',system:true}));
   await page.click('#closeSettings');
   await wait(140);
   await a.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].close());

@@ -104,7 +104,7 @@ async function onboard(profile, action, file, deps = defaults) {
   const policy = saved || recording.migrate(tray,login,!old && action !== 'upgrade');
   if (login === 'disabled') policy.stopped=true;
   tray.sample = false;
-  tray.retain = policy.mode !== 'background';
+  delete tray.retain;
   delete tray.exitMode;
   store(config,'tray.json',tray);
   const paused = get('paused.json') ?? tray.paused;
