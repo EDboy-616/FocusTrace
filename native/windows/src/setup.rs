@@ -113,6 +113,9 @@ impl Plan {
                 .creation_flags(CREATE_NO_WINDOW)
                 .status()
                 .map_err(|_| "无法运行安装程序，请检查安装包。")?;
+            if status.code() == Some(31) {
+                return Err("无法创建快捷方式。请检查桌面和开始菜单的写入权限，然后重试。".into());
+            }
             if !status.success() || !exe.is_file() {
                 return Err("程序文件安装失败，请检查磁盘空间或文件占用。".into());
             }

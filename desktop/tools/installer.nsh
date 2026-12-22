@@ -23,7 +23,30 @@
   AutoCloseWindow true
 !macroend
 
+; electron-builder 的 KeepShortcuts 可能留下旧目标或缺失的入口。
+; 复用标准卸载器登记的两个路径，保持单一的 Windows 应用标识。
+!macro ftRefreshShortcut link
+  StrCpy $8 0x00002000
+  ${IfNot} ${FileExists} "${link}"
+    StrCpy $8 0x00000002
+  ${EndIf}
+  ${If} $keepShortcuts == "true"
+  ${OrIf} $8 == 0x00000002
+    ClearErrors
+    CreateShortCut "${link}" "$appExe" "" "$appExe" 0 "" "" "${APP_DESCRIPTION}"
+    ${If} ${Errors}
+      SetErrorLevel 31
+      Quit
+    ${EndIf}
+    WinShell::SetLnkAUMI "${link}" "${APP_ID}"
+  ${EndIf}
+  System::Call 'shell32::SHChangeNotify(i r8, i 0x0005, w "${link}", p 0)'
+!macroend
+
 !macro customInstall
+  SetOutPath "$INSTDIR"
+  !insertmacro ftRefreshShortcut "$newStartMenuLink"
+  !insertmacro ftRefreshShortcut "$newDesktopLink"
   ; v0.7 的卸载器会在升级期间删除自有启动项，仅恢复升级前精确匹配的值。
   StrCmp $ftRestore "" ftContinue
   ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "FocusTrace"

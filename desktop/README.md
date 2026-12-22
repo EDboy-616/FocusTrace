@@ -1,6 +1,10 @@
-# FocusTrace Windows 桌面版 v0.9.2
+# FocusTrace Windows 桌面版 v0.9.3
 
 当前为 dev 分支未签名的 Windows x64 候选版。运行不要求另装 Node.js、PowerShell 或编译工具。详见[安装与验收](../docs/FocusTrace-v0.9.1-安装与验收.md)。
+
+## 桌面与开始菜单
+
+安装后可在开始菜单搜索 **Focus**，也可双击桌面的 **FocusTrace**。两个入口使用相同的应用图标与 Windows 应用标识，都指向外层主程序。重新运行安装包可以补建缺失的图标、修复旧目标。普通启动不会重复创建图标。卸载时移除两个入口。
 
 ## 设置与导航
 
@@ -44,7 +48,7 @@
 
 ## 构建说明
 
-在仓库根目录设置 `$env:TIMETRACE_STAGE = '1'` 后构建，安装包位于 `desktop/dist/candidate/v0.9.2/installer/FocusTrace-Setup-0.9.2-win-x64.exe`。
+在仓库根目录设置 `$env:TIMETRACE_STAGE = '1'` 后构建，安装包位于 `desktop/dist/candidate/v0.9.3/installer/FocusTrace-Setup-0.9.3-win-x64.exe`。
 
 `npm --prefix desktop run pack:installer` 使用安装器文件 `desktop/dist/upstream/activitywatch-v0.14.5-windows-x86_64-setup.exe`。首次缺少文件会从官方发行地址下载。离线构建可预先放置原文件。打包和补安装前均校验 [固定 SHA-256](workers/component.cjs)。安装版附带 [上游来源与公告](tools/ActivityWatch.txt) 及 [MPL 2.0](tools/LICENSE.ActivityWatch.txt)。本机服务仅通过回环 GET 读取。
 
@@ -91,6 +95,8 @@ npm --prefix desktop run check:displays
 npm --prefix desktop run check:dpi
 npm --prefix desktop run check:window
 npm --prefix desktop run check:close
+# 先生成安装包，再在隔离目录中测试两个入口和升级修复
+npm --prefix desktop run check:shortcuts
 npm --prefix desktop run check:tray
 npm --prefix desktop run check:pop
 npm --prefix desktop run check:pickers
@@ -101,7 +107,7 @@ $env:NODE_PATH = (Resolve-Path desktop/node_modules).Path
 node scripts/check-window.mjs
 ```
 
-- `pack` 会先构建 Rust 发布版，再打包 Electron（`TIMETRACE_STAGE=1` 时输出到 `desktop/dist/candidate`）。已有同一源码的发布版时可用 `pack -- --prebuilt`。如需在长测期间另建候选包，把 `TIMETRACE_STAGE` 设为 `1`，对应原型测试和构建改用 `desktop/dist/candidate`。`pack:installer` 会运行 Rust 构建、Electron 目录打包和 NSIS 两步构建，生成 `desktop/dist/candidate/v0.9.2/installer/FocusTrace-Setup-0.9.2-win-x64.exe`（可加 `-- --prebuilt` 跳过 cargo）；请勿覆盖正在运行的程序。
+- `pack` 会先构建 Rust 发布版，再打包 Electron（`TIMETRACE_STAGE=1` 时输出到 `desktop/dist/candidate`）。已有同一源码的发布版时可用 `pack -- --prebuilt`。如需在长测期间另建候选包，把 `TIMETRACE_STAGE` 设为 `1`，对应原型测试和构建改用 `desktop/dist/candidate`。`pack:installer` 会运行 Rust 构建、Electron 目录打包和 NSIS 两步构建，生成 `desktop/dist/candidate/v0.9.3/installer/FocusTrace-Setup-0.9.3-win-x64.exe`（可加 `-- --prebuilt` 跳过 cargo）；请勿覆盖正在运行的程序。
 - `check:native`、`check:fresh`、`check:handoff` 走顶层 Rust 程序。`-LocalData` 为合成库。内存采样使用 Windows 11 x64 的私有工作集计数器。运行界面测试时尽量避免其他窗口抢焦点。
 - `check:visual` 需要保留 v0.4.0 的对照包，检查两版界面和动效（v0.5.2 起在 150% 屏上旧版速览尺寸为 340 × 302 DIP，脚本改为核对新版速览为 336 × 296 DIP，并忽略速览左上角新增的 C2 标识区域）。v0.5.3 起截图前会临时关闭速览页的指针事件并合成移动一次鼠标，清掉真实系统光标停在卡片上产生的悬停底色，避免与旧版逐像素对照时误报。其他窗口脚本使用隔离的 Electron 入口核对现有功能。`npm --prefix desktop start` 只用于单独调试 Electron。网页布局脚本依赖 Playwright，缺少 Chromium 时可用 `desktop/node_modules/.bin/playwright.cmd install chromium`。
 - 安装版使用独立的 `%LOCALAPPDATA%\FocusTrace\`。旧安装版与原型目录只用于迁移。开发与自动化测试使用隔离目录。包内[资源清单](main/assets.cjs)和[构建配置](tools/pack.cjs)不包含数据库、个人设置、截图、报告。官方 ActivityWatch 安装器仅随完整安装包提供。
