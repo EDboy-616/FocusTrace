@@ -1,6 +1,21 @@
-# FocusTrace Windows 桌面版 v0.9.4
+# FocusTrace Windows 桌面版 v0.9.5 正式版
 
-[下载 Windows x64 正式版](https://github.com/EDboy-616/FocusTrace/releases/tag/v0.9.4)。安装包未签名。运行不要求另装 Node.js、PowerShell 或编译工具。详见[本次更新与验收](../docs/FocusTrace-v0.9.4-更新说明.md)。
+[下载 Windows x64 正式版](https://github.com/EDboy-616/FocusTrace/releases/tag/v0.9.5)。安装包未签名。运行不要求另装 Node.js、PowerShell 或编译工具。详见[本次更新与验收](../docs/FocusTrace-v0.9.5-更新说明.md)。
+
+## 检查更新
+
+v0.9.4 及更早版本需要从 [GitHub Releases](https://github.com/EDboy-616/FocusTrace/releases) 手动升级一次。可先在「设置 → 存储」创建备份，再直接运行新安装包，无需卸载。
+
+从 v0.9.5 开始，Windows x64 安装版在主窗口可见时默认每隔 24 小时检查一次正式版。有新版时，设置齿轮和「关于」会显示圆点。在「设置 → 关于」可以关闭自动检查，也可以随时点「检查更新」。检查会连接 GitHub，GitHub 能看到请求来源 IP。软件不会发送活动记录、窗口标题、诊断信息或用户标识。仅运行托盘时不会为检查更新唤起界面。
+
+点「下载最新版」后显示进度，可以取消。下载完成后点「重启并更新」，安装器会等待原程序退出，覆盖程序文件并打开新版。只重启 FocusTrace。更新入口不运行 ActivityWatch 安装或修复流程。如果下载后完全退出应用，下次打开时需要联网重新获取校验值，已有文件通过校验即可复用。无法连接 GitHub 时仍可使用本机记录。
+
+### 发布新的 Windows 版本
+
+1. 提高 `desktop/package.json` 和锁文件根包版本，同步 Rust 的 `Cargo.toml`、`Cargo.lock`、`app.rc` 及 `desktop/tools/ActivityWatch.txt`。按下方构建说明生成完整安装包。
+2. 使用递增的三段版本标签，例如 `v0.9.6`。在 GitHub Release 草稿中上传 `FocusTrace-Setup-0.9.6-win-x64.exe` 和配套的 `.exe.sha256`，确认文件名与版本一致后发布为最新正式版。同一标签下替换附件不会触发升级。
+3. 核对 [最新正式版接口](https://api.github.com/repos/EDboy-616/FocusTrace/releases/latest) 的标签、附件大小和 `digest`。客户端只接受已上传的对应 Windows x64 安装包，下载后和启动安装前分别校验大小和 SHA-256。缺少摘要时只提供手动发布页入口。摘要来自同一 GitHub 仓库，无法独立验证发布者身份。当前包尚未做 Windows 代码签名。
+4. `node --test test/updates.test.mjs` 运行离线测试。编译 Rust release 后，执行 `node desktop/tools/check-updates.mjs` 验证设置、模拟下载、NSIS 参数、临时替换和重启。正式分发前在隔离 Windows 环境验证相邻两版的实际覆盖、单实例、偏好与记录保留。
 
 ## 桌面与开始菜单
 
@@ -48,7 +63,7 @@
 
 ## 构建说明
 
-安装依赖后，在仓库根目录用 PowerShell 7 执行 `$env:TIMETRACE_STAGE = $null`，再运行 `npm --prefix desktop run pack:installer`。正式安装包位于 `desktop/dist/v0.9.4/installer/FocusTrace-Setup-0.9.4-win-x64.exe`。发布前用 `Get-FileHash -Algorithm SHA256` 核对同目录的 `.exe.sha256`。下文测试命令设置 `$env:TIMETRACE_STAGE = '1'`，候选包单独输出到 `desktop/dist/candidate/`。
+安装依赖后，在仓库根目录用 PowerShell 7 执行 `$env:TIMETRACE_STAGE = $null`，再运行 `npm --prefix desktop run pack:installer`。正式安装包位于 `desktop/dist/v0.9.5/installer/FocusTrace-Setup-0.9.5-win-x64.exe`。发布前用 `Get-FileHash -Algorithm SHA256` 核对同目录的 `.exe.sha256`。下文测试命令设置 `$env:TIMETRACE_STAGE = '1'`，候选包单独输出到 `desktop/dist/candidate/`。
 
 `npm --prefix desktop run pack:installer` 使用安装器文件 `desktop/dist/upstream/activitywatch-v0.14.5-windows-x86_64-setup.exe`。首次缺少文件会从官方发行地址下载。离线构建可预先放置原文件。打包和补安装前均校验 [固定 SHA-256](workers/component.cjs)。安装版附带 [上游来源与公告](tools/ActivityWatch.txt) 及 [MPL 2.0](tools/LICENSE.ActivityWatch.txt)。本机服务仅通过回环 GET 读取。
 
@@ -107,7 +122,7 @@ $env:NODE_PATH = (Resolve-Path desktop/node_modules).Path
 node scripts/check-window.mjs
 ```
 
-- `pack` 会先构建 Rust 发布版，再打包 Electron（`TIMETRACE_STAGE=1` 时输出到 `desktop/dist/candidate`）。已有同一源码的发布版时可用 `pack -- --prebuilt`。如需在长测期间另建候选包，把 `TIMETRACE_STAGE` 设为 `1`，对应原型测试和构建改用 `desktop/dist/candidate`。`pack:installer` 会运行 Rust 构建、Electron 目录打包和 NSIS 两步构建，生成 `desktop/dist/candidate/v0.9.4/installer/FocusTrace-Setup-0.9.4-win-x64.exe`（可加 `-- --prebuilt` 跳过 cargo）；请勿覆盖正在运行的程序。
+- `pack` 会先构建 Rust 发布版，再打包 Electron（`TIMETRACE_STAGE=1` 时输出到 `desktop/dist/candidate`）。已有同一源码的发布版时可用 `pack -- --prebuilt`。如需在长测期间另建候选包，把 `TIMETRACE_STAGE` 设为 `1`，对应原型测试和构建改用 `desktop/dist/candidate`。`pack:installer` 会运行 Rust 构建、Electron 目录打包和 NSIS 两步构建，生成 `desktop/dist/candidate/v0.9.5/installer/FocusTrace-Setup-0.9.5-win-x64.exe`（可加 `-- --prebuilt` 跳过 cargo）；请勿覆盖正在运行的程序。
 - `check:native`、`check:fresh`、`check:handoff` 走顶层 Rust 程序。`-LocalData` 为合成库。内存采样使用 Windows 11 x64 的私有工作集计数器。运行界面测试时尽量避免其他窗口抢焦点。
 - `check:visual` 需要保留 v0.4.0 的对照包，检查两版界面和动效（v0.5.2 起在 150% 屏上旧版速览尺寸为 340 × 302 DIP，脚本改为核对新版速览为 336 × 296 DIP，并忽略速览左上角新增的 C2 标识区域）。v0.5.3 起截图前会临时关闭速览页的指针事件并合成移动一次鼠标，清掉真实系统光标停在卡片上产生的悬停底色，避免与旧版逐像素对照时误报。其他窗口脚本使用隔离的 Electron 入口核对现有功能。`npm --prefix desktop start` 只用于单独调试 Electron。网页布局脚本依赖 Playwright，缺少 Chromium 时可用 `desktop/node_modules/.bin/playwright.cmd install chromium`。
 - 安装版使用独立的 `%LOCALAPPDATA%\FocusTrace\`。旧安装版与原型目录只用于迁移。开发与自动化测试使用隔离目录。包内[资源清单](main/assets.cjs)和[构建配置](tools/pack.cjs)不包含数据库、个人设置、截图、报告。官方 ActivityWatch 安装器仅随完整安装包提供。

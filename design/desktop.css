@@ -213,6 +213,19 @@ body:has(#settings[open]) > header { app-region:no-drag; }
 #settings .product .word { width:9.2rem; height:auto; display:block; flex:none; }
 #settings .productName { display:flex; flex-wrap:wrap; gap:0.35rem 0.65rem; align-items:center; justify-content:center; }
 #settings .product #version { font-size:var(--caption); }
+#settingsButton[data-update], #aboutTab[data-update] { position:relative; }
+#settingsButton[data-update]::after, #aboutTab[data-update]::after {
+  content:""; position:absolute; top:4px; right:4px; width:8px; height:8px;
+  background:var(--accent); border-radius:50%; box-shadow:0 0 0 2px var(--bg);
+}
+#settings #updateProgress { width:100%; height:6px; accent-color:var(--accent); }
+#settings #updateAction:is([data-action=download],[data-action=install]):enabled {
+  color:var(--bg); background:var(--accent); border-color:transparent;
+}
+#settings #releaseLabel + .settingActions { justify-content:flex-end; }
+@container settings (max-width:26rem) {
+  #settings .option:has(#releaseLabel) { grid-template-columns:auto minmax(0,1fr); }
+}
 #settings :is(#dbPath,#diagnostics,.option > span) { overflow-wrap:anywhere; }
 #settings #diagnostics { white-space:pre-line; }
 #settings .serviceMessage { padding-top:0.3rem; }

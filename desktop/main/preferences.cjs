@@ -5,7 +5,7 @@ const { layout, place } = require('./layout.cjs');
 const { databaseFile } = require('../workers/storage.cjs');
 const { isBackupName } = require('../workers/protect.cjs');
 
-module.exports = function preferences({ profile, data, contract, testing, restored, loginItem }) {
+module.exports = function preferences({ profile, data, contract, testing, restored, loginItem, updates }) {
   const { ok, error } = contract;
   const backups = join(profile,'backups');
   async function directory(path) {
@@ -24,6 +24,14 @@ module.exports = function preferences({ profile, data, contract, testing, restor
   }
   // No arbitrary paths, commands, URLs or clipboard content from the renderer.
   return async (win, action, arg, demo) => {
+    if (typeof action === 'string' && action.startsWith('update-')) {
+      if (!updates || demo) return error('UNAVAILABLE');
+      const task = action.slice(7);
+      if (task === 'automatic' ? typeof arg !== 'boolean' :
+          arg !== undefined || !['state','due','check','download','cancel','install'].includes(task))
+        return error('INVALID_ARGUMENT');
+      return ok(await updates.run(task,arg));
+    }
     const display = screen.getDisplayMatching(win.getBounds());
     const version = app.getVersion();
     const health = !demo && data?.health();

@@ -190,12 +190,23 @@ if (!app.requestSingleInstanceLock()) {
         listeners.push(() => powerMonitor.removeListener(event,handler));
       }
     }
-    const preferences = require('./preferences.cjs')({profile, data, contract, testing,
+    const installed = platform === 'win32' && process.arch === 'x64' && app.isPackaged &&
+      !testing && !hasSample && process.execPath.toLowerCase() ===
+        join(process.env.LOCALAPPDATA,'Programs','FocusTrace','win-unpacked','FocusTrace.exe').toLowerCase();
+    const updates = installed ? require('./updates.cjs').createUpdates({
+      profile, current:app.getVersion(),
+      notify:state=>{
+        if (main && !main.isDestroyed() && !main.webContents.isDestroyed())
+          main.webContents.send('window.navigate',{page:'update',state});
+      },
+    }) : null;
+    const preferences = require('./preferences.cjs')({profile, data, contract, testing, updates,
       restored: () => managedRecording ? tray?.refreshDay(true) : tray?.completed() });
     require('../ipc/index.cjs')(contract, () => main, openMain, data, tray, preferences, managedRecording);
     app.on('before-quit', event => {
       if (quitting) return;
       quitting = true;
+      updates?.close();
       for (const remove of listeners) remove();
       tray?.close();
       if (data) {
@@ -205,7 +216,7 @@ if (!app.requestSingleInstanceLock()) {
     });
     for (const event of ['display-added','display-removed','display-metrics-changed'])
       screen.on(event, screensChanged);
-    if (resident) resident.ready({...tray.actions, system});
+    if (resident) resident.ready({...tray.actions, system, busy:()=>updates?.busy() || tray.actions.busy()});
     else if (benchmark) await require('./bench.cjs')(openMain, profile);
     else if (testing && sampleOnly && process.env.TIMETRACE_IDLE_BENCH === '1')
       await require('./bench.cjs').resident(openMain,profile);

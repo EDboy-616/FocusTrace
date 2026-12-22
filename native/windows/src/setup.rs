@@ -40,18 +40,23 @@ fn check_dir(path: &Path) -> Outcome {
 }
 
 impl Plan {
-    fn inspect(silent: bool) -> Result<Self, String> {
+    fn inspect(silent: bool, update: bool) -> Result<Self, String> {
         let local = PathBuf::from(env::var_os("LOCALAPPDATA").ok_or("未找到当前用户目录")?);
         if !local.starts_with(r"C:\") {
             return Err("FocusTrace 只能安装在 C 盘。".into());
         }
-        for dir in [
-            r"Programs\FocusTrace",
-            r"Programs\ActivityWatch",
-            "FocusTrace",
-        ] {
+        for dir in [r"Programs\FocusTrace", "FocusTrace"] {
             check_dir(&local.join(dir))?;
         }
+        if update {
+            return Ok(Self {
+                local,
+                upgrade: true,
+                existing: false,
+                silent,
+            });
+        }
+        check_dir(&local.join(r"Programs\ActivityWatch"))?;
         let upgrade = [
             r"FocusTrace\config\access.json",
             r"FocusTrace\config\tray.json",
@@ -96,6 +101,34 @@ impl Plan {
         }
         Ok(String::from_utf8_lossy(&output.stdout).trim().to_string())
     }
+    fn replace_files(&self) -> Outcome {
+        let engine = env::current_exe()
+            .map_err(|_| "没有找到安装程序")?
+            .with_file_name("engine.exe");
+        let status = Command::new(engine)
+            .arg("/S")
+            .arg("/currentuser")
+            .creation_flags(CREATE_NO_WINDOW)
+            .status()
+            .map_err(|_| "无法运行安装程序，请检查安装包。")?;
+        if status.code() == Some(31) {
+            return Err("无法创建快捷方式。请检查桌面和开始菜单的写入权限，然后重试。".into());
+        }
+        if !status.success() || !self.dir().join("FocusTrace.exe").is_file() {
+            return Err("程序文件安装失败，请检查磁盘空间或文件占用。".into());
+        }
+        Ok(())
+    }
+    // An in-app update never onboards, repairs components or changes recording policy.
+    fn update(&self) -> Outcome {
+        if !self.dir().join("FocusTrace.exe").is_file()
+            || !self.local.join(r"FocusTrace\config\setup.json").is_file()
+        {
+            return Err("未找到已安装的 FocusTrace，请从发布页下载并手动安装。".into());
+        }
+        self.replace_files()?;
+        self.open()
+    }
     fn install(&self, from: usize, tx: &Sender<Event>) -> Outcome {
         let dir = self.dir();
         let exe = dir.join("FocusTrace.exe");
@@ -104,21 +137,7 @@ impl Plan {
         };
         if from <= 1 {
             stage(1);
-            let engine = env::current_exe()
-                .map_err(|_| "没有找到安装程序")?
-                .with_file_name("engine.exe");
-            let mut setup = Command::new(engine);
-            setup.arg("/S").arg("/currentuser");
-            let status = setup
-                .creation_flags(CREATE_NO_WINDOW)
-                .status()
-                .map_err(|_| "无法运行安装程序，请检查安装包。")?;
-            if status.code() == Some(31) {
-                return Err("无法创建快捷方式。请检查桌面和开始菜单的写入权限，然后重试。".into());
-            }
-            if !status.success() || !exe.is_file() {
-                return Err("程序文件安装失败，请检查磁盘空间或文件占用。".into());
-            }
+            self.replace_files()?;
         }
         if from <= 2 {
             stage(2);
@@ -178,7 +197,9 @@ impl Plan {
 }
 
 pub fn run() -> i32 {
-    let silent = env::args().nth(2).as_deref() == Some("silent");
+    let mode = env::args().nth(2);
+    let silent = mode.as_deref() == Some("silent");
+    let update = mode.as_deref() == Some("update");
     let lock = unsafe {
         CreateMutexW(
             std::ptr::null(),
@@ -192,8 +213,10 @@ pub fn run() -> i32 {
         }
         return 1618;
     }
-    let result = Plan::inspect(silent).and_then(|plan| {
-        if silent {
+    let result = Plan::inspect(silent, update).and_then(|plan| {
+        if update {
+            plan.update().map(|_| 0)
+        } else if silent {
             plan.install(1, &mpsc::channel().0).map(|_| 0)
         } else {
             window::show(plan)

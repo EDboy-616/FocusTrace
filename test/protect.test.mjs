@@ -19,21 +19,25 @@ async function makeProfile(root, name = 'profile') {
   const file = join(profile, 'data/events.db');
   const db = openDb(file);
   const now = Date.now();
-  const anchor = new Date();
-  anchor.setHours(10, 0, 0, 0);
+  const anchor = new Date(now);
+  // 固定在最近一次本地 00:10，使第三段始终跨过午夜，凌晨执行也能覆盖两个日期。
+  anchor.setHours(0, 10, 0, 0);
+  if (anchor.getTime() > now) anchor.setDate(anchor.getDate() - 1);
+  const cutoff = anchor.getTime();
   anchor.setDate(anchor.getDate() - 1);
+  anchor.setHours(10, 0, 0, 0);
   const t = anchor.getTime();
   const windows = [
     { id: 1, s: t, e: t + 3600000, data: { app: 'explorer.exe', title: 'Docs' } },
     { id: 2, s: t + 3600000, e: t + 5400000, data: { app: 'msedge.exe', title: 'News' } },
-    { id: 3, s: now - 1200000, e: now - 300000, data: { app: 'node.exe', title: 'Term' } },
+    { id: 3, s: cutoff - 1200000, e: cutoff - 300000, data: { app: 'node.exe', title: 'Term' } },
   ];
   const activity = {
     windows,
     samples: windows,
     states: [
       { s: t, e: t + 5400000, data: { status: 'not-afk' } },
-      { s: now - 1500000, e: now, data: { status: 'not-afk' } },
+      { s: cutoff - 1500000, e: cutoff, data: { status: 'not-afk' } },
     ],
     through: now,
   };

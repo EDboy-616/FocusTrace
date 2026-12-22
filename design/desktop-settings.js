@@ -99,9 +99,19 @@
       <div class="productName"><div class="lockup" role="img" aria-label="FocusTrace">${$('#identity').innerHTML}</div>
         <span id="version"></span></div>
     </div>
+    <section id="softwareUpdate" hidden>
+      <div class="option"><span><strong id="updateTitle">版本更新</strong>
+        <small id="updateStatus" role="status"></small></span>
+        <button class="settingAction" id="updateAction">检查更新</button></div>
+      <progress id="updateProgress" aria-label="下载进度" max="100" hidden></progress>
+      <label class="option"><span>自动检查更新<small>打开主窗口时每天检查一次 GitHub，不会自动下载。</small></span>
+        <input type="checkbox" role="switch" id="autoUpdate"></label>
+    </section>
+    <div class="option"><span id="releaseLabel">版本更新</span>
+      <div class="settingActions"><button class="settingAction" id="checkAgain" hidden>检查更新</button>
+        <button class="settingAction" id="updates">查看发布页 ↗</button></div></div>
+    <div class="serviceMessage" role="status" id="aboutMessage"></div>
     <div class="option"><span>使用入门</span><button class="settingAction" id="replayGuide">重看引导</button></div>
-    <div class="option"><span>版本更新</span>
-      <button class="settingAction" id="updates">查看发布页 ↗</button></div>
     <section><div class="serviceGroup"><h3>开源许可与组件</h3></div>
       <p class="settingNote">FocusTrace · MIT · © 2026 EDboy-616<br>ActivityWatch 0.14.5 · MPL 2.0</p>
     </section>
@@ -109,8 +119,7 @@
       <div class="option"><span><small id="diagnostics"></small></span>
         <button class="settingAction" id="copyDiagnostic" title="仅复制版本、显示环境与连接状态">复制信息</button></div>
       <div class="serviceMessage" role="status" id="copyMessage"></div>
-    </section>
-    <div class="serviceMessage" role="status" id="aboutMessage"></div>`;
+    </section>`;
 
   const request = (action, arg) => api.preferences(action, arg).catch(()=>({ok:false}));
   const backupTime = iso => {
@@ -218,6 +227,72 @@
     $('#version').textContent = 'v'+result.data.version;
     $('#diagnostics').textContent = result.data.diagnostics;
   };
+  async function setupUpdates() {
+    const initial = await request('update-state');
+    if (!initial.ok) return;
+    const gear = $('#settingsButton'), about = $('#aboutTab'), title = gear.title;
+    const button = $('#updateAction'), automatic = $('#autoUpdate'), progress = $('#updateProgress');
+    $('#softwareUpdate').hidden = false;
+    $('#releaseLabel').textContent = 'GitHub';
+    const errors = {
+      checkFailed:'暂时无法连接 GitHub，请稍后重试。',
+      missing:'暂未找到可校验的 Windows 安装包，请稍后重试。',
+      downloadFailed:'下载失败，请检查网络和可用空间。',
+      checksum:'安装包校验失败，已阻止安装。请重新下载。',
+      installFailed:'未能完成更新，请从发布页手动安装。',
+      storage:'无法读写更新目录，请检查磁盘和权限。',
+    };
+    function render(state) {
+      const {version,phase,percent,size,checked} = state;
+      const pending = ['checking','verifying','installing','storage'].includes(phase);
+      const downloading = phase === 'downloading', ready = phase === 'ready';
+      const canDownload = version && !['checkFailed','missing','installFailed','storage'].includes(phase);
+      const hint = version ? '，发现新版本 v'+version : '';
+      for (const el of [gear,about]) {
+        el.toggleAttribute('data-update',!!version);
+        el.setAttribute('aria-label',(el === gear ? '设置' : '关于与诊断')+hint);
+      }
+      gear.title = title+hint;
+      about.title = '关于与诊断'+hint;
+      $('#updateTitle').textContent = version ? '发现新版本 v'+version : '版本更新';
+      $('#updateStatus').textContent = errors[phase] || ({
+        idle:'检查 GitHub 上的最新正式版。',
+        checking:'正在检查更新…',
+        current:'已是最新版本 · '+backupTime(checked),
+        available:'Windows x64 · '+Math.ceil(size/1048576)+' MB',
+        cached:'已下载，联网校验后即可重启更新。',
+        downloading:'正在下载 '+percent+'% · '+Math.ceil(size/1048576)+' MB',
+        verifying:'正在校验安装包…',
+        ready:'校验通过。将重启 FocusTrace，保留记录和设置。',
+        installing:'正在更新，完成后会自动打开 FocusTrace。',
+      })[phase];
+      automatic.checked = state.automatic;
+      automatic.disabled = pending || downloading;
+      progress.hidden = !downloading;
+      progress.value = percent || 0;
+      button.disabled = pending;
+      button.dataset.action = downloading ? 'cancel' : ready ? 'install' : canDownload ? 'download' : 'check';
+      button.textContent = downloading ? '取消下载' : ready ? '重启并更新' : phase === 'cached' ? '校验安装包' :
+        phase === 'installing' ? '正在更新' : phase === 'verifying' ? '校验中' : phase === 'checking' ? '检查中' :
+        canDownload ? '下载最新版' : '检查更新';
+      $('#checkAgain').hidden = !canDownload || pending || downloading;
+    }
+    async function run(action,value) {
+      const result = await request('update-'+action,value);
+      if (result.ok) render(result.data);
+      else $('#updateStatus').textContent = '操作未完成，请稍后重试。';
+    }
+    render(initial.data);
+    button.onclick = ()=>run(button.dataset.action);
+    $('#checkAgain').onclick = ()=>run('check');
+    automatic.onchange = ()=>run('automatic',automatic.checked);
+    const stop = api.listen(({page,state})=>{ if (page === 'update') render(state); });
+    const due = ()=>{ if (!document.hidden) run('due'); };
+    setTimeout(due,5000);
+    const timer = setInterval(due,3600000);
+    document.addEventListener('visibilitychange',due);
+    window.addEventListener('pagehide',()=>{ clearInterval(timer); stop(); },{once:true});
+  }
   create.onclick = async () => {
     if (busy || sample) return;
     const result = await runBackup('backup', '正在创建并校验备份…');
@@ -278,6 +353,7 @@
     el.setAttribute('aria-keyshortcuts',(api.macOS ? 'Meta+' : 'Control+')+key);
     el.title = el.textContent.trim()+(api.macOS ? '  ⌘' : '  Ctrl+')+key;
   });
+  if (!api.macOS && !sample) setupUpdates();
   document.addEventListener('keydown', e => {
     const modifier = api.macOS ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
     if (!modifier || e.altKey || e.shiftKey || e.defaultPrevented || e.isComposing ||

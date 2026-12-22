@@ -11,7 +11,7 @@ function createManifest({platform, arch, purpose}) {
   const windows = platform === 'win32';
   const modules = {
     main: ['index','platform','monitor','layout','assets','bench',
-      ...(windows ? ['resident','window-plan','native-qa'] : []),
+      ...(windows ? ['resident','window-plan','native-qa','updates'] : []),
       'data','tray','position','material','preferences'],
     ipc: ['index'], preload: ['index','quick'],
     workers: ['data','storage','protect','summary-cache',...(windows ? ['pulse'] : []),'access',

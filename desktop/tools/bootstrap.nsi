@@ -19,6 +19,12 @@ Function .onInit
   StrCpy $mode "silent"
   ; NSIS consumes /D= before .onInit. Inspect the original command line instead.
   System::Call 'kernel32::GetCommandLineW() w.r0'
+  StrCmp $mode "silent" 0 normalSetup
+  ClearErrors
+  ${GetOptions} $0 "/FTUPDATE" $1
+  IfErrors normalSetup
+  StrCpy $mode "update"
+  normalSetup:
   ClearErrors
   ${GetOptions} $0 "/D=" $1
   IfErrors +4

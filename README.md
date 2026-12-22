@@ -8,13 +8,15 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/EDboy-616/FocusTrace/releases/download/v0.9.4/FocusTrace-Setup-0.9.4-win-x64.exe"><img src="docs/images/download.svg" alt="下载 FocusTrace v0.9.4 正式版，Windows x64" width="142"></a>
+  <a href="https://github.com/EDboy-616/FocusTrace/releases/download/v0.9.5/FocusTrace-Setup-0.9.5-win-x64.exe"><img src="docs/images/download.svg" alt="下载 FocusTrace v0.9.5 正式版，Windows x64" width="142"></a>
   <a href="https://edboy-616.github.io/FocusTrace/"><img src="docs/images/website.svg" alt="在官网体验示例数据" width="102"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/EDboy-616/FocusTrace/releases/tag/v0.9.4">v0.9.4 正式版</a> &nbsp;·&nbsp; Windows x64 &nbsp;·&nbsp; <a href="LICENSE">MIT 许可</a>
+  <a href="https://github.com/EDboy-616/FocusTrace/releases/tag/v0.9.5">v0.9.5 正式版</a> &nbsp;·&nbsp; Windows x64 &nbsp;·&nbsp; <a href="LICENSE">MIT 许可</a>
 </p>
+
+> **还在用 v0.9.4 或更早版本？** 请手动[下载安装 v0.9.5](https://github.com/EDboy-616/FocusTrace/releases/download/v0.9.5/FocusTrace-Setup-0.9.5-win-x64.exe) 升级一次，无需卸载。以后打开「设置 → 关于」就能直接下载并安装新版。[查看更新说明](docs/FocusTrace-v0.9.5-更新说明.md)
 
 [![深色星轨视图。全天用时 4 小时 36 分，其中 Microsoft Edge 共使用 3 次，合计 1 小时 18 分。](docs/images/orbit.png)](docs/images/orbit.png)
 
@@ -39,15 +41,17 @@
 
 想先试试手感？[打开官网](https://edboy-616.github.io/FocusTrace/)，点击「在线体验」。演示只用示例数据，不读取你的电脑记录。
 
-1. **下载安装包。** [Windows x64 正式版](https://github.com/EDboy-616/FocusTrace/releases/download/v0.9.4/FocusTrace-Setup-0.9.4-win-x64.exe) 尚未签名，Windows 可能提示未知发布者。可下载 [SHA-256 校验文件](https://github.com/EDboy-616/FocusTrace/releases/download/v0.9.4/FocusTrace-Setup-0.9.4-win-x64.exe.sha256) 核对安装包。
+1. **下载安装包。** [Windows x64 正式版](https://github.com/EDboy-616/FocusTrace/releases/download/v0.9.5/FocusTrace-Setup-0.9.5-win-x64.exe) 尚未签名，Windows 可能提示未知发布者。可下载 [SHA-256 校验文件](https://github.com/EDboy-616/FocusTrace/releases/download/v0.9.5/FocusTrace-Setup-0.9.5-win-x64.exe.sha256) 核对安装包。
 2. **确认记录范围。** 安装程序会准备官方 [ActivityWatch](https://activitywatch.net/)，或复用已有的兼容实例。授权后，FocusTrace 首次最多读取最近 48 小时的本机活动，包括窗口标题。
 3. **打开 FocusTrace。** 从桌面或开始菜单启动。桌面版只显示本机记录，刚开始使用时可能暂时没有数据。默认每 5 分钟同步一次，也可以右键托盘图标立即同步。
 
-从旧版升级时，可先在「设置 → 存储」创建备份，再运行新版安装包。已有记录和偏好会保留。详见[安装与升级](docs/FocusTrace-v0.9.4-更新说明.md#安装与升级)。
+升级前可在「设置 → 存储」创建备份。直接运行新版安装包会保留已有记录和偏好。
 
 ## 数据与隐私
 
 官方 ActivityWatch 负责记录前台窗口和空闲状态。FocusTrace 通过它的本机 API 只读获取数据，在本机计算用时。后台挂着的应用不会重复计时。
+
+主窗口打开时，FocusTrace 默认每天向 GitHub 检查一次正式版，不上传活动记录或窗口标题。可在「设置 → 关于」关闭自动检查。只有点击「下载最新版」才会下载安装包。
 
 > [!IMPORTANT]
 > **暂停同步后，ActivityWatch 仍会记录。** 默认的「仅后台记录」模式下，退出 FocusTrace 也会继续记录。要停止采集，请在「设置 → 启动」点击「停止记录」。如果你单独启动了 ActivityWatch，还需单独退出它。

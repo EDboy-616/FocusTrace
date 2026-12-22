@@ -61,7 +61,7 @@ for (const [platform,arch] of [['win32','x64'],['darwin','arm64'],['darwin','x64
       const code = files.get(file).toString();
       for (const [,ref] of code.matchAll(/(?:require\(|\bfrom\s+)['"](\.[^'"]+\.[cm]?js)['"]/g)) {
         const path = posix.join(posix.dirname(file),ref);
-        if (platform==='darwin' && ['main/resident.cjs','workers/component.cjs','workers/recording.cjs'].includes(path)) continue;
+        if (platform==='darwin' && ['main/updates.cjs','main/resident.cjs','workers/component.cjs','workers/recording.cjs'].includes(path)) continue;
         if (purpose==='release' && path==='design/sample.js') continue;
         assert.ok(files.has(path),file+' -> '+path);
       }
@@ -77,7 +77,7 @@ test('Windows 保持原助手、许可位置与 QA/正式 HTML 分流，重复�
   const next = createManifest(options);
   assert.deepEqual(first.extraResources.map(f=>f.to),['FocusTrace.ico','Recording.exe','WindowsIcons.exe']);
   assert.deepEqual(first.extraFiles,[{from:'../LICENSE',to:'LICENSE.FocusTrace.txt'}]);
-  for (const path of ['main/resident.cjs','main/native-qa.cjs','main/window-plan.cjs','workers/recording.cjs',
+  for (const path of ['main/updates.cjs','main/resident.cjs','main/native-qa.cjs','main/window-plan.cjs','workers/recording.cjs',
     'workers/migrate.cjs','workers/pulse.cjs','workers/component.cjs','workers/setup.cjs'])
     assert.ok(first.runtime.includes(path));
   first.files.find(g=>g.from==='dist/runtime').filter.length=0;
