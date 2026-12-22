@@ -58,9 +58,9 @@ function film(){
  const v=body.querySelector('video');cleanup=()=>{v.pause();v.removeAttribute('src');v.load()};v.play().catch(()=>{})
 }
 const releases='https://github.com/EDboy-616/FocusTrace/releases/';
-const setup=releases+'download/v0.9.4/FocusTrace-Setup-0.9.4-win-x64.exe';
+const setup=releases+'download/v0.9.5/FocusTrace-Setup-0.9.5-win-x64.exe';
 function download(){
- open('get','下载 Windows 正式版',`<div class="text"><img src="assets/logo-blue.svg" alt="FocusTrace"><h2>Windows 版下载</h2><p>v0.9.4 正式版 · Windows x64 · 198 MB</p><a class="button" href="${setup}" target="_blank" rel="noopener noreferrer">下载安装包 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M12 2v13m-5-5 5 5 5-5M4 16v5h16v-5"/></svg></a><div class="foot"><a href="${releases}latest" target="_blank" rel="noopener noreferrer">最新版本说明 ↗</a><a href="${setup}.sha256" target="_blank" rel="noopener noreferrer">SHA-256 校验文件</a></div><p class="note">安装包尚未签名，Windows 可能提示未知发布者。安装时会准备官方 ActivityWatch。经你同意后，FocusTrace 才会读取本机记录。</p></div>`)
+ open('get','下载 Windows 正式版',`<div class="text"><img src="assets/logo-blue.svg" alt="FocusTrace"><h2>Windows 版下载</h2><p>v0.9.5 正式版 · Windows x64 · 198 MB</p><a class="button" href="${setup}" target="_blank" rel="noopener noreferrer">下载安装包 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M12 2v13m-5-5 5 5 5-5M4 16v5h16v-5"/></svg></a><div class="foot"><a href="${releases}latest" target="_blank" rel="noopener noreferrer">最新版本说明 ↗</a><a href="${setup}.sha256" target="_blank" rel="noopener noreferrer">SHA-256 校验文件</a></div><p class="note"><strong>旧版用户请手动升级一次，无需卸载。</strong>以后可在「设置 → 关于」直接更新。</p><p class="note">安装包尚未签名，Windows 可能提示未知发布者。安装时会准备官方 ActivityWatch。经你同意后，FocusTrace 才会读取本机记录。</p></div>`)
 }
 const names={d:'日轮',a:'潮汐',b:'手札',c:'星轨'};
 function demo(k){
