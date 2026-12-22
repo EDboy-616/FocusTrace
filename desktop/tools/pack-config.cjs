@@ -2,6 +2,7 @@
 const { dirname, resolve } = require('node:path');
 const { rmSync, readFileSync, writeFileSync } = require('node:fs');
 const { createManifest, mainHTML } = require('./pack-manifest.cjs');
+const {product,appId} = require('../main/identity.cjs');
 const desktop = resolve(__dirname,'..');
 const windows = purpose => createManifest({platform:'win32',arch:'x64',purpose});
 
@@ -30,15 +31,15 @@ function prepareCode() {
 function baseConfig(installer = false) {
   const {files,asarUnpack,extraResources,extraFiles} = windows(installer ? 'release' : 'qa');
   return {
-    appId: 'local.focustrace',
-    productName: 'FocusTrace',
-    executableName: 'FocusTrace',
+    appId,
+    productName: product,
+    executableName: product,
     electronDist: dirname(require('electron')),
     npmRebuild: false,
     asar: true,
     asarUnpack, extraResources, extraFiles, files,
     afterPack: async ({ appOutDir }) => rmSync(resolve(appOutDir, 'resources/default_app.asar'), { force: true }),
-    win: { icon: 'icons/focustrace.ico', signExecutable: false },
+    win: { icon: 'icons/hourink.ico', signExecutable: false },
   };
 }
 

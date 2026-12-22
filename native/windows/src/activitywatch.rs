@@ -177,7 +177,7 @@ pub fn run(stop: bool) -> i32 {
     }
 }
 
-// 只管理本次由 FocusTrace 创建的官方 --no-gui 实例，已有实例不加入。
+// 只管理本次由 HourInk 创建的官方 --no-gui 实例，已有实例不加入。
 // 在进程创建时绑定 Windows 作业，避免退出、崩溃或更新留下没有托盘入口的采集进程。
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 use windows_sys::Win32::System::JobObjects::*;

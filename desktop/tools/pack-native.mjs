@@ -11,4 +11,4 @@ const run=(exe,args,cwd)=>execFileSync(exe,args,{cwd,stdio:'inherit',windowsHide
 // --prebuilt allows a release build made with the local offline cargo cache.
 if (!process.argv.includes('--prebuilt')) run('cargo',['build','--release','--locked'],native);
 run(process.execPath,['tools/pack.cjs'],root);
-copyFileSync(join(native,'target/release/timetrace-resident.exe'),join(root,output,'v'+version,'FocusTrace.exe'));
+copyFileSync(join(native,'target/release/timetrace-resident.exe'),join(root,output,'v'+version,'HourInk.exe'));

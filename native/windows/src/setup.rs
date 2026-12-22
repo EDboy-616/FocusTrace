@@ -43,7 +43,7 @@ impl Plan {
     fn inspect(silent: bool, update: bool) -> Result<Self, String> {
         let local = PathBuf::from(env::var_os("LOCALAPPDATA").ok_or("未找到当前用户目录")?);
         if !local.starts_with(r"C:\") {
-            return Err("FocusTrace 只能安装在 C 盘。".into());
+            return Err("HourInk 只能安装在 C 盘。".into());
         }
         for dir in [r"Programs\FocusTrace", "FocusTrace"] {
             check_dir(&local.join(dir))?;
@@ -81,7 +81,7 @@ impl Plan {
     }
     fn worker(&self, action: &str) -> Result<String, String> {
         let ui = self.dir().join("win-unpacked");
-        let output = Command::new(ui.join("FocusTrace.exe"))
+        let output = Command::new(ui.join("HourInk.exe"))
             .creation_flags(CREATE_NO_WINDOW)
             .env("ELECTRON_RUN_AS_NODE", "1")
             .env_remove("AW_BASE")
@@ -114,24 +114,25 @@ impl Plan {
         if status.code() == Some(31) {
             return Err("无法创建快捷方式。请检查桌面和开始菜单的写入权限，然后重试。".into());
         }
-        if !status.success() || !self.dir().join("FocusTrace.exe").is_file() {
+        if !status.success() || !self.dir().join("HourInk.exe").is_file() {
             return Err("程序文件安装失败，请检查磁盘空间或文件占用。".into());
         }
         Ok(())
     }
     // An in-app update never onboards, repairs components or changes recording policy.
     fn update(&self) -> Outcome {
-        if !self.dir().join("FocusTrace.exe").is_file()
+        if !(self.dir().join("HourInk.exe").is_file()
+            || self.dir().join("FocusTrace.exe").is_file())
             || !self.local.join(r"FocusTrace\config\setup.json").is_file()
         {
-            return Err("未找到已安装的 FocusTrace，请从发布页下载并手动安装。".into());
+            return Err("未找到已安装的 HourInk，请从发布页下载并手动安装。".into());
         }
         self.replace_files()?;
         self.open()
     }
     fn install(&self, from: usize, tx: &Sender<Event>) -> Outcome {
         let dir = self.dir();
-        let exe = dir.join("FocusTrace.exe");
+        let exe = dir.join("HourInk.exe");
         let stage = |i| {
             let _ = tx.send(Event::Stage(i));
         };
@@ -143,7 +144,7 @@ impl Plan {
             stage(2);
             // The legacy importer needs an empty destination before preferences are written.
             prepare_profile(
-                &dir.join(r"win-unpacked\FocusTrace.exe"),
+                &dir.join(r"win-unpacked\HourInk.exe"),
                 &self.local.join("FocusTrace"),
                 &self.local.join("TimeTrace-Prototype041"),
             )?;
@@ -181,11 +182,11 @@ impl Plan {
         self.open()
     }
     fn open(&self) -> Outcome {
-        Command::new(self.dir().join("FocusTrace.exe"))
+        Command::new(self.dir().join("HourInk.exe"))
             .current_dir(self.dir())
             .spawn()
             .map(|_| ())
-            .map_err(|_| "无法打开 FocusTrace。".into())
+            .map_err(|_| "无法打开 HourInk。".into())
     }
     fn start(&self, from: usize, tx: Sender<Event>) {
         let plan = self.clone();
@@ -209,7 +210,7 @@ pub fn run() -> i32 {
     };
     if lock.is_null() || unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
         if !silent {
-            super::report("另一个 FocusTrace 安装窗口已经打开。")
+            super::report("另一个 HourInk 安装窗口已经打开。")
         }
         return 1618;
     }

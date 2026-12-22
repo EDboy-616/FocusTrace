@@ -26,7 +26,7 @@ const aw = createServer(async(req,res)=>{
   if (path.endsWith('/info')) {
     infos++;
     if (offline) return res.writeHead(503).end();
-    return res.end(JSON.stringify({hostname:'qa',version:'v0.14.4',testing:true}));
+    return res.end(JSON.stringify({hostname:'qa',version:'v0.14.5',testing:true}));
   }
   const key = k => 'aw-watcher-'+k+'_'+hostName;
   if (path.endsWith('/buckets/')) return res.end(JSON.stringify({[key('window')]:{},[key('afk')]:{}}));
@@ -132,7 +132,12 @@ try {
     await p.click('#awCheck');
     await status('正在重连','down');
     await status('连接失败','down');
-    const split=await colors();
+    // Connection status can settle before the 550 ms particle transition.
+    let split=await colors();
+    for (let frame=0;frame<20 && (split[5]!==-1 || split[6]!==-1);frame++) {
+      await p.waitForTimeout(70);
+      split=await colors();
+    }
     assert.deepEqual(split.slice(5,7),[-1,-1]);
     assert.ok(split[2]>=0 && split[9]>=0);
     offline=false;
@@ -156,6 +161,15 @@ try {
   await status('历史有缺口','issue');
   gap=0;
   await p.evaluate(()=>timeTrace.sync.run());
+  if(process.env.HOURINK_CAPTURE==='1'){
+    await status('记录正常','live');
+    const frames=fileURLToPath(new URL('../dist/hourink/sync/',import.meta.url));
+    mkdirSync(frames,{recursive:true});
+    for(let i=0;i<40;i++){
+      await p.locator('#settings').screenshot({path:join(frames,i+'.png'),scale:'css'});
+      await p.waitForTimeout(33);
+    }
+  }
   const priorReads=reads;
   console.log('历史缺口可确认，同一缺口重新同步保留对勾');
   const oldEnd=end;

@@ -13,9 +13,9 @@ $log = Join-Path $directory 'native.jsonl'
 $class = "TimeTrace.Resident.041.$id"
 $version = (Get-Content -Raw -LiteralPath "$PSScriptRoot/../package.json" | ConvertFrom-Json).version
 $output = if ($env:TIMETRACE_STAGE -eq '1') { '../dist/candidate' } else { '../dist' }
-$relative = "$output/v$version/FocusTrace.exe"
+$relative = "$output/v$version/HourInk.exe"
 $program = (Resolve-Path (Join-Path $PSScriptRoot $relative)).Path
-$ui = (Resolve-Path (Join-Path (Split-Path $program) 'win-unpacked/FocusTrace.exe')).Path
+$ui = (Resolve-Path (Join-Path (Split-Path $program) 'win-unpacked/HourInk.exe')).Path
 $events = [Collections.Generic.List[object]]::new()
 $hwnd = [IntPtr]::Zero
 $resident = $null
@@ -42,11 +42,11 @@ $launch = @{
     WindowStyle = 'Hidden'
     PassThru = $true
 }
-if (!('FocusTraceNativeTest' -as [type])) {
+if (!('HourInkNativeTest' -as [type])) {
     Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
-public static class FocusTraceNativeTest {
+public static class HourInkNativeTest {
     [DllImport("user32.dll", CharSet=CharSet.Unicode, ExactSpelling=true)]
     public static extern IntPtr FindWindowW(string name, string title);
     [DllImport("user32.dll")]
@@ -59,10 +59,10 @@ public static class FocusTraceNativeTest {
 
 function Test-ResidentWindow {
     if (!$resident -or $resident.HasExited) { return $false }
-    $window = [FocusTraceNativeTest]::FindWindowW($class, $class)
+    $window = [HourInkNativeTest]::FindWindowW($class, $class)
     if ($window -eq [IntPtr]::Zero) { return $false }
     [uint32]$owner = 0
-    [void][FocusTraceNativeTest]::GetWindowThreadProcessId($window, [ref]$owner)
+    [void][HourInkNativeTest]::GetWindowThreadProcessId($window, [ref]$owner)
     if ($owner -ne $resident.Id) { throw '无法确认 QA 窗口所属进程' }
     $script:hwnd = $window
     return $true
@@ -71,7 +71,7 @@ function Test-ResidentWindow {
 function Send-ResidentMessage([int]$Key, [int]$Mouse = 0) {
     if (!(Test-ResidentWindow)) { throw 'QA 托盘未运行' }
     $message = if ($Mouse) { 0x8000 + 39 } else { 0x8000 + 41 }
-    if (![FocusTraceNativeTest]::PostMessageW($hwnd, $message, [UIntPtr]$Key, [IntPtr]$Mouse)) {
+    if (![HourInkNativeTest]::PostMessageW($hwnd, $message, [UIntPtr]$Key, [IntPtr]$Mouse)) {
         throw '托盘消息未送达'
     }
 }
@@ -205,7 +205,7 @@ function Measure-ResidentWindows([string]$Label, [int]$Count, [switch]$Cold, [sw
 function Assert-UiReleased {
     # 界面父 PID 消失后，另外核对之前记录的图形和辅助进程。
     $uiIds = @($events | ForEach-Object { $_.pid; $_.processes } | Where-Object { $_ })
-    $alive = Get-CimInstance Win32_Process -Filter "Name='FocusTrace.exe' OR Name='WindowsIcons.exe'" |
+    $alive = Get-CimInstance Win32_Process -Filter "Name='HourInk.exe' OR Name='WindowsIcons.exe'" |
         Where-Object { ($_.ProcessId -in $uiIds -or $_.ParentProcessId -in $uiIds) -and
             $_.ExecutablePath -in @($ui,(Join-Path (Split-Path $ui) 'resources/WindowsIcons.exe')) }
     if ($alive) { throw '仍有界面、图形、数据或辅助进程未退出' }

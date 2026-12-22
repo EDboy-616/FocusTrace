@@ -1,12 +1,12 @@
 $ErrorActionPreference = 'Stop'
 $version = (Get-Content -Raw -LiteralPath "$PSScriptRoot/../package.json" | ConvertFrom-Json).version
 $output = if ($env:TIMETRACE_STAGE -eq '1') { '../dist/candidate' } else { '../dist' }
-$exe = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "$output/v$version/win-unpacked/FocusTrace.exe")).Path
+$exe = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "$output/v$version/win-unpacked/HourInk.exe")).Path
 function Get-TraceCounters {
-    Get-CimInstance -ClassName Win32_PerfRawData_PerfProc_Process -Filter "Name LIKE 'aw-%' OR Name LIKE 'FocusTrace%'"
+    Get-CimInstance -ClassName Win32_PerfRawData_PerfProc_Process -Filter "Name LIKE 'aw-%' OR Name LIKE 'HourInk%'"
 }
 $initial = Get-TraceCounters
-if ($initial | Where-Object { $_.Name -like 'FocusTrace*' }) { throw '请先退出其他 FocusTrace 桌面实例，避免合计混入其他进程。' }
+if ($initial | Where-Object { $_.Name -like 'HourInk*' }) { throw '请先退出其他 HourInk 桌面实例，避免合计混入其他进程。' }
 foreach ($run in 'cold', 'bench') {
     $id = [guid]::NewGuid().ToString('N')
     $dir = Join-Path $env:LOCALAPPDATA "TimeTrace-QA-$id"
@@ -27,7 +27,7 @@ foreach ($run in 'cold', 'bench') {
         Start-Sleep -Milliseconds 170
     } until ($proc.HasExited -or $stamp - $start -gt 250000)
     Start-Sleep -Seconds 2
-    $remaining = @(Get-TraceCounters | Where-Object { $_.Name -like 'FocusTrace*' })
+    $remaining = @(Get-TraceCounters | Where-Object { $_.Name -like 'HourInk*' })
     if (-not (Test-Path -LiteralPath $dir)) { throw '启动失败' }
     $rows | Export-Csv -LiteralPath (Join-Path $dir 'counters.csv') -NoTypeInformation
     @{

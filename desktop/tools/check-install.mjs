@@ -1,8 +1,8 @@
 // v0.7 安装版实机验收：静默安装、首次准备、真实 ActivityWatch 数据同步、界面启动、
 // 覆盖升级保数据、旧数据与旧登录任务迁移、最小 PATH 运行、默认卸载保留数据、
-// --delete-app-data 彻底删除。会在这台电脑上真实安装/卸载 FocusTrace，
-// 但不会改动 ActivityWatch 的程序、数据或 FocusTrace 源码。
-// 运行前要求本机没有已安装的 FocusTrace、没有 %LOCALAPPDATA%\FocusTrace 或旧版数据目录。
+// --delete-app-data 彻底删除。会在这台电脑上真实安装/卸载 HourInk，
+// 但不会改动 ActivityWatch 的程序、数据或 HourInk 源码。
+// 运行前要求本机没有已安装的 HourInk、没有 %LOCALAPPDATA%\FocusTrace 或旧版数据目录。
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -26,14 +26,14 @@ const repoRoot = resolve(desktopDir, '..');
 const version = JSON.parse(readFileSync(join(desktopDir, 'package.json'), 'utf8')).version;
 const args = process.argv.slice(2);
 const installerArg = args.find(a => a.startsWith('--installer='));
-const installer = installerArg ? resolve(installerArg.slice(12)) : join(desktopDir, 'dist', 'candidate', `v${version}`, 'installer', `FocusTrace-Setup-${version}-win-x64.exe`);
+const installer = installerArg ? resolve(installerArg.slice(12)) : join(desktopDir, 'dist', 'candidate', `v${version}`, 'installer', `HourInk-Setup-${version}-win-x64.exe`);
 
 const local = process.env.LOCALAPPDATA;
 const installDir = join(local, 'Programs', 'FocusTrace');
-const installExe = join(installDir, 'FocusTrace.exe');
-const uiExe = join(installDir, 'win-unpacked', 'FocusTrace.exe');
+const installExe = join(installDir, 'HourInk.exe');
+const uiExe = join(installDir, 'win-unpacked', 'HourInk.exe');
 const appAsar = join(installDir, 'win-unpacked', 'resources', 'app.asar');
-const uninstaller = join(installDir, 'Uninstall FocusTrace.exe');
+const uninstaller = join(installDir, 'Uninstall HourInk.exe');
 const profileDir = join(local, 'FocusTrace');
 const configDir = join(profileDir, 'config');
 const dbFile = join(profileDir, 'data', 'events.db');
@@ -94,7 +94,7 @@ async function awSnapshot() {
   const fresh = events.filter(e => endOf(e) >= cutoff);
   const apps = new Set(fresh.map(e => String(e.data?.app || '').toLowerCase()).filter(Boolean));
   const latest = Math.max(...events.map(endOf));
-  // 空闲时 FocusTrace 按规则裁掉空闲区间，最后一条记录会停在 AW 判定空闲的那一刻。
+  // 空闲时 HourInk 按规则裁掉空闲区间，最后一条记录会停在 AW 判定空闲的那一刻。
   const afkBucket = 'aw-watcher-afk_' + host;
   let activeUntil = now;
   if (Object.keys(buckets).includes(afkBucket)) {
@@ -110,7 +110,7 @@ function awProcesses() {
   return jsonPs("ConvertTo-Json -InputObject @(Get-Process -Name 'aw-qt','aw-server','aw-watcher-window','aw-watcher-afk' -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Id) -Compress") || [];
 }
 function listInstalled() {
-  const data = jsonPs("ConvertTo-Json -InputObject @(Get-CimInstance Win32_Process -Filter \"Name='FocusTrace.exe'\" | Select-Object ProcessId,ParentProcessId,ExecutablePath,CommandLine) -Compress");
+  const data = jsonPs("ConvertTo-Json -InputObject @(Get-CimInstance Win32_Process -Filter \"Name='HourInk.exe'\" | Select-Object ProcessId,ParentProcessId,ExecutablePath,CommandLine) -Compress");
   return (Array.isArray(data) ? data : data ? [data] : []).filter(p => p.ExecutablePath
     && p.ExecutablePath.toLowerCase().startsWith(installDir.toLowerCase()));
 }
@@ -141,9 +141,9 @@ function restrictedEnv() {
 }
 function readJson(file) { return JSON.parse(readFileSync(file, 'utf8')); }
 function runValue() {
-  const r = run('reg.exe', ['query', runKey, '/v', 'FocusTrace'], { allowFail: true });
+  const r = run('reg.exe', ['query', runKey, '/v', 'HourInk'], { allowFail: true });
   if (r.status !== 0) return null;
-  const m = /^\s*FocusTrace\s+REG_\w+\s+(.+?)\s*$/m.exec(r.stdout || '');
+  const m = /^\s*HourInk\s+REG_\w+\s+(.+?)\s*$/m.exec(r.stdout || '');
   return m ? m[1].trim() : null;
 }
 function taskXml() {
@@ -157,8 +157,8 @@ function taskEnabled() {
 function shortcuts() {
   return jsonPs(`
     $desktop = [Environment]::GetFolderPath('Desktop')
-    $start = [IO.Path]::Combine([Environment]::GetFolderPath('Programs'), 'FocusTrace.lnk')
-    $desk = [IO.Path]::Combine($desktop, 'FocusTrace.lnk')
+    $start = [IO.Path]::Combine([Environment]::GetFolderPath('Programs'), 'HourInk.lnk')
+    $desk = [IO.Path]::Combine($desktop, 'HourInk.lnk')
     $shell = New-Object -ComObject WScript.Shell
     $items = foreach ($p in @($desk, $start)) {
       if (Test-Path -LiteralPath $p) {
@@ -172,7 +172,7 @@ function uninstallEntries() {
   return jsonPs(`
     $items = Get-ChildItem 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall' |
       ForEach-Object { Get-ItemProperty $_.PSPath } |
-      Where-Object { $_.DisplayName -like 'FocusTrace*' } |
+      Where-Object { $_.DisplayName -like 'HourInk*' } |
       Select-Object DisplayName, DisplayVersion, UninstallString, QuietUninstallString
     ConvertTo-Json -InputObject @($items) -Compress`) || [];
 }
@@ -259,7 +259,7 @@ function createLegacyTask() {
   const account = `${process.env.USERDOMAIN}\\${process.env.USERNAME}`;
   const xml = `<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
-  <RegistrationInfo><Description>FocusTrace 旧网页入口（安装测试）</Description></RegistrationInfo>
+  <RegistrationInfo><Description>HourInk 旧网页入口（安装测试）</Description></RegistrationInfo>
   <Triggers><LogonTrigger><Enabled>true</Enabled><UserId>${account}</UserId></LogonTrigger></Triggers>
   <Principals><Principal id="Author"><UserId>${account}</UserId><LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel></Principal></Principals>
   <Settings>
@@ -292,7 +292,7 @@ async function main() {
   check(existsSync(qaRoot), '本机没有安装 ActivityWatch：' + qaRoot);
   const leftover = [installDir, profileDir, legacyDir, join(local,'TimeTrace'),join(local,'Programs','TimeTrace')].filter(existsSync);
   check(leftover.length === 0, '测试需要干净环境，但已存在：' + leftover.join('、'));
-  check(runValue() === null, '测试前 HKCU Run 已有 FocusTrace 启动项');
+  check(runValue() === null, '测试前 HKCU Run 已有 HourInk 启动项');
   check(taskXml() === null, '测试前已存在同名计划任务 ' + setupCjs.TASK_NAME);
   const awBefore = await awSnapshot();
   check(awBefore.fresh >= 0 && awBefore.total > 0, 'ActivityWatch 没有可用的真实记录');
@@ -304,21 +304,21 @@ async function main() {
   // 1. 静默安装
   step('1 静默安装 v' + version);
   await install();
-  check(statSync(installExe).size < 1_000_000, '外层 FocusTrace.exe 体积异常');
+  check(statSync(installExe).size < 1_000_000, '外层 HourInk.exe 体积异常');
   check(statSync(uiExe).size > 50_000_000, 'Electron 界面程序体积异常');
   check(existsSync(appAsar), '缺少 app.asar');
-  check(existsSync(join(installDir, 'win-unpacked', 'LICENSE.FocusTrace.txt')), '缺少随包 LICENSE.FocusTrace.txt');
+  check(existsSync(join(installDir, 'win-unpacked', 'LICENSE.HourInk.txt')), '缺少随包 LICENSE.HourInk.txt');
   check(!existsSync(join(installDir, 'win-unpacked', 'resources', 'default_app.asar')), '残留 default_app.asar');
   check(!existsSync(join(installDir, 'win-unpacked', 'resources', 'elevate.exe')), '安装包不应带 elevate.exe');
   const packed = asar.listPackage(appAsar).map(p => p.replaceAll('\\', '/').toLowerCase());
   for (const name of ['/workers/migrate.cjs', '/workers/setup.cjs', '/workers/pulse.cjs', '/src/aw-importer/sync.mjs', '/main/index.cjs'])
     check(packed.includes(name), 'app.asar 缺少 ' + name);
   const rustVersion = ps(`(Get-Item -LiteralPath '${installExe}').VersionInfo.ProductVersion`);
-  check(rustVersion.includes(version), '外层 FocusTrace.exe 版本不是 ' + version + '：' + rustVersion);
+  check(rustVersion.includes(version), '外层 HourInk.exe 版本不是 ' + version + '：' + rustVersion);
   const entries = uninstallEntries();
   check(entries.length === 1, '卸载注册表项数量异常：' + entries.length);
-  check(entries[0].DisplayName === `FocusTrace ${version}` && entries[0].DisplayVersion === version, '卸载注册表名称或版本异常');
-  check(String(entries[0].QuietUninstallString || '').includes('Uninstall FocusTrace.exe'), '静默卸载命令异常');
+  check(entries[0].DisplayName === `HourInk ${version}` && entries[0].DisplayVersion === version, '卸载注册表名称或版本异常');
+  check(String(entries[0].QuietUninstallString || '').includes('Uninstall HourInk.exe'), '静默卸载命令异常');
   const links = shortcuts();
   for (const link of links) {
     check(link.exists, '缺少快捷方式：' + link.path);
@@ -326,7 +326,7 @@ async function main() {
   }
   check(!packed.includes('/design/sample.js'), '安装包不应包含示例数据');
   check(!readJson(join(configDir,'access.json')).token, '静默安装不应授权');
-  pass(`程序文件、app.asar、版本号 ${rustVersion}、桌面与开始菜单「FocusTrace」快捷方式、卸载注册表项均正确`);
+  pass(`程序文件、app.asar、版本号 ${rustVersion}、桌面与开始菜单「HourInk」快捷方式、卸载注册表项均正确`);
 
   // 2. 首次启动准备（干净环境）
   step('2 干净环境首次启动准备');
@@ -378,9 +378,9 @@ async function main() {
   }, 30000, 'Electron 界面主进程');
   const renderer = await waitFor(() => listInstalled().find(p => String(p.CommandLine).includes('--type=renderer') && String(p.CommandLine).includes('--timetrace-installed')), 30000, '安装版渲染进程参数');
   const title = await waitFor(() => {
-    const result = jsonPs("ConvertTo-Json -InputObject @(Get-Process -Name FocusTrace -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -ExpandProperty MainWindowTitle) -Compress");
+    const result = jsonPs("ConvertTo-Json -InputObject @(Get-Process -Name HourInk -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -ExpandProperty MainWindowTitle) -Compress");
     const list = Array.isArray(result) ? result : result ? [result] : [];
-    return list.find(t => String(t).includes('FocusTrace')) || null;
+    return list.find(t => String(t).includes('HourInk')) || null;
   }, 30000, '主窗口标题出现');
   check(renderer.CommandLine.includes('--timetrace-local'), '安装版界面没有进入本机记录模式');
   await stopInstalled();

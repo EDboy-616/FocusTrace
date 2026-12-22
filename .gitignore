@@ -27,3 +27,5 @@ desktop.ini
 .claude/launch.json
 # ActivityWatch 解压体与下载物——本地运行用，不入库
 downloads/
+
+!/desktop/icons/hourink.ico

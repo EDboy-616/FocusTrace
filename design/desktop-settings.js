@@ -53,8 +53,8 @@
   else {
     background.insertAdjacentHTML('afterbegin',`
       <div class="serviceGroup"><h3>窗口与登录</h3></div>
-      <p class="settingNote">关闭窗口后可从菜单栏打开速览。暂停同步只会暂停导入，退出 FocusTrace 不会关闭 ActivityWatch。</p>
-      <label class="option" hidden><span>登录时打开 FocusTrace<small role="status" id="loginHint"></small></span>
+      <p class="settingNote">关闭窗口后可从菜单栏打开速览。暂停同步只会暂停导入，退出 HourInk 不会关闭 ActivityWatch。</p>
+      <label class="option" hidden><span>登录时打开 HourInk<small role="status" id="loginHint"></small></span>
         <input type="checkbox" role="switch" id="loginItem" disabled></label>`);
     const login = $('#loginItem'), note = $('#loginHint');
     // 仅显示系统能回读的状态。失焦后返回时再次核对，不能用本地偏好推断。
@@ -96,7 +96,7 @@
     <div id="backupList" class="backupList" role="region" aria-label="备份列表"></div>`;
   $('#aboutSettings').innerHTML = `
     <div class="product">
-      <div class="productName"><div class="lockup" role="img" aria-label="FocusTrace">${$('#identity').innerHTML}</div>
+      <div class="productName"><div class="lockup" role="img" aria-label="HourInk">${$('#identity').innerHTML}</div>
         <span id="version"></span></div>
     </div>
     <section id="softwareUpdate" hidden>
@@ -113,7 +113,7 @@
     <div class="serviceMessage" role="status" id="aboutMessage"></div>
     <div class="option"><span>使用入门</span><button class="settingAction" id="replayGuide">重看引导</button></div>
     <section><div class="serviceGroup"><h3>开源许可与组件</h3></div>
-      <p class="settingNote">FocusTrace · MIT · © 2026 EDboy-616<br>ActivityWatch 0.14.5 · MPL 2.0</p>
+      <p class="settingNote">HourInk · MIT · © 2026 EDboy-616<br>ActivityWatch · MPL 2.0 · © ActivityWatch contributors<br>HourInk 独立开发，未经 ActivityWatch 官方背书。<br>Windows 版随附官方原版 0.14.5，源码获取方式见安装目录 ActivityWatch.txt，其他许可见 THIRD-PARTY.txt。</p>
     </section>
     <section><div class="serviceGroup"><h3>诊断信息</h3></div>
       <div class="option"><span><small id="diagnostics"></small></span>
@@ -164,7 +164,7 @@
          <button class="settingAction" type="button" data-backup-action="restore">恢复…</button>`;
       const confirm = pendingRestore === item.name ?
         `<div class="backupConfirm" role="alert">
-          <span>恢复将覆盖当前记录。FocusTrace 会先备份现有记录，再恢复并重新载入。</span>
+          <span>恢复将覆盖当前记录。HourInk 会先备份现有记录，再恢复并重新载入。</span>
           <div class="settingActions">
             <button class="settingAction" type="button" data-backup-action="confirm">覆盖并恢复</button>
             <button class="settingAction" type="button" data-backup-action="cancel">取消</button>
@@ -263,8 +263,8 @@
         cached:'已下载，联网校验后即可重启更新。',
         downloading:'正在下载 '+percent+'% · '+Math.ceil(size/1048576)+' MB',
         verifying:'正在校验安装包…',
-        ready:'校验通过。将重启 FocusTrace，保留记录和设置。',
-        installing:'正在更新，完成后会自动打开 FocusTrace。',
+        ready:'校验通过。将重启 HourInk，保留记录和设置。',
+        installing:'正在更新，完成后会自动打开 HourInk。',
       })[phase];
       automatic.checked = state.automatic;
       automatic.disabled = pending || downloading;

@@ -1,7 +1,7 @@
 {
-  "name": "focustrace",
-  "version": "0.9.5",
-  "description": "FocusTrace · 本机时间记录与应用用时分析",
+  "name": "hourink",
+  "version": "1.0.0",
+  "description": "HourInk · 本机时间记录与应用用时分析",
   "private": true,
   "author": "EDboy-616",
   "license": "MIT",

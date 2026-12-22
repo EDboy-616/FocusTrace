@@ -48,13 +48,13 @@ test('Mac 启动忽略 Windows 管道与旧目录，正式、开发和 QA 档案
 
 test('Windows 正式入口、常驻管道、助手、旧档案及 QA 约定不变',()=>{
   const env = {LOCALAPPDATA:resolve('fixture','Local')};
-  assert.deepEqual(launch('win32',true,env),{launcher:join(resourcesPath,'../../FocusTrace.exe')});
+  assert.deepEqual(launch('win32',true,env),{launcher:join(resourcesPath,'../../HourInk.exe')});
   const installed = launch('win32',true,{...env,TIMETRACE_RESIDENT_PIPE:'pipe'});
   assert.equal(installed.pipe,'pipe');
   assert.equal(installed.profile,join(env.LOCALAPPDATA,'FocusTrace'));
   assert.equal(installed.config,join(installed.profile,'config'));
   assert.equal(installed.helper,join(resourcesPath,'WindowsIcons.exe'));
-  assert.equal(installed.icon,join(resourcesPath,'FocusTrace.ico'));
+  assert.equal(installed.icon,join(resourcesPath,'HourInk.ico'));
   assert.equal(installed.managedRecording,true);
   assert.equal(installed.macOS,false);
   const dev = launch('win32',false,env);

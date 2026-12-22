@@ -40,7 +40,7 @@ module.exports = function createTray({ root, profile, config, icon, quickSession
   nativeTheme.on('updated', systemChanged);
   let quick, closing, dismissing, recycle, single, interval, blurredAt = 0, syncing;
   let revision = 0, cache, inFlight;
-  const tip = text => tray?.setToolTip('FocusTrace · ' + (text || (sample ? '示例数据' :
+  const tip = text => tray?.setToolTip('HourInk · ' + (text || (sample ? '示例数据' :
     prefs.paused ? '同步已暂停' : macOS ? '点按查看速览' : '单击看速览，双击打开')));
   tip();
 
@@ -168,13 +168,13 @@ module.exports = function createTray({ root, profile, config, icon, quickSession
     const win = quick = new BrowserWindow({
       ...target, frame: false, ...quickFrame(nativeFrame), hasShadow:false, show: false, skipTaskbar: true, alwaysOnTop: true,
       resizable: false, minimizable: false, maximizable: false, fullscreenable: false,
-      title: 'FocusTrace · 速览', icon,
+      title: 'HourInk · 速览', icon,
       webPreferences: { session: quickSession(), sandbox: true, contextIsolation: true,
         nodeIntegration: false, devTools: testing, preload: join(__dirname,'../preload/quick.cjs') },
     });
     material = 'solid';
     surface(wanted);
-    // 主窗口可见时，让标题栏的 C2 朝托盘方向掠过一颗光点；静默启动和恢复窗口不播放。
+    // 主窗口可见时，让标题栏的墨点与速览呼应；静默启动和恢复窗口不播放。
     if (visible() && current() && !current().isDestroyed())
       current().webContents.send('window.navigate', { page:'quick', ...trayBounds });
     win.webContents.setWindowOpenHandler(() => ({ action:'deny' }));
@@ -212,6 +212,7 @@ module.exports = function createTray({ root, profile, config, icon, quickSession
       }, delay);
     }
     win.once('ready-to-show', () => {
+      if (quick !== win || closing || dismissing || win.isDestroyed()) return;
       // 按内容区补偿原生边框。用取整后的外框反推会在 175% 缩放时多减两像素。
       win.setBounds(target);
       if (nativeFrame) {
@@ -223,14 +224,17 @@ module.exports = function createTray({ root, profile, config, icon, quickSession
       scheduleShow();
     });
     win.webContents.ipc.once('quick.ready', event => {
-      if (event.senderFrame !== win.webContents.mainFrame || event.senderFrame.url !== url) return;
+      // A late renderer acknowledgement can follow Escape, blur or window recycling.
+      if (quick !== win || closing || dismissing || win.isDestroyed() || event.sender.isDestroyed()) return;
+      const frame = event.senderFrame;
+      if (!frame || frame !== win.webContents.mainFrame || frame.url !== url) return;
       prepared = true;
       scheduleShow();
     });
     win.loadURL(url).catch(() => { if (!win.isDestroyed()) win.destroy(); });
   }
   ipcMain.handle('quick.action', async (event, action) => {
-    if (!quick || event.sender !== quick.webContents || event.senderFrame !== quick.webContents.mainFrame ||
+    if (!quick || quick.isDestroyed() || event.sender.isDestroyed() || !event.senderFrame || event.sender !== quick.webContents || event.senderFrame !== quick.webContents.mainFrame ||
         event.senderFrame.url !== url) return contract.error('FORBIDDEN');
     if (action === 'summary') {
       try { return contract.ok(await summary()); }
@@ -253,7 +257,7 @@ module.exports = function createTray({ root, profile, config, icon, quickSession
     tip();
     update();
     current()?.webContents.send('window.navigate',{ page:'sync' });
-    if (!macOS && !testing && process.platform === 'win32') tray?.displayBalloon({ title:'FocusTrace', content: prefs.paused ?
+    if (!macOS && !testing && process.platform === 'win32') tray?.displayBalloon({ title:'HourInk', content: prefs.paused ?
       '同步已暂停。ActivityWatch 仍可记录，恢复后会尝试补上这段时间。' : '已按之前的设置恢复同步。' });
   }
   async function sync() {
@@ -268,7 +272,7 @@ module.exports = function createTray({ root, profile, config, icon, quickSession
   }
   function menu() {
     return Menu.buildFromTemplate([
-      { label:'打开 FocusTrace', click: () => openMain() },
+      { label:'打开 HourInk', click: () => openMain() },
       { type:'separator' },
       { label:'立即同步', enabled:!sample && data.authorized() && !prefs.paused && !syncing, click:sync },
       { label:prefs.paused ? '恢复同步' : '暂停同步', enabled:!sample, click:pause },
@@ -288,7 +292,7 @@ module.exports = function createTray({ root, profile, config, icon, quickSession
       if (resident) resident.exit(); else app.quit();
       return;
     } catch {
-      dialog.showErrorBox('FocusTrace','退出未完成，请重试。');
+      dialog.showErrorBox('HourInk','退出未完成，请重试。');
     } finally {
       exiting = false;
     }
@@ -363,8 +367,8 @@ module.exports = function createTray({ root, profile, config, icon, quickSession
       if (!prefs.notified) {
         prefs.notified = true;
         save(file,prefs);
-        if (!testing && process.platform === 'win32') tray?.displayBalloon({ title:'FocusTrace 仍在右下角运行',
-          content:'单击图标看速览，双击打开 FocusTrace，右键可以退出。' });
+        if (!testing && process.platform === 'win32') tray?.displayBalloon({ title:'HourInk 仍在右下角运行',
+          content:'单击图标看速览，双击打开 HourInk，右键可以退出。' });
       }
       clearTimeout(recycle);
       recycle = setTimeout(() => {

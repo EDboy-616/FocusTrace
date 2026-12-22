@@ -163,7 +163,7 @@ impl View {
                     "重试"
                 }
             }
-            1 if self.upgrade => "更新 FocusTrace",
+            1 if self.upgrade => "更新 HourInk",
             1 if self.existing => "同意并连接",
             1 => "同意并开始记录",
             2 if self.step != 0 => "关闭",
@@ -282,14 +282,14 @@ impl View {
             "需要处理"
         } else if self.busy() {
             if self.upgrade {
-                "正在更新 FocusTrace"
+                "正在更新 HourInk"
             } else {
-                "正在安装 FocusTrace"
+                "正在安装 HourInk"
             }
         } else if self.upgrade {
-            "更新 FocusTrace"
+            "更新 HourInk"
         } else {
-            "安装 FocusTrace"
+            "安装 HourInk"
         };
         self.text(dc, [32, 26, 386, 42], title, 26, true, self.ink(), 0);
         self.text(
@@ -340,11 +340,7 @@ impl View {
             self.text(
                 dc,
                 [32, 134, 526, 24],
-                concat!(
-                    "FocusTrace ",
-                    env!("CARGO_PKG_VERSION"),
-                    "   ·   Windows x64"
-                ),
+                concat!("HourInk ", env!("CARGO_PKG_VERSION"), "   ·   Windows x64"),
                 15,
                 true,
                 self.ink(),
@@ -368,7 +364,7 @@ impl View {
             self.text(
                 dc,
                 [32, 245, 528, 44],
-                "开始菜单和桌面均会创建 FocusTrace 快捷方式。\n可在设置 → 启动中更改后台记录和关窗行为。",
+                "开始菜单和桌面均会创建 HourInk 快捷方式。\n可在设置 → 启动中更改后台记录和关窗行为。",
                 13,
                 false,
                 self.soft(),
@@ -414,7 +410,7 @@ impl View {
         } else {
             (
                 "活动记录保存在本机",
-                "将一并安装官方 ActivityWatch，用于记录前台应用、窗口标题和空闲状态。FocusTrace 会读取这些记录。",
+                "将一并安装官方 ActivityWatch，用于记录前台应用、窗口标题和空闲状态。HourInk 会读取这些记录。",
             )
         };
         self.text(dc, [32, 139, 530, 26], lead, 16, true, self.ink(), 0);
@@ -441,7 +437,7 @@ impl View {
             self.text(
                 dc,
                 [32, 223, 528, 28],
-                "同意后，登录 Windows 仅在后台记录，不启动 FocusTrace。",
+                "同意后，登录 Windows 仅在后台记录，不启动 HourInk。",
                 14,
                 true,
                 self.brand(),
@@ -450,7 +446,7 @@ impl View {
             self.text(
                 dc,
                 [32, 255, 528, 29],
-                "关闭 FocusTrace 后仍会记录。可在设置 → 启动中停止。",
+                "关闭 HourInk 后仍会记录。可在设置 → 启动中停止。",
                 13,
                 false,
                 self.soft(),
@@ -504,7 +500,7 @@ pub(super) fn show(plan: Plan) -> Result<i32, String> {
     unsafe {
         SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_SYSTEM_AWARE);
         let inst = GetModuleHandleW(null());
-        let class = w!("FocusTrace.Setup");
+        let class = w!("HourInk.Setup");
         let style = WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_CLIPCHILDREN;
         let wc = WNDCLASSW {
             lpfnWndProc: Some(proc),
@@ -533,7 +529,7 @@ pub(super) fn show(plan: Plan) -> Result<i32, String> {
         let hwnd = CreateWindowExW(
             0,
             class,
-            w!("FocusTrace 安装程序"),
+            w!("HourInk 安装程序"),
             style,
             (GetSystemMetrics(SM_CXSCREEN) - w) / 2,
             (GetSystemMetrics(SM_CYSCREEN) - h) / 2,

@@ -19,6 +19,7 @@ if (process.platform === 'win32') {
     mkdirSync(path.dirname(helper), { recursive: true });
     if (process.argv.includes('--desktop')) {
       execFileSync(csc,['/nologo','/optimize+','/target:exe','/codepage:65001','/r:Microsoft.CSharp.dll','/r:System.Management.dll',
+        '/win32icon:'+fileURLToPath(new URL('../desktop/icons/hourink.ico',import.meta.url)),
         '/out:'+path.join(path.dirname(helper),'Recording.exe'),
         fileURLToPath(new URL('../desktop/tools/Recording.cs',import.meta.url))], {windowsHide:true,stdio:'inherit'});
     }
@@ -30,6 +31,7 @@ if (process.platform === 'win32') {
         '/target:exe',
         '/codepage:65001',
         '/r:System.Drawing.dll',
+        '/win32icon:'+fileURLToPath(new URL('../desktop/icons/hourink.ico',import.meta.url)),
         '/r:System.Web.Extensions.dll',
         '/out:' + helper,
         source,
@@ -37,7 +39,7 @@ if (process.platform === 'win32') {
       { windowsHide: true, stdio: 'inherit', timeout: 30000 },
     );
   } catch {
-    console.warn('本机应用图标组件构建失败，FocusTrace 将使用文字标识。');
+    console.warn('本机应用图标组件构建失败，HourInk 将使用文字标识。');
     if (!process.argv.includes('--optional')) process.exitCode = 1;
   }
 }

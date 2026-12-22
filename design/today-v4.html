@@ -3,8 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>FocusTrace · 总览</title>
-    <link rel="icon" href="assets/timetrace.ico" />
+    <title>HourInk · 总览</title>
+    <link rel="icon" href="assets/hourink.ico" />
     <script src="appearance.js"></script>
     <link rel="stylesheet" href="day.css" />
     <link rel="stylesheet" href="appearance.css" />
@@ -42,7 +42,7 @@
   <body>
     <header>
       <div class="bar">
-        <!-- brand:identity --><button id="identity" type="button" title="重播开场" aria-label="FocusTrace · 重播开场"><svg class="sign" viewBox="0 0 109 100" fill="currentColor" aria-hidden="true"><path d="M30 32C35 11 43 1 60 1C71 1 78 9 75 17C73 24 62 23 62 16C62 12 58 11 55 14C51 17 49 22 47 30C68 29 84 24 98 19C108 16 113 29 102 34C94 37 87 39 79 41L73 73C72 80 74 83 80 81C89 77 95 83 91 91C88 97 80 100 73 99C58 98 53 89 56 72L61 44L44 46L38 76C35 91 27 100 14 99C4 99 -2 94 1 85C3 79 9 75 15 78C20 80 22 76 23 70L27 48C20 49 15 52 11 56C4 63 -3 57 2 47C7 38 17 34 30 32Z"/></svg><svg class="word" viewBox="0 0 438 62" fill="none" stroke="currentColor" stroke-width="10.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M7 54V16Q7 8 15 8H44M7 33H35M58 23H72Q80 23 80 31V46Q80 54 72 54H58Q50 54 50 46V31Q50 23 58 23ZM124 23H102Q94 23 94 31V46Q94 54 102 54H124M138 23V46Q138 54 146 54H160Q168 54 168 46V23M210 23H189C178 23 178 38 189 38H203C215 38 215 54 203 54H181"/><path stroke="var(--trace)" d="M221 8H261M241 8V54M265 54V31Q265 23 273 23H289M302 23H322Q330 23 330 31V54H308C297 54 297 39 308 39H329M373 23H352Q344 23 344 31V46Q344 54 352 54H373M428 54H397Q388 54 388 45V32Q388 23 397 23H421Q431 23 431 32V38H389"/></svg></button><!-- /brand:identity -->
+        <!-- brand:identity --><button id="identity" type="button" title="重播开场" aria-label="HourInk · 重播开场"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" class="sign" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="17"><path d="M34 17 18 83"/><path d="M12 59 C31 59 46 43 75 43"/><path d="M75 43 65 83"/></g><circle fill="currentColor" cx="82" cy="15" r="10"/></svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 306 61" class="word" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="8.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5V55M5 30H42M42 5V55"/><path d="M92 36A18 19 0 1 1 56 36A18 19 0 1 1 92 36"/><path d="M105 18V40Q105 55 119 55Q135 55 135 37V18M135 37V55"/><path d="M151 18V55M151 36Q151 17 169 17"/><path d="M184 5H208M196 5V55M184 55H208"/><path d="M222 55V18M222 35Q222 17 238 17Q252 17 252 32V55"/><path d="M268 5V55M298 18L269 42M282 32L300 55"/></g></svg></button><!-- /brand:identity -->
         <nav id="pages" aria-label="页面">
           <button data-page="overview" aria-current="page">
             总览<span class="pageMark" aria-hidden="true"></span>
@@ -333,7 +333,7 @@
       </div>
       <section class="sheetBody" id="runtimeSettings" aria-label="启动与后台" hidden>
         <div class="serviceHead">
-          <div><strong id="serviceState">正在连接 FocusTrace</strong>
+          <div><strong id="serviceState">正在连接 HourInk</strong>
             <small id="serviceTime"></small></div>
           <button id="syncNow" type="button" disabled><svg class="uiIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 0 1 14-4l2 3m0-5v5h-5M20 14a8 8 0 0 1-14 4l-2-3m0 5v-5h5"/></svg><span>立即同步</span></button>
           <button id="chooseSource" hidden>切换记录</button>
@@ -355,7 +355,7 @@
           </label>
           <div class="serviceGroup"><h3>登录 Windows 时</h3><span id="taskState" role="status"></span></div>
           <label class="option">
-            <span>自动启动 FocusTrace<small id="startupNote"></small></span>
+            <span>自动启动 HourInk<small id="startupNote"></small></span>
             <input type="checkbox" role="switch" id="startup" hidden disabled />
           </label>
           <div id="taskOptions" hidden>
@@ -374,9 +374,6 @@
     <!-- brand:stage -->
     <div id="ft-stage" hidden>
       <svg id="paths" viewBox="0 0 1440 860" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-        <defs>
-          <linearGradient id="fg1"><stop stop-color="#58caff" stop-opacity="0"/><stop offset=".68" stop-color="#58caff" stop-opacity=".7"/><stop offset="1" stop-color="#1be5b0"/></linearGradient>
-        </defs>
         <g id="threads"></g>
       </svg>
       <div id="ft-center">
@@ -384,7 +381,7 @@
           <div id="ft-figure"></div>
           <div id="ft-name"></div>
         </div>
-        <p id="ft-motto">See where your attention goes.</p>
+        <p id="ft-motto">看见时间的去向</p>
       </div>
       <button id="ft-skip" type="button">跳过　Esc</button>
     </div>

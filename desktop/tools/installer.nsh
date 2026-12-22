@@ -1,4 +1,4 @@
-; FocusTrace 当前用户安装。仅交互式明确选择才允许新增读取授权。
+; HourInk 当前用户安装。仅交互式明确选择才允许新增读取授权。
 !macro customInstallMode
   StrCpy $isForceCurrentInstall "1"
 !macroend
@@ -11,11 +11,18 @@
   SetErrorLevel 87
   Quit
   ReadRegStr $1 HKCU "${INSTALL_REGISTRY_KEY}" "InstallLocation"
-  StrCmp $1 "" ftNoLogin
+  StrCmp $1 $INSTDIR 0 ftNoLogin
   ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "FocusTrace"
   StrCmp $0 '$\"$1\TimeTrace.exe$\" --tray' +2
   StrCmp $0 '$\"$1\FocusTrace.exe$\" --tray' 0 ftNoLogin
   StrCpy $ftRestore $0
+  ClearErrors
+  ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "HourInk"
+  IfErrors ftNoLogin
+  StrCmp $0 '$\"$1\HourInk.exe$\" --tray' ftNoLogin
+  MessageBox MB_ICONSTOP "已有其他 HourInk 登录项，未覆盖。请先检查启动应用。" /SD IDOK
+  SetErrorLevel 32
+  Quit
   ftNoLogin:
 !macroend
 
@@ -47,14 +54,19 @@
   SetOutPath "$INSTDIR"
   !insertmacro ftRefreshShortcut "$newStartMenuLink"
   !insertmacro ftRefreshShortcut "$newDesktopLink"
-  ; v0.7 的卸载器会在升级期间删除自有启动项，仅恢复升级前精确匹配的值。
+  ; Preserve only the precisely matched legacy login command, including on /FTUPDATE.
   StrCmp $ftRestore "" ftContinue
-  ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "FocusTrace"
+  ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "HourInk"
   StrCmp $0 "" ftWriteLogin
-  StrCmp $0 $ftRestore 0 ftContinue
-  StrCmp $0 '$\"$INSTDIR\FocusTrace.exe$\" --tray' ftContinue
+  StrCmp $0 '$\"$INSTDIR\HourInk.exe$\" --tray' ftRemoveLegacy ftContinue
   ftWriteLogin:
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "FocusTrace" '$\"$INSTDIR\FocusTrace.exe$\" --tray'
+  ClearErrors
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "HourInk" '$\"$INSTDIR\HourInk.exe$\" --tray'
+  IfErrors ftContinue
+  ftRemoveLegacy:
+  ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "FocusTrace"
+  StrCmp $0 $ftRestore 0 ftContinue
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "FocusTrace"
   ftContinue:
 !macroend
 ; 仅关闭本产品的单实例托盘。安装维护不触发用户的退出选择。
@@ -69,7 +81,7 @@
     StrCmp $0 0 ftIdle
     IntOp $1 $1 + 1
     IntCmp $1 120 0 ftClosing 0
-    MessageBox MB_ICONEXCLAMATION|MB_OK "FocusTrace 正在收尾，请稍后重试。" /SD IDOK
+    MessageBox MB_ICONEXCLAMATION|MB_OK "HourInk 正在收尾，请稍后重试。" /SD IDOK
     SetErrorLevel 1
     Quit
   ftIdle:
@@ -89,7 +101,7 @@
     StrCmp $0 '$\"$LOCALAPPDATA\Programs\ActivityWatch\unins000.exe$\"' 0 ftNo
     IfFileExists "$LOCALAPPDATA\Programs\ActivityWatch\unins000.exe" 0 ftNo
     ClearErrors
-    ExecWait '"$INSTDIR\FocusTrace.exe" --activitywatch-state' $0
+    ExecWait '"$INSTDIR\HourInk.exe" --activitywatch-state' $0
     IfErrors ftNo
     StrCmp $0 1 ftYes
     StrCmp $0 0 ftYes
@@ -100,7 +112,7 @@
       Push "yes"
   FunctionEnd
   Function un.ftOptions
-    !insertmacro MUI_HEADER_TEXT "卸载 FocusTrace" "默认保留本机数据和独立安装的应用"
+    !insertmacro MUI_HEADER_TEXT "卸载 HourInk" "默认保留本机数据和独立安装的应用"
     nsDialogs::Create 1018
     Pop $0
     StrCmp $0 error 0 +2
@@ -111,14 +123,14 @@
     StrCmp $0 "yes" 0 ftOther
     ${NSD_CreateCheckbox} 0 8u 100% 15u "同时卸载 ActivityWatch"
     Pop $ftWatchBox
-    ${NSD_CreateLabel} 11u 27u 92% 29u "卸载 FocusTrace 将清理登录项并停止它管理的记录。独立运行的 ActivityWatch 可能继续记录。卸载组件会保留历史。"
+    ${NSD_CreateLabel} 11u 27u 92% 29u "卸载 HourInk 将清理登录项并停止它管理的记录。独立运行的 ActivityWatch 可能继续记录。卸载组件会保留历史。"
     Pop $0
     Goto ftData
     ftOther:
-    ${NSD_CreateLabel} 0 8u 100% 36u "将清理登录项并停止 FocusTrace 管理的记录。独立运行的 ActivityWatch 仍可能继续记录。"
+    ${NSD_CreateLabel} 0 8u 100% 36u "将清理登录项并停止 HourInk 管理的记录。独立运行的 ActivityWatch 仍可能继续记录。"
     Pop $0
     ftData:
-    ${NSD_CreateCheckbox} 0 62u 100% 15u "删除 FocusTrace 个人数据"
+    ${NSD_CreateCheckbox} 0 62u 100% 15u "删除 HourInk 个人数据"
     Pop $ftDataBox
     ${NSD_CreateLabel} 11u 81u 92% 29u "包括活动记录、偏好和备份。保留后，重装可继续使用。"
     Pop $0
@@ -133,7 +145,7 @@
     ftNoWatch:
     ${NSD_GetState} $ftDataBox $ftRemoveData
     StrCmp $ftRemoveData 1 0 ftReady
-    MessageBox MB_YESNO|MB_ICONEXCLAMATION|MB_DEFBUTTON2 "永久删除 FocusTrace 的本机记录、备份和偏好？此操作无法撤销。" IDYES ftReady
+    MessageBox MB_YESNO|MB_ICONEXCLAMATION|MB_DEFBUTTON2 "永久删除 HourInk 的本机记录、备份和偏好？此操作无法撤销。" IDYES ftReady
     Abort
     ftReady:
   FunctionEnd
@@ -148,15 +160,15 @@
   IfErrors ftCleanupWarning
   StrCmp $0 0 ftCleanupDone
   ftCleanupWarning:
-    MessageBox MB_OK|MB_ICONEXCLAMATION "未能清理登录任务，请在任务计划程序中检查 FocusTrace。ActivityWatch 可能继续记录。" /SD IDOK
+    MessageBox MB_OK|MB_ICONEXCLAMATION "未能清理登录任务，请在任务计划程序中检查 HourInk。ActivityWatch 可能继续记录。" /SD IDOK
   ftCleanupDone:
   ; 卸载时只清掉指向本安装目录的登录启动项，不碰用户或其他程序写入的同名值。
-  ReadRegStr $R2 HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "FocusTrace"
+  ReadRegStr $R2 HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "HourInk"
   StrCmp $R2 "" tt_login_done
-  StrCpy $R3 "$\"$INSTDIR\FocusTrace.exe$\" --tray"
+  StrCpy $R3 "$\"$INSTDIR\HourInk.exe$\" --tray"
   StrCmp $R2 $R3 tt_login_delete tt_login_done
   tt_login_delete:
-    DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "FocusTrace"
+    DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "HourInk"
   tt_login_done:
   ${GetParameters} $R0
   ClearErrors
@@ -168,7 +180,7 @@
   Pop $0
   StrCmp $0 "yes" 0 tt_failed
   ClearErrors
-  ExecWait '"$INSTDIR\FocusTrace.exe" --stop-activitywatch' $0
+  ExecWait '"$INSTDIR\HourInk.exe" --stop-activitywatch' $0
   IfErrors tt_failed
   StrCmp $0 0 0 tt_failed
   ClearErrors

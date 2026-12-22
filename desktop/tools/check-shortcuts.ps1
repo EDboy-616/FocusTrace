@@ -4,11 +4,11 @@ $ErrorActionPreference = 'Stop'
 $desktop = Split-Path $PSScriptRoot
 $package = Get-Content -LiteralPath "$desktop/package.json" -Raw | ConvertFrom-Json
 $stage = if ($env:TIMETRACE_STAGE -eq '1') { 'dist/candidate' } else { 'dist' }
-$program = (Resolve-Path -LiteralPath "$desktop/$stage/v$($package.version)/installer/win-unpacked/FocusTrace.exe").Path
+$program = (Resolve-Path -LiteralPath "$desktop/$stage/v$($package.version)/installer/win-unpacked/HourInk.exe").Path
 $base = Join-Path $desktop "dist/shortcuts/$([Guid]::NewGuid().ToString('N'))"
 $start = Join-Path $base '开始菜单'
 $desk = Join-Path $base '桌面'
-$target = Join-Path $base 'FocusTrace.exe'
+$target = Join-Path $base 'HourInk.exe'
 foreach ($dir in $start,$desk) { [void](New-Item -ItemType Directory -Path $dir) }
 Copy-Item -LiteralPath $program -Destination $target
 Push-Location $desktop
@@ -22,7 +22,7 @@ $check = Join-Path $base 'check.exe'
 Unicode true
 RequestExecutionLevel user
 SilentInstall silent
-Name "FocusTrace shortcut QA"
+Name "HourInk shortcut QA"
 OutFile "check.exe"
 !include "LogicLib.nsh"
 !addplugindir /x86-unicode "${PLUGINS}\x86-unicode"
@@ -31,12 +31,12 @@ Var appExe
 Var keepShortcuts
 Section
   SetOutPath "$EXEDIR"
-  StrCpy $appExe "$EXEDIR\FocusTrace.exe"
+  StrCpy $appExe "$EXEDIR\HourInk.exe"
   StrCpy $keepShortcuts "false"
-  IfFileExists "$EXEDIR\开始菜单\FocusTrace.lnk" 0 +2
+  IfFileExists "$EXEDIR\开始菜单\HourInk.lnk" 0 +2
   StrCpy $keepShortcuts "true"
-  !insertmacro ftRefreshShortcut "$EXEDIR\开始菜单\FocusTrace.lnk"
-  !insertmacro ftRefreshShortcut "$EXEDIR\桌面\FocusTrace.lnk"
+  !insertmacro ftRefreshShortcut "$EXEDIR\开始菜单\HourInk.lnk"
+  !insertmacro ftRefreshShortcut "$EXEDIR\桌面\HourInk.lnk"
 SectionEnd
 '@ | Set-Content -LiteralPath $script -Encoding utf8
 $old = $env:NSISDIR
@@ -47,12 +47,12 @@ try {
 } finally { $env:NSISDIR = $old }
 $wsh = New-Object -ComObject WScript.Shell
 $shell = New-Object -ComObject Shell.Application
-function Test-FocusTraceLinks {
+function Test-HourInkLinks {
     $process = Start-Process -FilePath $check -WindowStyle Hidden -PassThru -Wait
     if ($process.ExitCode) { throw "创建失败 $($process.ExitCode)" }
     foreach ($dir in $start,$desk) {
         $links = @(Get-ChildItem -LiteralPath $dir -Filter '*.lnk')
-        if ($links.Count -ne 1 -or $links[0].Name -cne 'FocusTrace.lnk') { throw '入口名称或数量异常' }
+        if ($links.Count -ne 1 -or $links[0].Name -cne 'HourInk.lnk') { throw '入口名称或数量异常' }
         $link = $wsh.CreateShortcut($links[0].FullName)
         $item = $shell.NameSpace($dir).ParseName($links[0].Name)
         $id = $item.ExtendedProperty('System.AppUserModel.ID')
@@ -61,13 +61,13 @@ function Test-FocusTraceLinks {
             $id -cne 'local.focustrace') { throw "快捷方式属性异常 $dir $id $($link.Description) $($link.IconLocation)" }
     }
 }
-Test-FocusTraceLinks
+Test-HourInkLinks
 # 模拟一个被删除的桌面图标和一个仍指向旧入口的开始菜单项。
-Remove-Item -LiteralPath "$desk\FocusTrace.lnk"
-$link = $wsh.CreateShortcut("$start\FocusTrace.lnk")
+Remove-Item -LiteralPath "$desk\HourInk.lnk"
+$link = $wsh.CreateShortcut("$start\HourInk.lnk")
 $link.TargetPath = "$base\TimeTrace.exe"
 $link.Arguments = '--tray'
 $link.Save()
-Test-FocusTraceLinks
-Test-FocusTraceLinks
+Test-HourInkLinks
+Test-HourInkLinks
 '通过：两个入口、缺失补建、旧目标修复、重复安装、图标、工作目录与 AppUserModelID'

@@ -107,7 +107,7 @@ test('原始 JSON → 同步 → 日视图、近七天、标题搜索和速览�
 test('中文、空格、无标题、同名与 Windows 旧名：保留原始标识，搜索键和速览与页面一致', async t => {
   const db = memory(t);
   const source = await activitySource(t);
-  const apps = ['中文 编辑器', 'Safari', 'Safari', 'TimeTrace.exe', '时迹', 'FocusTrace', 'msedge.exe'];
+  const apps = ['中文 编辑器', 'Safari', 'Safari', 'TimeTrace.exe', '时迹', 'FocusTrace', 'HourInk.exe', 'msedge.exe'];
   source.windows = apps.map((app, i) => event(i + 1, at(2 + i), at(3 + i),
     i === 1 ? { app } : { app, title: '样例 ' + i }));
   const now = at(2 + apps.length);
@@ -121,7 +121,7 @@ test('中文、空格、无标题、同名与 Windows 旧名：保留原始标�
   const summary = quick(service, now);
   assert.equal(summary.total, apps.length * minute);
   assert.deepEqual(summary.top, [
-    { key: 'focustrace', name: 'FocusTrace', ms: 180000 },
+    { key: 'hourink', name: 'HourInk', ms: 240000 },
     { key: 'safari', name: 'Safari', ms: 120000 },
     { key: '中文 编辑器', name: '中文 编辑器', ms: 60000 },
     { key: 'msedge', name: 'Microsoft Edge', ms: 60000 },
@@ -129,7 +129,7 @@ test('中文、空格、无标题、同名与 Windows 旧名：保留原始标�
   assert.deepEqual(Array.from(model.apps, ({ key, m }) => ({ key, name: name(key), ms: m * minute })), summary.top);
   assert.deepEqual(overview(service, day), { total: summary.total, top: summary.top });
   const matches = app => service.titles({ ...week, query: '样例', app }).days.flatMap(d => d.events.map(row => row[2]));
-  for (const key of ['时迹', 'timetrace', 'FocusTrace.exe']) assert.deepEqual(matches(key), apps.slice(3, 6));
+  for (const key of ['时迹', 'timetrace', 'FocusTrace.exe', 'HourInk.exe']) assert.deepEqual(matches(key), apps.slice(3, 7));
   assert.deepEqual(matches('safari'), ['Safari']);
   assert.deepEqual(matches('中文 编辑器'), ['中文 编辑器']);
   assert.deepEqual(matches('msedge'), ['msedge.exe']);

@@ -122,7 +122,7 @@ var tracks = (() => {
           <g class="orbitNumbers">${labels.join('')}</g>
           <path d="${ticks.join('')}" stroke="var(--muted)" opacity=".62"/>
           <g class="orbitCompass" aria-hidden="true">${points.join('')}</g>
-          ${sky('FocusTrace')}
+          ${sky('HourInk')}
           <g class="orbitOuter"><circle cx="200" cy="200" r="149"/><path d="${stroke(all, 149)}"/></g>
           <g class="orbitInner"><circle cx="200" cy="200" r="124"/><path d="${stroke(rows, 124)}"/></g>
           ${zoom ? `<path class="orbitWindow" pathLength="1" d="${arc(l, r, 105)}" stroke="var(--accent)" stroke-width="3"/>` : ''}

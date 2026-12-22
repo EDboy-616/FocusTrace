@@ -299,7 +299,7 @@ const workspace = (() => {
     const { page, period, date } = state;
     if (root.dataset.page !== page) {
       root.dataset.page = page;
-      document.title = 'FocusTrace · ' + pages[page];
+      document.title = 'HourInk · ' + pages[page];
       dayMotion.navigate($('#pages'), page);
     }
     if (root.dataset.view !== view) {

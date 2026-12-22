@@ -27,36 +27,36 @@ async function buildFixture() {
   mkdirSync(install,{recursive:true});
   mkdirSync(join(dir,'FocusTrace','config'),{recursive:true});
   writeFileSync(join(dir,'FocusTrace','config','setup.json'),'{}');
-  writeFileSync(join(install,'FocusTrace.exe'),'old version');
+  writeFileSync(join(install,'HourInk.exe'),'old version');
   // The fake engine can only write to the test directory baked into this fixture.
   for (const name of ['new','engine']) {
     const script = join(dir,name+'.nsi');
     const lines = ['Unicode true','RequestExecutionLevel user','SilentInstall silent',
       'OutFile "'+name+'.exe"','Section'];
-    if (name==='engine') lines.push('  SetOutPath "'+install+'"','  File /oname=FocusTrace.exe "new.exe"');
+    if (name==='engine') lines.push('  SetOutPath "'+install+'"','  File /oname=HourInk.exe "new.exe"');
     else lines.push('  FileOpen $0 "'+dir+'\\reopened" w','  FileClose $0');
     writeFileSync(script,lines.concat('SectionEnd').join('\n'));
     compile(script);
   }
-  compile('/DVERSION=0.9.6','/DDIST='+dir,
+  compile('/DVERSION=1.0.1','/DDIST='+dir,
     '/DNATIVE='+join(desktop,'../native/windows/target/release/timetrace-resident.exe'),
     join(desktop,'tools/bootstrap.nsi'));
 }
 
 function fixture(require, desktop) {
   const {BrowserWindow,app} = require('electron');
-  app.setVersion('0.9.5');
+  app.setVersion('1.0.0');
   const pref = require.resolve(desktop+'/main/preferences.cjs');
   const create = require(pref);
   const {createUpdates} = require(desktop+'/main/updates.cjs');
-  const name = 'FocusTrace-Setup-0.9.6-win-x64.exe';
+  const name = 'HourInk-Setup-1.0.1-win-x64.exe';
   const file = require('node:fs').readFileSync(require('node:path').join(process.env.LOCALAPPDATA,name));
   const digest = 'sha256:'+require('node:crypto').createHash('sha256').update(file).digest('hex');
   require.cache[pref].exports = opts=>create({...opts,updates:createUpdates({
-    profile:opts.profile,current:'0.9.5',
+    profile:opts.profile,current:'1.0.0',
     notify:state=>BrowserWindow.getAllWindows()[0].webContents.send('window.navigate',{page:'update',state}),
     request:async url=>url.startsWith('https://api.github.com/') ?
-      Response.json({tag_name:'v0.9.6',draft:false,prerelease:false,assets:[{name,state:'uploaded',size:file.length,digest}]}) :
+      Response.json({tag_name:'v1.0.1',draft:false,prerelease:false,assets:[{name,state:'uploaded',size:file.length,digest}]}) :
       new Response(file),
   })});
   require(desktop+'/main/index.cjs');
@@ -75,7 +75,7 @@ try {
   await p.waitForSelector('#settingsButton[data-update]');
   await p.click('#settingsButton');
   await p.click('#aboutTab[data-update]');
-  assert.equal(await p.textContent('#updateTitle'),'发现新版本 v0.9.6');
+  assert.equal(await p.textContent('#updateTitle'),'发现新版本 v1.0.1');
   assert.equal(await p.textContent('#updateAction'),'下载最新版');
   if (process.env.TIMETRACE_SETTINGS_SHOTS==='1') {
     await p.waitForTimeout(400);
@@ -88,7 +88,7 @@ try {
   await p.click('#updateAction[data-action=download]');
   await p.waitForSelector('#updateAction[data-action=install]');
   assert.match(await p.textContent('#updateStatus'),/校验通过/);
-  assert.equal(readFileSync(join(dir,'Programs/FocusTrace/FocusTrace.exe'),'utf8'),'old version');
+  assert.equal(readFileSync(join(dir,'Programs/FocusTrace/HourInk.exe'),'utf8'),'old version');
   if (process.env.TIMETRACE_SETTINGS_SHOTS==='1')
     await p.locator('#settings').screenshot({path:join(desktop,'dist/update-095.png'),scale:'css'});
   await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setContentSize(640,480));

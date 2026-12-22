@@ -11,11 +11,11 @@ async function matchesRun(path) {
     'query', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run',
     '/f', '"' + path + '" --tray', '/d', '/e',
   ], { windowsHide: true, timeout: 2500 });
-  return /^[ \t]+FocusTrace[ \t]+REG_SZ[ \t]+.*" --tray\r?$/m.test(stdout);
+  return /^[ \t]+HourInk[ \t]+REG_SZ[ \t]+.*" --tray\r?$/m.test(stdout);
 }
 
 module.exports = function createStartup(app, testing, contract, options = {}) {
-  const name = options.name || 'FocusTrace';
+  const name = options.name || 'HourInk';
   const path = options.path || process.execPath;
   const args = ['--tray'];
   let simulated = false;
@@ -24,7 +24,7 @@ module.exports = function createStartup(app, testing, contract, options = {}) {
     const item = state.launchItems.find(i => i.name === name && i.scope === 'user');
     if (!item) return false;
     if (item.path.toLowerCase() !== path.toLowerCase()) throw Error('启动项冲突');
-    if (item.args.length === 0 && name === 'FocusTrace') {
+    if (item.args.length === 0 && name === 'HourInk') {
       if (!await (options.matchesRun || matchesRun)(item.path)) throw Error('启动参数不符');
     } else if (item.args.length !== 1 || item.args[0] !== args[0]) throw Error('启动参数不符');
     return item.enabled;

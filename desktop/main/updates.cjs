@@ -8,12 +8,12 @@ const { pipeline } = require('node:stream/promises');
 const { Readable } = require('node:stream');
 const { once } = require('node:events');
 
-const repo = 'EDboy-616/FocusTrace';
+const {repository:repo, product} = require('./identity.cjs');
 const endpoint = 'https://api.github.com/repos/'+repo+'/releases/latest';
 const downloads = 'https://github.com/'+repo+'/releases/download/';
 const day = 86400000;
 const versionPattern = /^(?:0|[1-9]\d{0,4})(?:\.(?:0|[1-9]\d{0,4})){2}$/;
-const filename = version => 'FocusTrace-Setup-'+version+'-win-x64.exe';
+const filename = version => product+'-Setup-'+version+'-win-x64.exe';
 function newer(version, current) {
   if (typeof version !== 'string' || !versionPattern.test(version) || !versionPattern.test(current)) return false;
   const a = version.split('.').map(Number), b = current.split('.').map(Number);
@@ -22,7 +22,7 @@ function newer(version, current) {
 
 async function latest(current, request) {
   const response = await request(endpoint, {
-    headers:{Accept:'application/vnd.github+json','User-Agent':'FocusTrace'},
+    headers:{Accept:'application/vnd.github+json','User-Agent':product},
     redirect:'error', signal:AbortSignal.timeout(12000),
   });
   if (!response.ok) throw Error('release');
@@ -41,7 +41,7 @@ async function latest(current, request) {
 async function fetchAsset(release, request, signal) {
   let url = release.url;
   for (let i=0; i<4; i++) {
-    const res = await request(url,{signal,redirect:'manual',headers:{'User-Agent':'FocusTrace'}});
+    const res = await request(url,{signal,redirect:'manual',headers:{'User-Agent':product}});
     if (res.status === 200 && res.body) return res.body;
     await res.body?.cancel();
     if (![301,302,303,307,308].includes(res.status)) break;
@@ -105,7 +105,7 @@ function createUpdates({profile, current, notify, request = fetch, start = launc
     }
     // An installer may still be running on the first launch of the new version.
     for (const name of await fs.readdir(dir)) {
-      const match = /^FocusTrace-Setup-([0-9.]+)-win-x64\.exe(\.part)?$/.exec(name);
+      const match = /^(?:FocusTrace|HourInk)-Setup-([0-9.]+)-win-x64\.exe(\.part)?$/.exec(name);
       if (match && versionPattern.test(match[1]) && (match[2] || !newer(match[1],current)))
         await fs.unlink(join(dir,name)).catch(()=>{});
     }

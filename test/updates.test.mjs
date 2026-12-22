@@ -7,7 +7,7 @@ import {tmpdir} from 'node:os';
 import {createUpdates,latest,newer} from '../desktop/main/updates.cjs';
 
 const bytes = Buffer.from('synthetic installer');
-const name = 'FocusTrace-Setup-0.10.0-win-x64.exe';
+const name = 'HourInk-Setup-0.10.0-win-x64.exe';
 const asset = {name,state:'uploaded',size:bytes.length,digest:'sha256:'+createHash('sha256').update(bytes).digest('hex')};
 const release = {draft:false,prerelease:false,tag_name:'v0.10.0',assets:[asset]};
 const github = 'https://api.github.com/repos/EDboy-616/FocusTrace/releases/latest';

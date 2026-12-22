@@ -10,7 +10,7 @@ function createManifest({platform, arch, purpose}) {
     throw Error('不支持的打包目标或用途：'+target+' / '+purpose);
   const windows = platform === 'win32';
   const modules = {
-    main: ['index','platform','monitor','layout','assets','bench',
+    main: ['identity','index','platform','monitor','layout','assets','bench',
       ...(windows ? ['resident','window-plan','native-qa','updates'] : []),
       'data','tray','position','material','preferences'],
     ipc: ['index'], preload: ['index','quick'],
@@ -28,7 +28,7 @@ function createManifest({platform, arch, purpose}) {
   const native = 'node_modules/better-sqlite3/prebuilds/'+target+'.node';
   // Windows QA 直接读原 HTML。其余目标用去示例或替换图标后的副本。
   const rewrite = !windows || purpose === 'release';
-  const license = {from:'../LICENSE',to:'LICENSE.FocusTrace.txt'};
+  const license = {from:'../LICENSE',to:'LICENSE.HourInk.txt'};
   const files = [
     'package.json',
     '!node_modules/better-sqlite3/{build,deps,src}/**/*',
@@ -39,7 +39,7 @@ function createManifest({platform, arch, purpose}) {
     {from:'dist/renderer',to:'design',filter:rewrite ? [...renderer,'today-v4.html'] : renderer},
   ];
   const extraResources = windows ? [
-    {from:'icons/focustrace.ico',to:'FocusTrace.ico'},
+    {from:'icons/hourink.ico',to:'HourInk.ico'},
     {from:'dist/helpers/Recording.exe',to:'Recording.exe'},
     {from:'dist/helpers/WindowsIcons.exe',to:'WindowsIcons.exe'},
   ] : [license];

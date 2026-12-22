@@ -46,8 +46,8 @@ async function palette() {
           return {
             view, skin, theme, chart, accent: rgb('--accent'), primary: rgb('--c0'),
             canvas: css('body').backgroundColor, ink: rgb('--ink'), focus: css('#identity .word path').stroke,
-            stage: css('#ft-figure .sign path').fill, intro: rgb('--stage-accent'),
-            marks: [css('#identity .sign path').fill, css('#identity .word path:last-child').stroke,
+            stage: css('#ft-figure .sign path').stroke, intro: rgb('--accent'),
+            marks: [css('#identity .sign path').stroke, css('#identity .sign circle').fill,
               css('#pages [aria-current]').color, css('#analyze').color, css('#themeToggle').color],
           };
         });

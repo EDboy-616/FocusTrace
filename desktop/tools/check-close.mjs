@@ -10,7 +10,7 @@ import { previewLaunch, previewUi } from './preview.mjs';
 
 // Exercise the exact staged installer files without installing on the host.
 const target = process.argv.includes('--installer-files')
-  ? { executablePath:join(dirname(dirname(previewUi)),'installer','win-unpacked','win-unpacked','FocusTrace.exe') }
+  ? { executablePath:join(dirname(dirname(previewUi)),'installer','win-unpacked','win-unpacked','HourInk.exe') }
   : previewLaunch();
 const id = randomUUID().replaceAll('-','');
 execFileSync(process.execPath,[fileURLToPath(new URL('native-fixture.mjs',import.meta.url)),id],{windowsHide:true});

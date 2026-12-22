@@ -1,7 +1,7 @@
-1 ICON "../../desktop/icons/focustrace.ico"
+1 ICON "../../desktop/icons/hourink.ico"
 1 VERSIONINFO
-FILEVERSION 0,9,5,0
-PRODUCTVERSION 0,9,5,0
+FILEVERSION 1,0,0,0
+PRODUCTVERSION 1,0,0,0
 FILEOS 0x40004
 FILETYPE 1
 BEGIN
@@ -9,10 +9,12 @@ BEGIN
   BEGIN
     BLOCK "040904B0"
     BEGIN
-      VALUE "FileDescription", "FocusTrace"
-      VALUE "FileVersion", "0.9.5"
-      VALUE "ProductName", "FocusTrace"
-      VALUE "ProductVersion", "0.9.5"
+      VALUE "CompanyName", "EDboy-616"
+      VALUE "LegalCopyright", "Copyright (c) 2026 EDboy-616"
+      VALUE "FileDescription", "HourInk"
+      VALUE "FileVersion", "1.0.0"
+      VALUE "ProductName", "HourInk"
+      VALUE "ProductVersion", "1.0.0"
     END
   END
   BLOCK "VarFileInfo"

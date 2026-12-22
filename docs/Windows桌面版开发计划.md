@@ -1,4 +1,8 @@
-# FocusTrace（原 TimeTrace · 时迹）Windows 桌面版开发计划
+# HourInk · Windows 桌面版开发记录
+
+当前 Windows 里程碑见 [HourInk 1.0.0](HourInk-v1.0.0.md)。下文按原时间保留旧名称、验证版本和设计记录。
+
+## 历史基线
 
 **[Windows x64 v0.8.6 已发布](https://github.com/EDboy-616/FocusTrace/releases/tag/v0.8.6)，已完成从 v0.8.5 原目录覆盖升级验证。** 本轮设置和速览改动见[新对话从这里接手](#新对话从这里接手)。[安装与采集方案](FocusTrace-v0.8.0-安装与采集方案.md)包括新版首次引导和状态交互。
 

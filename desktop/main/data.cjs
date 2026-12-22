@@ -19,7 +19,7 @@ module.exports = function createDesktopData({ profile, config, root, helper, con
     // 自动化环境必须显式提供模拟服务地址，缺省不访问本机 AW。
     if (testing) env.AW_BASE = process.env.TIMETRACE_QA_AW || 'http://127.0.0.1:0';
     const worker = utilityProcess.fork(join(__dirname, '../workers/data.cjs'), [root, profile, helper, config],
-      { env, serviceName: 'FocusTrace Data', stdio: 'ignore' });
+      { env, serviceName: 'HourInk Data', stdio: 'ignore' });
     worker.on('message', ({ id, result }) => {
       requests.get(id)?.(result);
     });

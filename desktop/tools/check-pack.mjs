@@ -96,8 +96,8 @@ try {
     for (const file of plan.asarUnpack) add(file,join(desktop,file));
     // Windows 助手由原构建流程另行生成，清单预检不要求存在旧的 dist 目录。
     for (const {from,to} of [...plan.extraFiles,...plan.extraResources]) {
-      if (to==='LICENSE.FocusTrace.txt') add(to,resolve(desktop,from));
-      if (to==='FocusTrace.ico') copyFileSync(resolve(desktop,from),join(output,to));
+      if (to==='LICENSE.HourInk.txt') add(to,resolve(desktop,from));
+      if (to==='HourInk.ico') copyFileSync(resolve(desktop,from),join(output,to));
     }
     verifyContents(plan,files,sync);
     if (purpose==='qa') {

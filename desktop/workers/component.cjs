@@ -43,7 +43,7 @@ async function detect() {
   const standard = join(process.env.LOCALAPPDATA,'Programs','ActivityWatch','aw-qt.exe');
   if (process.versions.electron && existsSync(standard) && entries.some(entry=>entry?.includes('�'))) {
     try {
-      await execute(resolve(dirname(process.execPath),'..','FocusTrace.exe'),['--activitywatch-state'],options);
+      await execute(resolve(dirname(process.execPath),'..','HourInk.exe'),['--activitywatch-state'],options);
       return {state:'stopped',exe:standard};
     } catch { return {state:'uncertain'}; }
   }

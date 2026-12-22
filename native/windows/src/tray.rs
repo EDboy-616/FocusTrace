@@ -75,7 +75,7 @@ fn acquire(class: &str, initial: &str) -> Result<Option<Instance>, String> {
         }
         CloseHandle(lock);
     }
-    Err("暂时无法唤醒已运行的 FocusTrace".into())
+    Err("暂时无法唤醒已运行的 HourInk".into())
 }
 
 thread_local! {
@@ -190,9 +190,9 @@ pub fn following(active: bool) {
         ..Default::default()
     };
     let tip = wide(if active {
-        "FocusTrace · ActivityWatch 随应用运行"
+        "HourInk · ActivityWatch 随应用运行"
     } else {
-        "FocusTrace · 单击看速览，双击打开"
+        "HourInk · 单击看速览，双击打开"
     });
     info.szTip[..tip.len()].copy_from_slice(&tip);
     unsafe {
@@ -207,7 +207,7 @@ fn make_menu(state: MenuState) -> HMENU {
             return menu;
         }
         let enabled = |ok| if ok { MF_STRING } else { MF_STRING | MF_GRAYED };
-        AppendMenuW(menu, MF_STRING, 7, wide("打开 FocusTrace").as_ptr());
+        AppendMenuW(menu, MF_STRING, 7, wide("打开 HourInk").as_ptr());
         AppendMenuW(menu, MF_SEPARATOR, 0, null());
         let sync = if state.busy {
             "正在同步…"
@@ -448,7 +448,7 @@ pub fn run(
             Err(error)
         } else {
             WINDOW.set(hwnd);
-            let tip = wide("FocusTrace · 单击看速览，双击打开");
+            let tip = wide("HourInk · 单击看速览，双击打开");
             data.szTip[..tip.len()].copy_from_slice(&tip);
             add_icon(&data);
             let result = if handler(initial) {

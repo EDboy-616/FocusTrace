@@ -119,7 +119,7 @@ const reviewPage = (() => {
     if (privateSearch) {
       if (sample) note = sampleOnly ? '示例数据没有窗口标题。' :
         '示例数据不含窗口标题。切换到本机记录后可搜索已保存的标题。';
-      else if (!value.trim()) note = '请输入标题关键词，仅搜索 FocusTrace 本机已保存的窗口标题。';
+      else if (!value.trim()) note = '请输入标题关键词，仅搜索 HourInk 本机已保存的窗口标题。';
       else {
         note = '正在本机查找…';
         job = new AbortController();

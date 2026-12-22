@@ -8,7 +8,7 @@ const { migrateProfile } = require('./migrate.cjs');
 const TASK_NAME = 'TimeTrace-live';
 const ENTRY = 'src\\aw-importer\\live.mjs';
 const RUN_KEY = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run';
-const LOGIN_NAME = 'FocusTrace';
+const LOGIN_NAME = 'HourInk';
 
 function defaultExec(file, args) {
   return execFileSync(file, args, { windowsHide: true, encoding: 'utf8', timeout: 20000, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -88,8 +88,8 @@ function readLoginItem(exec) {
   // 只有成功列出 Run 且未找到同名项，才能确定可以新增。
   try { out = exec('reg.exe', ['query', RUN_KEY]); }
   catch { return undefined; }
-  if (!/^\s*FocusTrace\s+REG_/im.test(out)) return null;
-  return /^\s*FocusTrace\s+REG_SZ[ \t]+(.+?)\s*$/im.exec(out)?.[1];
+  if (!/^\s*HourInk\s+REG_/im.test(out)) return null;
+  return /^\s*HourInk\s+REG_SZ[ \t]+(.+?)\s*$/im.exec(out)?.[1];
 }
 
 function writeRecord(path, record) {
@@ -166,7 +166,7 @@ async function setup({ profile, legacy, installExe, timeZone, deps = {} }) {
   const target = resolve(profile);
   const source = resolve(legacy);
   if (target.toLowerCase() === source.toLowerCase()) throw Error('新数据目录不能与旧数据目录相同');
-  const exe = resolve(installExe || join(dirname(process.execPath), '..', 'FocusTrace.exe'));
+  const exe = resolve(installExe || join(dirname(process.execPath), '..', 'HourInk.exe'));
   // v0.7–0.8 installed profiles already contain the full layout, including backups.
   // Rename on the same volume after the old resident has stopped. Never merge two profiles.
   const old = join(dirname(target),'TimeTrace');

@@ -51,7 +51,7 @@ async function launch() {
   assert.equal(await count(),0);
 }
 const count=()=>a.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().length);
-const idle=()=>a.evaluate(({app})=>!app.getAppMetrics().some(p=>p.name==='FocusTrace Data'));
+const idle=()=>a.evaluate(({app})=>!app.getAppMetrics().some(p=>p.name==='HourInk Data'));
 const summary=()=>a.evaluate(async({app})=>{
   const s=(await app.timeTraceQA.summary()).summary;
   return [s.total,s.through,s.offline];

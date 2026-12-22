@@ -60,7 +60,7 @@ function verifyContents(plan, files, syncSource) {
   assert.deepEqual(plan,expected,'打包配置与目标不一致');
   const native = 'node_modules/better-sqlite3/prebuilds/'+plan.platform+'-'+plan.arch+'.node';
   assert.deepEqual(plan.asarUnpack,[native]);
-  const allowed = new Set(['package.json',native,rawSync,'LICENSE.FocusTrace.txt',
+  const allowed = new Set(['package.json',native,rawSync,'LICENSE.HourInk.txt',
     ...expected.runtime,...filesFor(plan).map(file=>'design/'+file)]);
   for (const name of files.keys()) assert.ok(allowed.has(name),'未声明的文件：'+name);
   for (const name of allowed) assert.ok(files.get(name)?.length,'缺少文件或内容为空：'+name);

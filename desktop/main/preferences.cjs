@@ -37,7 +37,7 @@ module.exports = function preferences({ profile, data, contract, testing, restor
     const health = !demo && data?.health();
     const platform = process.platform === 'darwin' ? 'macOS' : process.platform === 'win32' ? 'Windows' : process.platform;
     const release = process.platform === 'darwin' ? process.getSystemVersion() : require('node:os').release();
-    const diagnostics = ['FocusTrace '+version, platform+' '+release+' '+process.arch,
+    const diagnostics = ['HourInk '+version, platform+' '+release+' '+process.arch,
       'Electron '+process.versions.electron, 'Chromium '+process.versions.chrome,
       '显示器 '+screen.getAllDisplays().length+' 台，当前缩放 '+Math.round(display.scaleFactor*100)+'%',
       ...(health ? ['ActivityWatch '+(health.version || '—')+' · '+health.state+' · '+new Date(health.checked).toISOString()] : [])].join('\n');
@@ -56,7 +56,7 @@ module.exports = function preferences({ profile, data, contract, testing, restor
         if (!testing) clipboard.writeText(diagnostics);
         return ok({});
       case 'updates':
-        if (!testing) await shell.openExternal('https://github.com/EDboy-616/FocusTrace/releases');
+        if (!testing) await shell.openExternal('https://github.com/'+require('./identity.cjs').repository+'/releases');
         return ok({});
       case 'reset-window': {
         if (win.isFullScreen()) return error('UNAVAILABLE');

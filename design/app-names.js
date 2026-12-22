@@ -1,7 +1,7 @@
 'use strict';
 
 const names = Object.assign(Object.create(null), {
-  focustrace: 'FocusTrace',
+  hourink: 'HourInk',
   wps: 'WPS 文字',
   msedge: 'Microsoft Edge',
   weixin: '微信',
@@ -20,6 +20,6 @@ const appBase = (exe) =>
     .split(/[\\/]/)
     .at(-1)
     .replace(/\.exe$/i, '')
-    .replace(/^(?:timetrace|focustrace|时迹)$/i, 'FocusTrace') || 'unknown';
+    .replace(/^(?:timetrace|focustrace|hourink|时迹)$/i, 'HourInk') || 'unknown';
 
 if (typeof module !== 'undefined') module.exports = { names, appBase };

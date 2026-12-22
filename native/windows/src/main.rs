@@ -296,7 +296,7 @@ fn prepare_profile(ui: &Path, profile: &Path, legacy: &Path) -> Result<(), Strin
     let install = ui
         .parent()
         .and_then(|folder| folder.parent())
-        .map(|root| root.join("FocusTrace.exe"))
+        .map(|root| root.join("HourInk.exe"))
         .unwrap_or_default();
     let script = ui
         .with_file_name("resources")
@@ -359,7 +359,7 @@ fn run() -> Result<(), String> {
     let mut host = Resident {
         background: background::Background::new(profile.clone(), config),
         power: background::Power::default(),
-        executable: folder.join("FocusTrace.exe"),
+        executable: folder.join("HourInk.exe"),
         ui: None,
         serial: 0,
         reopen: None,
@@ -368,12 +368,12 @@ fn run() -> Result<(), String> {
         watch: None,
     };
     if !host.executable.is_file() {
-        return Err("找不到界面程序，请重新安装 FocusTrace。".into());
+        return Err("找不到界面程序，请重新安装 HourInk。".into());
     }
     let testing = qa.is_some();
     tray::run(
         &class,
-        &folder.join("resources/FocusTrace.ico"),
+        &folder.join("resources/HourInk.ico"),
         initial,
         testing,
         || {
@@ -381,7 +381,7 @@ fn run() -> Result<(), String> {
                 return Ok(());
             }
             prepare_profile(
-                &folder.join("FocusTrace.exe"),
+                &folder.join("HourInk.exe"),
                 &profile,
                 &local.join("TimeTrace-Prototype041"),
             )
@@ -391,7 +391,7 @@ fn run() -> Result<(), String> {
             Err(err) => {
                 eprintln!("{err}");
                 if action != "tick" && !testing {
-                    report("暂时无法打开 FocusTrace 界面。");
+                    report("暂时无法打开 HourInk 界面。");
                 }
                 true
             }
@@ -405,7 +405,7 @@ fn report(text: &str) {
         MessageBoxW(
             std::ptr::null_mut(),
             message.as_ptr(),
-            windows_sys::w!("FocusTrace"),
+            windows_sys::w!("HourInk"),
             MB_ICONERROR,
         );
     }

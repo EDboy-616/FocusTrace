@@ -27,7 +27,7 @@ function header({platform,arch}) {
 
 function fixture(options=mac) {
   const plan = createManifest(options);
-  const files = new Map([['package.json',source('desktop/package.json')],['LICENSE.FocusTrace.txt',source('LICENSE')],
+  const files = new Map([['package.json',source('desktop/package.json')],['LICENSE.HourInk.txt',source('LICENSE')],
     [plan.asarUnpack[0],header(plan)]]);
   for (const group of plan.files.filter(item=>typeof item!=='string')) {
     for (const file of group.filter) {
@@ -51,8 +51,8 @@ for (const [platform,arch] of [['win32','x64'],['darwin','arm64'],['darwin','x64
     assert.deepEqual(plan.files.find(g=>g.from==='../src').filter,['aw-importer/sync.mjs']);
     assert.ok(plan.files.includes('!node_modules/better-sqlite3/prebuilds/!('+platform+'-'+arch+'.node)'));
     assert.equal(files.has('design/sample.js'),purpose==='qa');
-    assert.equal(files.has('design/assets/focustrace.png'),platform==='darwin');
-    assert.equal(files.has('design/assets/timetrace.ico'),platform==='win32');
+    assert.equal(files.has('design/assets/hourink.png'),platform==='darwin');
+    assert.equal(files.has('design/assets/hourink.ico'),platform==='win32');
     for (const path of ['main/index.cjs','main/platform.cjs','ipc/index.cjs','preload/index.cjs','preload/quick.cjs',
       'workers/data.cjs','workers/access.cjs','workers/storage.cjs','workers/protect.cjs','workers/summary-cache.cjs',
       'shared/contracts/v1.cjs','shared/contracts/summary.cjs','src/schedule.cjs','src/data-service.mjs'])
@@ -75,8 +75,8 @@ test('Windows 保持原助手、许可位置与 QA/正式 HTML 分流，重复�
   const options = {platform:'win32',arch:'x64',purpose:'release'};
   const first = createManifest(options);
   const next = createManifest(options);
-  assert.deepEqual(first.extraResources.map(f=>f.to),['FocusTrace.ico','Recording.exe','WindowsIcons.exe']);
-  assert.deepEqual(first.extraFiles,[{from:'../LICENSE',to:'LICENSE.FocusTrace.txt'}]);
+  assert.deepEqual(first.extraResources.map(f=>f.to),['HourInk.ico','Recording.exe','WindowsIcons.exe']);
+  assert.deepEqual(first.extraFiles,[{from:'../LICENSE',to:'LICENSE.HourInk.txt'}]);
   for (const path of ['main/updates.cjs','main/resident.cjs','main/native-qa.cjs','main/window-plan.cjs','workers/recording.cjs',
     'workers/migrate.cjs','workers/pulse.cjs','workers/component.cjs','workers/setup.cjs'])
     assert.ok(first.runtime.includes(path));
@@ -94,7 +94,7 @@ test('Windows 保持原助手、许可位置与 QA/正式 HTML 分流，重复�
 test('两个 Mac 架构都排除 Windows 外壳、启动迁移、助手、安装器及其构建步骤',()=>{
   for (const arch of ['arm64','x64']) for (const purpose of ['qa','release']) {
     const plan=createManifest({...mac,arch,purpose});
-    assert.deepEqual(plan.extraResources,[{from:'../LICENSE',to:'LICENSE.FocusTrace.txt'}]);
+    assert.deepEqual(plan.extraResources,[{from:'../LICENSE',to:'LICENSE.HourInk.txt'}]);
     assert.deepEqual(plan.extraFiles,[]);
     assert.doesNotMatch(JSON.stringify(plan),/\.exe|\.ico|\.nsi|win32|native-qa|resident|window-plan|workers\/(?:pulse|recording|component|migrate|setup)|startup\.cjs|activitywatch|afterPack|cargo/i);
   }
@@ -108,7 +108,7 @@ test('拒绝未知目标、用途和未经验证的架构组合',()=>{
 test('缺少主进程、预加载、数据进程、动态资源、许可或修改原始 sync.mjs 都不能通过',()=>{
   const {plan,files}=fixture();
   for (const path of ['main/index.cjs','preload/quick.cjs','workers/data.cjs','design/review.js',
-    'design/range-charts.css','design/tide.css','LICENSE.FocusTrace.txt']) {
+    'design/range-charts.css','design/tide.css','LICENSE.HourInk.txt']) {
     const copy=new Map(files);
     copy.delete(path);
     assert.throws(()=>verifyContents(plan,copy,sync),/缺少文件/);
@@ -129,7 +129,7 @@ test('文件名正确但二进制架构不符、损坏或解包清单错配均�
 
 test('Mac 拒绝夹带 Windows 文件、个人数据库、日志、证书和额外示例',()=>{
   const {plan,files}=fixture();
-  for (const path of ['FocusTrace.exe','workers/component.cjs','resources/Recording.exe','WindowsIcons.exe',
+  for (const path of ['HourInk.exe','workers/component.cjs','resources/Recording.exe','WindowsIcons.exe',
     'ActivityWatch-setup.exe','data/events.db','backups/demo/events.db-wal','profile/trace.log','key.p12','design/sample.js']) {
     const copy=new Map(files);
     copy.set(path,Buffer.from('fixture'));

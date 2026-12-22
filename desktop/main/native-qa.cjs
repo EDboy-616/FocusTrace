@@ -45,7 +45,7 @@ module.exports=function qaObserver(profile,current) {
     (process.env.TIMETRACE_QA_HANDOFF==='1' ? ',#screen .blankDay' : '');
   const mainReady=w=>ready(w,'main',"!!document.querySelector('"+content+"')");
   app.on('browser-window-created',(_,w)=>{
-    const quick=w.getTitle()==='FocusTrace · 速览';
+    const quick=w.getTitle()==='HourInk · 速览';
     if(quick) card=w;
     w.once('show',()=>{
       if (quick) {

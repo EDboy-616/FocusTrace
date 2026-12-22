@@ -243,7 +243,7 @@ async function loadAppIcons(id, checkOnly = false, attempt = 0) {
     for (const { exe, name: product, png, background } of entries) {
       const key = appBase(exe).toLowerCase();
       // 保留中文系统名和产品别名，其他应用可以用本机版本信息纠正进程名。
-      const label = ['weixin', 'wechat', 'explorer', 'windowsterminal', 'searchhost', 'wps', 'focustrace'].includes(key)
+      const label = ['weixin', 'wechat', 'explorer', 'windowsterminal', 'searchhost', 'wps', 'hourink'].includes(key)
         ? ''
         : product;
       const old = localApps.get(key);

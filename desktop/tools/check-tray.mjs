@@ -15,7 +15,7 @@ async function measure(label) {
   const result = execFileSync('pwsh', ['-NoProfile','-Command',`
     $ids = @(${pids.join(',')})
     $samples = 1..8 | ForEach-Object {
-      $list = Get-CimInstance -ClassName Win32_PerfRawData_PerfProc_Process -Filter "Name LIKE 'aw-%' OR Name LIKE 'FocusTrace%'"
+      $list = Get-CimInstance -ClassName Win32_PerfRawData_PerfProc_Process -Filter "Name LIKE 'aw-%' OR Name LIKE 'HourInk%'"
       $ws = ($list | Where-Object { $_.IDProcess -in $ids } | Measure-Object -Property WorkingSetPrivate -Sum).Sum
       $aw = ($list | Where-Object { $_.Name -like 'aw-*' } | Measure-Object -Property WorkingSetPrivate -Sum).Sum
       [pscustomobject]@{ws=$ws / 1MB;aw=$aw / 1MB}
@@ -25,7 +25,7 @@ async function measure(label) {
     ($samples | Measure-Object -Property ws -Maximum).Maximum
     ($samples | Measure-Object -Property aw -Average).Average
   `], {windowsHide:true, encoding:'utf8'});
-  console.log(label, pids.length, '个进程，FocusTrace 私有工作集平均 / 最高 / AW 平均 MiB',result.trim().split(/\s+/).map(n=>Number(n).toFixed(2)));
+  console.log(label, pids.length, '个进程，HourInk 私有工作集平均 / 最高 / AW 平均 MiB',result.trim().split(/\s+/).map(n=>Number(n).toFixed(2)));
 }
 const env = { ...process.env, TIMETRACE_QA: randomUUID().replaceAll('-',''), TIMETRACE_BENCH:'0' };
 const a = await electron.launch({...previewLaunch(), env, cwd: tmpdir(), timeout:12000 });
@@ -65,7 +65,7 @@ try {
   assert.equal(await page.evaluate(()=>view),'d');
   const mainId = (await windows())[0].id;
   assert.deepEqual(await a.evaluate(({app})=>app.timeTraceQA.menu().items.map(i=>i.label||'')),
-    ['打开 FocusTrace','','立即同步','暂停同步','','设置','退出']);
+    ['打开 HourInk','','立即同步','暂停同步','','设置','退出']);
   await event('click');
   await wait(55);
   await event('double-click');

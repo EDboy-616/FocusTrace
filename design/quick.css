@@ -129,3 +129,14 @@ button { min-width:0; white-space:nowrap; }
   #content { grid-template-rows:34px minmax(0,1fr); }
   #plot { display:none; }
 }
+
+@keyframes ink-tick {
+  from { transform: translateY(-16px) scale(.4); opacity:0; }
+  70% { transform: translateY(1px) scale(1.1); }
+  to { transform:none; opacity:1; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-motion]:not([data-motion="reduce"]) #logo circle {
+    transform-box:fill-box; transform-origin:center; animation:ink-tick 320ms ease-out;
+  }
+}

@@ -67,11 +67,11 @@
     panel.innerHTML = `
       <fieldset class="recordModes" aria-label="启动模式">
         <label><input type="radio" name="recordMode" value="background" disabled>
-          <span><strong>仅后台记录</strong><em>推荐</em><small>登录时只启动 ActivityWatch。退出 FocusTrace 后继续记录，下次打开自动补齐。</small></span></label>
+          <span><strong>仅后台记录</strong><em>推荐</em><small>登录时只启动 ActivityWatch。退出 HourInk 后继续记录，下次打开自动补齐。</small></span></label>
         <label><input type="radio" name="recordMode" value="linked" disabled>
-          <span><strong>随应用启停</strong><small>登录时不启动。打开 FocusTrace 开始记录，最小化到托盘时继续，退出时停止。</small></span></label>
+          <span><strong>随应用启停</strong><small>登录时不启动。打开 HourInk 开始记录，最小化到托盘时继续，退出时停止。</small></span></label>
         <label><input type="radio" name="recordMode" value="login" disabled>
-          <span><strong>开机启动 FocusTrace</strong><small>登录时静默启动并同步，仅显示 FocusTrace 托盘。可随时速览，退出即停止记录。</small></span></label>
+          <span><strong>开机启动 HourInk</strong><small>登录时静默启动并同步，仅显示 HourInk 托盘。可随时速览，退出即停止记录。</small></span></label>
       </fieldset>
       <div class="option recordAction"><div><span id="recordTitle">本机记录</span>
         <small id="recordNote" role="status"></small></div>
@@ -94,7 +94,7 @@
     prompt.innerHTML = `
       <div class="closeHeading"><svg viewBox="0 0 24 24" aria-hidden="true">
         <rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 20h8M12 8v6m-3-3 3 3 3-3"/></svg>
-        <h2 id="closeQuestion">关闭 FocusTrace 窗口？</h2></div>
+        <h2 id="closeQuestion">关闭 HourInk 窗口？</h2></div>
       <p id="closeMessage"></p>
       <label class="rememberClose"><input type="checkbox" id="rememberClose">记住我的选择</label>
       <div class="closeActions">
@@ -108,7 +108,7 @@
     function exitEffect(p) {
       if (p?.external) return '退出后，独立运行的 ActivityWatch 不受影响。';
       if (!p?.authorized || p.stopped) return '退出不会更改当前的记录设置。';
-      return p.mode === 'background' ? '退出后，ActivityWatch 仍会在后台记录。' : '退出应用会同时停止由 FocusTrace 启动的记录。';
+      return p.mode === 'background' ? '退出后，ActivityWatch 仍会在后台记录。' : '退出应用会同时停止由 HourInk 启动的记录。';
     }
     function showClose() {
       for (const item of options.querySelectorAll('input')) item.checked = item.value === savedClose;
@@ -156,7 +156,7 @@
       toggle.disabled = busy || !p.authorized || p.external;
       $('#recordTitle').textContent = p.external ? '独立采集正在运行' : p.stopped ? '记录已停止' : '本机记录';
       $('#recordNote').textContent = busy ? '正在切换，请稍候…' : p.external ?
-        '当前使用独立运行的 ActivityWatch。请从它的菜单停止，再重新打开 FocusTrace。' :
+        '当前使用独立运行的 ActivityWatch。请从它的菜单停止，再重新打开 HourInk。' :
         !p.authorized ? '请先在「同步」中授予读取权限。' :
         p.stopped ? '已停用自动启动，恢复后按所选模式记录。' : '暂停同步只暂停导入。停止记录会一并关闭自动启动。';
     }

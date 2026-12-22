@@ -1,4 +1,5 @@
-FocusTrace 0.9.5 · ActivityWatch 0.14.5 (Windows x64, classic)
+HourInk 1.0.0 · ActivityWatch 0.14.5 (Windows x64, classic)
+HourInk is independently developed. No affiliation with or endorsement by ActivityWatch is implied.
 ActivityWatch is distributed unmodified. Copyright ActivityWatch contributors.
 Mozilla Public License 2.0, see LICENSE.ActivityWatch.txt.
 Installer and upstream notices
@@ -8,6 +9,6 @@ https://github.com/ActivityWatch/activitywatch/tree/v0.14.5
 git clone --recursive --branch v0.14.5 https://github.com/ActivityWatch/activitywatch.git
 SHA-256 c0472170ba204adcf0385fa28370f8308473ad69f6f09d9e48aa19538b53aa7b
 
-联动时，在 FocusTrace 托盘菜单选择「退出并停止记录」即可停止。
-独立运行时，退出或卸载 FocusTrace 后仍可能记录。可在 ActivityWatch 托盘选择 Quit ActivityWatch，取消 Start at login 可关闭登录启动。
-可在卸载 FocusTrace 时勾选「同时卸载 ActivityWatch」，也可在 Windows 已安装应用中单独卸载。
+联动时，在 HourInk 托盘菜单选择「退出并停止记录」即可停止。
+独立运行时，退出或卸载 HourInk 后仍可能记录。可在 ActivityWatch 托盘选择 Quit ActivityWatch，取消 Start at login 可关闭登录启动。
+可在卸载 HourInk 时勾选「同时卸载 ActivityWatch」，也可在 Windows 已安装应用中单独卸载。

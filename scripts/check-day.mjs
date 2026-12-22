@@ -112,11 +112,11 @@ async function check(...argv) {
   console.log(date + ' 日界 – ' + until + '（' + timeZone + '）');
   for (const [name, rows] of [
     ['ActivityWatch 重算', expected],
-    ['FocusTrace 已同步', actual],
+    ['HourInk 已同步', actual],
   ])
     console.log(name, rows.length + ' 段', (total(rows) / 1000).toFixed(3) + ' 秒');
   console.log(
-    '时长差（FocusTrace 减去重算值）',
+    '时长差（HourInk 减去重算值）',
     (delta / 1000).toFixed(3) + ' 秒',
     total(expected) ? ((100 * delta) / total(expected)).toFixed(2) + '%' : '',
   );

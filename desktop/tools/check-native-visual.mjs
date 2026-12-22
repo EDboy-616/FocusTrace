@@ -155,7 +155,7 @@ async function checkColors(app,page) {
         const canvas=getComputedStyle(document.documentElement).getPropertyValue('--canvas').trim();
         const rgb=canvas.slice(1).match(/../g).map(hex=>parseInt(hex,16)).join(', ');
         const logo=getComputedStyle(document.querySelector('#identity .sign')).color;
-        const trace=getComputedStyle(document.querySelector('#identity .word path:last-child')).stroke;
+        const trace=getComputedStyle(document.querySelector('#identity .sign path:last-child')).stroke;
         return [bg==='rgb('+rgb+')',logo===trace,document.getAnimations().filter(a=>a.transitionProperty?.includes('color')).length];
       },[theme,skin]);
       assert.deepEqual(result,[true,true,0],view+'/'+theme+'/'+skin);
@@ -206,7 +206,7 @@ async function checkMove(app,page) {
 
 async function check(version, baseline) {
   const folder=!baseline && process.env.TIMETRACE_STAGE==='1'?'../dist/candidate/v':'../dist/v';
-  const executablePath = fileURLToPath(new URL(folder + version + '/win-unpacked/' + (baseline ? 'TimeTrace.exe' : 'FocusTrace.exe'),import.meta.url));
+  const executablePath = fileURLToPath(new URL(folder + version + '/win-unpacked/' + (baseline ? 'TimeTrace.exe' : 'HourInk.exe'),import.meta.url));
   const env = {...process.env, TIMETRACE_QA:randomUUID().replaceAll('-',''), TIMETRACE_QA_DATA:'0',
     TIMETRACE_BENCH:'0', TIMETRACE_IDLE_BENCH:'0'};
   // Run the actual v0.5.1 UI path with a test parent. Native end-to-end tests

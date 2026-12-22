@@ -8,14 +8,20 @@ using System.Security.Principal;
 using System.Runtime.InteropServices;
 using Microsoft.Win32;
 
+[assembly: System.Reflection.AssemblyProduct("HourInk")]
+[assembly: System.Reflection.AssemblyCompany("EDboy-616")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.0.0")]
+[assembly: System.Reflection.AssemblyTitle("HourInk · Recording")]
 static class Recording {
     static readonly string sid = WindowsIdentity.GetCurrent().User.Value;
-    static readonly string name = "FocusTrace.Recorder." + sid;
+    static readonly string legacy = "FocusTrace.Recorder." + sid;
+    static string name = "HourInk.Recorder." + sid;
     static readonly string root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs");
     static readonly string aw = Path.Combine(root, @"ActivityWatch\aw-qt.exe");
-    static readonly string command = "\"" + Path.Combine(root, @"FocusTrace\FocusTrace.exe") + "\" --tray";
+    static readonly string command = "\"" + Path.Combine(root, @"FocusTrace\HourInk.exe") + "\" --tray";
     const string run = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    const string author = "FocusTrace";
+    const string author = "EDboy-616";
+    const string login = "HourInk";
     static bool Same(string a, string b) { return String.Equals(a,b,StringComparison.OrdinalIgnoreCase); }
     static bool Mine(string user) {
         return Same(user,sid) || Same(user,WindowsIdentity.GetCurrent().Name) ||
@@ -27,7 +33,7 @@ static class Recording {
         catch(COMException e) { if (e.ErrorCode == unchecked((int)0x80070002)) return null; throw; }
         catch(FileNotFoundException) { return null; }
         dynamic d = task.Definition;
-        if (d.RegistrationInfo.Author != author || !Mine(d.Principal.UserId) ||
+        if (d.RegistrationInfo.Author != (name == legacy ? "FocusTrace" : author) || !Mine(d.Principal.UserId) ||
             d.Actions.Count != 1 || d.Actions[1].Type != 0 || !Same(d.Actions[1].Path,aw) ||
             d.Actions[1].Arguments != "--no-gui" || d.Triggers.Count != 1 ||
             d.Triggers[1].Type != 9 || !Mine(d.Triggers[1].UserId))
@@ -37,7 +43,7 @@ static class Recording {
     static dynamic Register(dynamic service,dynamic folder) {
         dynamic d = service.NewTask(0);
         d.RegistrationInfo.Author = author;
-        d.RegistrationInfo.Description = "FocusTrace · 仅后台记录。登录时直接运行官方 ActivityWatch。";
+        d.RegistrationInfo.Description = "HourInk · 仅后台记录。登录时直接运行官方 ActivityWatch。";
         d.Principal.UserId = sid;
         d.Principal.LogonType = 3; // InteractiveToken
         d.Principal.RunLevel = 0;
@@ -97,8 +103,15 @@ static class Recording {
             service.Connect();
             dynamic folder = service.GetFolder(@"\");
             dynamic task = Get(folder);
+            // Adopt an owned old task in place. Never register a second trigger.
+            if (task == null) {
+                string current = name;
+                name = legacy;
+                task = Get(folder);
+                if (task == null) name = current;
+            }
             using(var key = Registry.CurrentUser.CreateSubKey(run)) {
-                object old = key.GetValue(author);
+                object old = key.GetValue(login);
                 bool owned = Same(old as string,command);
                 if (mode == "query") {
                     Console.WriteLine(task != null ? (!task.Enabled ? "disabled" :
@@ -121,9 +134,9 @@ static class Recording {
                     StopTask(task);
                     folder.DeleteTask(name,0);
                 }
-                if (mode == "login") key.SetValue(author,command,RegistryValueKind.String);
-                else if (owned) key.DeleteValue(author,false);
-                if (Same(key.GetValue(author) as string,command) != (mode == "login")) return 5;
+                if (mode == "login") key.SetValue(login,command,RegistryValueKind.String);
+                else if (owned) key.DeleteValue(login,false);
+                if (Same(key.GetValue(login) as string,command) != (mode == "login")) return 5;
                 return 0;
             }
         } catch(Exception e) {

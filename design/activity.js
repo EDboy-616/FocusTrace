@@ -87,7 +87,7 @@
   head.after(confirm);
   let confirmAction, action, busy = false, serial = 0, timer;
   const prompts = {
-    grant:['允许 FocusTrace 读取 ActivityWatch 的前台应用、窗口标题和空闲记录并保存在本机？首次读取最近 48 小时，恢复授权后可能补读更早的未同步记录。','允许读取并连接'],
+    grant:['允许 HourInk 读取 ActivityWatch 的前台应用、窗口标题和空闲记录并保存在本机？首次读取最近 48 小时，恢复授权后可能补读更早的未同步记录。','允许读取并连接'],
     install:['使用安装包内的官方 ActivityWatch 0.14.5 恢复本机活动记录？','修复记录组件'],
     revoke:['收回读取权限？已保存的记录会保留，ActivityWatch 仍可继续记录。','确认收回']
   };
@@ -206,7 +206,7 @@
       !managedRecording && mode === 'down' ? '请确认本机 ActivityWatch 正在运行，再重新检测。已保存的历史仍可查看。' :
       !managedRecording && text.includes('缺失') ? '请检查 ActivityWatch 的窗口和空闲数据来源，再重新检测。' :
       h?.installation === 'absent' ? '如有便携版，请先启动它，再重新检测。' :
-      s?.linked && (mode === 'down' || text.includes('缺失')) ? '请先重新检测。若仍未恢复，从托盘退出 FocusTrace 后再打开。' :
+      s?.linked && (mode === 'down' || text.includes('缺失')) ? '请先重新检测。若仍未恢复，从托盘退出 HourInk 后再打开。' :
       mode === 'down' ? '请检查本机连接，或重新启动 ActivityWatch。' :
       text.includes('缺失') ? '右键 ActivityWatch 托盘图标，在 Modules 检查 aw-watcher-window 和 aw-watcher-afk 是否已启用。' :
       sync?.missing ? '部分历史时段缺少记录。清除提示后仍会尝试补齐，新缺口会再次提醒。' :
@@ -231,7 +231,7 @@
       if (!response.ok) throw Error();
       runtime.update(response.data);
       if (key === 'revoke') message.textContent = '已停止读取，已存记录保留。';
-    } catch { message.textContent = managedRecording ? '操作未完成。请重新检测或重新运行 FocusTrace 安装包。' :
+    } catch { message.textContent = managedRecording ? '操作未完成。请重新检测或重新运行 HourInk 安装包。' :
       '操作未完成。请检查本机 ActivityWatch 连接后重试。'; }
     finally {
       busy = false;

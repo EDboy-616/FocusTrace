@@ -69,7 +69,7 @@ function fakeMachine(xml) {
     }
     if (file === 'reg.exe' && args[0] === 'query') {
       if (machine.login === null) return args[1] + '\r\n';
-      return `HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run\r\n    FocusTrace    REG_SZ    ${machine.login}\r\n`;
+      return `HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run\r\n    HourInk    REG_SZ    ${machine.login}\r\n`;
     }
     if (file === 'reg.exe' && args[0] === 'add') {
       machine.login = args[args.indexOf('/d') + 1];
@@ -101,7 +101,7 @@ test('迁移后把已启用的旧登录任务切换为新版登录启动，并�
   const record = JSON.parse(readFileSync(join(profile, 'config', 'legacy-task.json'), 'utf8'));
   assert.equal(record.switched, true);
   assert.match(record.originalXml, /<Enabled>true<\/Enabled>/);
-  assert.deepEqual(record.loginItem, { name: 'FocusTrace', path: installExe, args: ['--tray'] });
+  assert.deepEqual(record.loginItem, { name: 'HourInk', path: installExe, args: ['--tray'] });
 });
 
 test('同名登录项路径冲突时不覆盖也不停用旧任务；原任务已停用时保持关闭', async t => {
@@ -141,7 +141,7 @@ test('旧任务无法停用或启动项回读不一致时回滚并保留旧入�
   const broken = (file, args) => {
     if (file === 'reg.exe' && args[0] === 'add') return '';
     if (!machine.enabled && file === 'reg.exe' && args[0] === 'query') {
-      return 'HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run\r\n    FocusTrace    REG_SZ    "C:\\Wrong\\TimeTrace.exe" --tray\r\n';
+      return 'HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run\r\n    HourInk    REG_SZ    "C:\\Wrong\\TimeTrace.exe" --tray\r\n';
     }
     return machine.exec(file, args);
   };

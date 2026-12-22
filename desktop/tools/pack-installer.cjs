@@ -1,7 +1,7 @@
 // v0.8 安装包构建：electron-builder + NSIS（当前用户安装，无需管理员）。
 // 分两步：
 // 1) 先用 dir 目标打出普通 Electron 包（让 electron-builder 自己完成校验、图标与元数据写入）；
-// 2) 把目录重排成和 v0.5.3 一致的布局：根目录的 FocusTrace.exe 是外层 Rust 入口，
+// 2) 把目录重排成和 v0.5.3 一致的布局：根目录的 HourInk.exe 是外层 Rust 入口，
 //    win-unpacked/ 里是 Electron 界面程序；再用 prepackaged 方式交给 NSIS 打包，避免第二次重排文件。
 const { build, Platform, Arch } = require('electron-builder');
 const { copyFileSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync } = require('node:fs');
@@ -35,7 +35,7 @@ const nsis = {
   allowToChangeInstallationDirectory: false,
   createDesktopShortcut: true,
   createStartMenuShortcut: true,
-  shortcutName: 'FocusTrace',
+  shortcutName: 'HourInk',
   deleteAppDataOnUninstall: false,
   runAfterFinish: false,
   packElevateHelper: false,
@@ -60,26 +60,31 @@ async function main() {
     if (name === 'win-unpacked') continue;
     renameSync(join(flat, name), join(inner, name));
   }
-  copyFileSync(rustExe, join(flat, 'FocusTrace.exe'));
+  copyFileSync(rustExe, join(flat, 'HourInk.exe'));
   copyFileSync(component,join(inner,'resources',aw.name));
   await aw.verify(join(inner,'resources',aw.name));
   for (const file of ['ActivityWatch.txt','LICENSE.ActivityWatch.txt'])
     copyFileSync(join(__dirname,file),join(flat,file));
 
+  const { getMakeNsisPath } = require('app-builder-lib/out/toolsets/windows');
+  const tool = await getMakeNsisPath();
+  require('./notices.cjs')(flat,tool.env.NSISDIR);
   await build({
     prepackaged: flat,
     targets: Platform.WINDOWS.createTarget('nsis', Arch.x64),
     config: { ...buildConfig(), nsis },
   });
-  const { getMakeNsisPath } = require('app-builder-lib/out/toolsets/windows');
-  const tool = await getMakeNsisPath();
   execFileSync(tool.path, ['/V2', '/INPUTCHARSET','UTF8', '/DVERSION='+version,
     '/DDIST='+resolve(outDir), '/DNATIVE='+rustExe, resolve(__dirname,'bootstrap.nsi')],
     { env:{...process.env,...tool.env}, windowsHide:true, stdio:'inherit' });
-  const artifact = resolve(outDir,'FocusTrace-Setup-'+version+'-win-x64.exe');
+  const artifact = resolve(outDir,'HourInk-Setup-'+version+'-win-x64.exe');
   const digest = require('node:crypto').createHash('sha256');
   for await (const chunk of require('node:fs').createReadStream(artifact)) digest.update(chunk);
   require('node:fs').writeFileSync(artifact+'.sha256',digest.digest('hex')+'  '+require('node:path').basename(artifact)+'\n');
+  // v0.9.5 accepts only this exact historical asset name. Both files have identical bytes.
+  const alias=artifact.replace('HourInk-Setup-', 'FocusTrace-Setup-');
+  copyFileSync(artifact,alias);
+  require('node:fs').writeFileSync(alias+'.sha256',require('node:fs').readFileSync(artifact+'.sha256','utf8').replace('HourInk-Setup-', 'FocusTrace-Setup-'));
   for (const name of ['engine.exe','engine.exe.blockmap']) rmSync(join(outDir,name),{force:true});
 }
 

@@ -4,6 +4,7 @@ const { join, extname } = require('node:path');
 const { entry, resolver, filesFor, pageIcon, desktopHead } = require('./assets.cjs');
 const { layout, read, place, trackWindow } = require('./layout.cjs');
 
+const identity = require('./identity.cjs');
 const { desktopLaunch } = require('./platform.cjs');
 const { platform, launcher, root, profile, config, icon, helper, testing, pipe, managedRecording, macOS } =
   desktopLaunch({ platform:process.platform, app, env:process.env, resourcesPath:process.resourcesPath });
@@ -28,7 +29,7 @@ app.setPath('userData', profile);
 app.setPath('sessionData', profile);
 app.setAppLogsPath(join(profile, 'logs'));
 if (process.platform === 'win32')
-  app.setAppUserModelId(testing ? 'local.focustrace.QA-' + process.env.TIMETRACE_QA : 'local.focustrace');
+  app.setAppUserModelId(testing ? 'local.focustrace.QA-' + process.env.TIMETRACE_QA : identity.appId);
 app.enableSandbox();
 // 仅旧版对照测试和非打包开发入口保留原开关。Rust 原型始终保留完整绘制。
 const saver = !pipe && (testing || !app.isPackaged) && read(join(config,'tray.json'))?.saver === true;
@@ -97,7 +98,7 @@ function openMain(blank = false) {
   const dark = tray?.appearance().theme === 'dark';
   const win = main = new BrowserWindow({
     ...initial.bounds, minWidth: initial.minWidth, minHeight: initial.minHeight,
-    show: false, title: 'FocusTrace', icon, frame: macOS,
+    show: false, title: 'HourInk', icon, frame: macOS,
     backgroundColor: dark ? '#101318' : '#f7f9f7',
     webPreferences: {
       preload: join(__dirname, '../preload/index.cjs'),
@@ -149,7 +150,7 @@ function openMain(blank = false) {
   const demo = sampleOnly;
   win.loadURL(blank ? 'about:blank' : entry + (demo ? '?demo' : '')).catch(error => {
     if (win.isDestroyed()) return;
-    console.error('无法加载 FocusTrace', error.code);
+    console.error('无法加载 HourInk', error.code);
     win.close();
   });
   return win;
@@ -192,7 +193,7 @@ if (!app.requestSingleInstanceLock()) {
     }
     const installed = platform === 'win32' && process.arch === 'x64' && app.isPackaged &&
       !testing && !hasSample && process.execPath.toLowerCase() ===
-        join(process.env.LOCALAPPDATA,'Programs','FocusTrace','win-unpacked','FocusTrace.exe').toLowerCase();
+        join(process.env.LOCALAPPDATA,'Programs',identity.profile,'win-unpacked','HourInk.exe').toLowerCase();
     const updates = installed ? require('./updates.cjs').createUpdates({
       profile, current:app.getVersion(),
       notify:state=>{

@@ -270,7 +270,7 @@ test('登录启动固定路径和静默参数，写后回读，异路径冲突�
 
 test('安装器静默参数被 Electron 省略时必须核对完整命令行', {skip:process.platform!=='win32'}, async () => {
   const path = 'C:/应用/Focus Trace/TimeTrace.exe';
-  let item = {name:'FocusTrace',scope:'user',path,args:[],enabled:true};
+  let item = {name:'HourInk',scope:'user',path,args:[],enabled:true};
   let exact = false, writes = 0;
   const change = startup({
     isPackaged:true, getLoginItemSettings:()=>({launchItems:item ? [item] : []}),

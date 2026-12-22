@@ -1,15 +1,16 @@
 Unicode true
 RequestExecutionLevel user
-Name "FocusTrace"
-Icon "..\icons\focustrace.ico"
-OutFile "${DIST}\FocusTrace-Setup-${VERSION}-win-x64.exe"
+Name "HourInk"
+Icon "..\icons\hourink.ico"
+OutFile "${DIST}\HourInk-Setup-${VERSION}-win-x64.exe"
 SetCompress off
 CRCCheck force
 VIProductVersion "${VERSION}.0"
-VIAddVersionKey "ProductName" "FocusTrace"
-VIAddVersionKey "FileDescription" "FocusTrace 安装程序"
+VIAddVersionKey "ProductName" "HourInk"
+VIAddVersionKey "FileDescription" "HourInk 安装程序"
 VIAddVersionKey "FileVersion" "${VERSION}"
 VIAddVersionKey "ProductVersion" "${VERSION}"
+VIAddVersionKey "CompanyName" "EDboy-616"
 VIAddVersionKey "LegalCopyright" "© EDboy-616"
 !include "FileFunc.nsh"
 Var mode
@@ -28,7 +29,7 @@ Function .onInit
   ClearErrors
   ${GetOptions} $0 "/D=" $1
   IfErrors +4
-  MessageBox MB_ICONSTOP "FocusTrace 使用 C 盘固定安装位置，不支持 /D 参数。" /SD IDOK
+  MessageBox MB_ICONSTOP "HourInk 使用 C 盘固定安装位置，不支持 /D 参数。" /SD IDOK
   SetErrorLevel 87
   Quit
   SetSilent silent

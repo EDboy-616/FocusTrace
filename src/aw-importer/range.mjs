@@ -54,7 +54,7 @@ function boundary({ date, startMs, offsets, dayMinutes }, wall, last) {
 // 和 design/day.js 的 appBase + records 保持一致。筛选用程序标识，返回仍保留原始 exe。
 function appKey(exe) {
   const key = exe.split(/[\\/]/).at(-1).replace(/\.exe$/i, '').toLowerCase() || 'unknown';
-  return key === 'timetrace' || key === '时迹' ? 'focustrace' : key;
+  return ['timetrace','时迹','focustrace'].includes(key) ? 'hourink' : key;
 }
 
 export function searchTitles(db, params) {

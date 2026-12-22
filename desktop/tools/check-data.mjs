@@ -316,7 +316,7 @@ try {
     await q.click('#close');
     await new Promise(resolve=>setTimeout(resolve,850));
     assert.equal(await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().length),0);
-    assert.ok(await app.evaluate(({app})=>!app.getAppMetrics().some(p=>p.name==='FocusTrace Data')));
+    assert.ok(await app.evaluate(({app})=>!app.getAppMetrics().some(p=>p.name==='HourInk Data')));
     console.log('标题检索、关窗清理、仅本机记录、无主窗口速览和数据进程回收通过');
   }
   if (copy) await page.evaluate(() => {

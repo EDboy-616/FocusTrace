@@ -1,24 +1,27 @@
 <p align="center">
-  <a href="https://edboy-616.github.io/FocusTrace/"><img src="docs/images/focustrace.svg" width="100%" alt="FocusTrace · 看见时间的去向"></a>
+  <img src="docs/images/hourink.svg" width="310" alt="HourInk">
 </p>
 
 <p align="center">
-  <strong>Windows 本地时间追踪工具</strong><br>
+  <strong>看见时间的去向</strong><br>
   每个应用用了多久，几点用过，都能回看。
 </p>
 
 <p align="center">
-  <a href="https://github.com/EDboy-616/FocusTrace/releases/download/v0.9.5/FocusTrace-Setup-0.9.5-win-x64.exe"><img src="docs/images/download.svg" alt="下载 FocusTrace v0.9.5 正式版，Windows x64" width="142"></a>
+  <a href="https://github.com/EDboy-616/FocusTrace/releases/latest"><img src="docs/images/download.svg" alt="前往 GitHub 下载当前正式版" width="142"></a>
   <a href="https://edboy-616.github.io/FocusTrace/"><img src="docs/images/website.svg" alt="在官网体验示例数据" width="102"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/EDboy-616/FocusTrace/releases/tag/v0.9.5">v0.9.5 正式版</a> &nbsp;·&nbsp; Windows x64 &nbsp;·&nbsp; <a href="LICENSE">MIT 许可</a>
+  <a href="docs/HourInk-v1.0.0.md">HourInk 1.0.0 候选版说明</a> &nbsp;·&nbsp; Windows x64 &nbsp;·&nbsp; <a href="LICENSE">MIT 许可</a>
 </p>
 
-> **还在用 v0.9.4 或更早版本？** 请手动[下载安装 v0.9.5](https://github.com/EDboy-616/FocusTrace/releases/download/v0.9.5/FocusTrace-Setup-0.9.5-win-x64.exe) 升级一次，无需卸载。以后打开「设置 → 关于」就能直接下载并安装新版。[查看更新说明](docs/FocusTrace-v0.9.5-更新说明.md)
+> **FocusTrace 更名为 HourInk。** 此分支为 1.0.0 候选版，下载按钮指向 GitHub 当前正式版。待 1.0.0 发布后，v0.9.5 可从「设置 → 关于」升级。v0.9.4 或更早版本请手动覆盖安装一次。无需先卸载。
 
-[![深色星轨视图。全天用时 4 小时 36 分，其中 Microsoft Edge 共使用 3 次，合计 1 小时 18 分。](docs/images/orbit.png)](docs/images/orbit.png)
+[品牌与素材来源](docs/HourInk-许可与来源.md) · [开场动效](docs/images/hourink-intro.gif) · [四主题与托盘速览](design/hourink/README.md)
+
+
+[![深色星轨示例，全天共 4 小时 36 分](docs/images/orbit.png)](docs/images/orbit.png)
 
 <p align="center">
   <sub>星轨 · 外圈看全天，内圈看选中的应用</sub>
@@ -26,7 +29,7 @@
 
 ## 回看一天
 
-上图中，Edge 一共用了 **1 小时 18 分**。点选它，内圈会亮起 3 段紫色弧线。再点「最长一段」，就能看到从 **14:00 到 14:56** 的记录。
+同一个工作日，可以在「日轮」里先看应用占比，再切到「潮汐」寻找高峰。点开时间段，能继续查看当天的记录。
 
 | 想知道什么 | 在哪里看 |
 | --- | --- |
@@ -41,25 +44,25 @@
 
 想先试试手感？[打开官网](https://edboy-616.github.io/FocusTrace/)，点击「在线体验」。演示只用示例数据，不读取你的电脑记录。
 
-1. **下载安装包。** [Windows x64 正式版](https://github.com/EDboy-616/FocusTrace/releases/download/v0.9.5/FocusTrace-Setup-0.9.5-win-x64.exe) 尚未签名，Windows 可能提示未知发布者。可下载 [SHA-256 校验文件](https://github.com/EDboy-616/FocusTrace/releases/download/v0.9.5/FocusTrace-Setup-0.9.5-win-x64.exe.sha256) 核对安装包。
-2. **确认记录范围。** 安装程序会准备官方 [ActivityWatch](https://activitywatch.net/)，或复用已有的兼容实例。授权后，FocusTrace 首次最多读取最近 48 小时的本机活动，包括窗口标题。
-3. **打开 FocusTrace。** 从桌面或开始菜单启动。桌面版只显示本机记录，刚开始使用时可能暂时没有数据。默认每 5 分钟同步一次，也可以右键托盘图标立即同步。
+1. **下载安装包。** [GitHub 正式版](https://github.com/EDboy-616/FocusTrace/releases/latest)提供 Windows x64 安装包和同名校验文件。候选版使用 HourInk-Setup-1.0.0-win-x64.exe。安装包未签名，Windows 可能显示未知发布者。
+2. **确认记录范围。** 安装程序会准备官方 [ActivityWatch](https://activitywatch.net/)，或复用已有的兼容实例。授权后，HourInk 首次最多读取最近 48 小时的本机活动，包括窗口标题。
+3. **打开 HourInk。** 从桌面或开始菜单启动。桌面版只显示本机记录，刚开始使用时可能暂时没有数据。默认每 5 分钟同步一次，也可以右键托盘图标立即同步。
 
 升级前可在「设置 → 存储」创建备份。直接运行新版安装包会保留已有记录和偏好。
 
 ## 数据与隐私
 
-官方 ActivityWatch 负责记录前台窗口和空闲状态。FocusTrace 通过它的本机 API 只读获取数据，在本机计算用时。后台挂着的应用不会重复计时。
+官方 ActivityWatch 负责记录前台窗口和空闲状态。HourInk 通过它的本机 API 只读获取数据，在本机计算用时。后台挂着的应用不会重复计时。
 
-主窗口打开时，FocusTrace 默认每天向 GitHub 检查一次正式版，不上传活动记录或窗口标题。可在「设置 → 关于」关闭自动检查。只有点击「下载最新版」才会下载安装包。
+主窗口打开时，HourInk 默认每天向 GitHub 检查一次正式版，不上传活动记录或窗口标题。可在「设置 → 关于」关闭自动检查。只有点击「下载最新版」才会下载安装包。
 
 > [!IMPORTANT]
-> **暂停同步后，ActivityWatch 仍会记录。** 默认的「仅后台记录」模式下，退出 FocusTrace 也会继续记录。要停止采集，请在「设置 → 启动」点击「停止记录」。如果你单独启动了 ActivityWatch，还需单独退出它。
+> **暂停同步后，ActivityWatch 仍会记录。** 默认的「仅后台记录」模式下，退出 HourInk 也会继续记录。要停止采集，请在「设置 → 启动」点击「停止记录」。如果你单独启动了 ActivityWatch，还需单独退出它。
 
 <details>
 <summary><strong>记录存在哪里？怎样备份？</strong></summary>
 
-Windows 桌面版将记录保存在 `%LOCALAPPDATA%\FocusTrace\data\events.db`。按 <kbd>Ctrl</kbd> + <kbd>,</kbd> 打开设置，在「存储」里创建、校验或恢复备份。恢复前会自动备份当前记录，默认卸载时保留个人数据。
+为保持档案连续，HourInk 仍将 Windows 记录保存在 `%LOCALAPPDATA%\FocusTrace\data\events.db`。按 <kbd>Ctrl</kbd> + <kbd>,</kbd> 打开设置，在「存储」里创建、校验或恢复备份。恢复前会自动备份当前记录，默认卸载时保留个人数据。
 
 界面默认隐藏窗口标题，但记录库和备份里仍可能包含文件名、网页标题等个人信息。反馈问题时，请勿上传这些文件。
 
