@@ -7,7 +7,8 @@ const { layout, read, place, trackWindow } = require('./layout.cjs');
 const qa = process.env.TIMETRACE_QA;
 const testing = /^[a-f0-9]{32}$/.test(qa || '');
 const benchmark = testing && process.env.TIMETRACE_BENCH === '1';
-const sampleOnly = benchmark || (testing && process.env.TIMETRACE_QA_DATA !== '1');
+const sampleOnly = testing && (benchmark || process.env.TIMETRACE_QA_DATA !== '1') &&
+  existsSync(join(app.isPackaged ? app.getAppPath() : join(__dirname,'../..'),'design/sample.js'));
 const pipe = process.env.TIMETRACE_RESIDENT_PIPE;
 const first = process.env.TIMETRACE_INITIAL;
 delete process.env.TIMETRACE_RESIDENT_PIPE;
@@ -15,15 +16,15 @@ delete process.env.TIMETRACE_INITIAL;
 
 // 双击内部界面程序也只启动最外层入口，不额外创建托盘，也不在迁移前写入数据目录。
 if (!pipe && app.isPackaged && !testing) {
-  const exe = join(process.resourcesPath, '../../TimeTrace.exe');
+  const exe = join(process.resourcesPath, '../../FocusTrace.exe');
   require('node:child_process').spawn(exe, [], { stdio: 'ignore', detached: true }).unref();
   app.exit();
   return;
 }
 
 const channel = testing ? 'QA-' + qa : app.isPackaged ? 'Prototype041' : 'Dev041';
-// v0.7 安装后数据目录与程序分离：%LOCALAPPDATA%\TimeTrace 下的 data、config、backups、logs、cache、updates。
-const profileName = testing ? 'TimeTrace-QA-' + qa : app.isPackaged ? 'TimeTrace' : 'TimeTrace-Dev041';
+// v0.7 安装后数据目录与程序分离：%LOCALAPPDATA%\FocusTrace 下的 data、config、backups、logs、cache、updates。
+const profileName = testing ? 'TimeTrace-QA-' + qa : app.isPackaged ? 'FocusTrace' : 'FocusTrace-Dev041';
 const profile = join(process.env.LOCALAPPDATA, profileName);
 const config = testing ? profile : join(profile, 'config');
 mkdirSync(profile, { recursive: true });
@@ -32,7 +33,7 @@ if (!testing) for (const dir of [config, join(profile, 'data'), join(profile, 'b
 app.setPath('userData', profile);
 app.setPath('sessionData', profile);
 app.setAppLogsPath(join(profile, 'logs'));
-app.setAppUserModelId('local.timetrace.' + channel);
+app.setAppUserModelId(testing ? 'local.focustrace.'+channel : 'local.focustrace');
 app.enableSandbox();
 // 仅旧版对照测试和非打包开发入口保留原开关。Rust 原型始终保留完整绘制。
 const saver = !pipe && (testing || !app.isPackaged) && read(join(config,'tray.json'))?.saver === true;
@@ -40,7 +41,7 @@ if (saver) app.disableHardwareAcceleration();
 
 const root = app.isPackaged ? app.getAppPath() : join(__dirname, '../..');
 const design = join(root, 'design');
-const icon = app.isPackaged ? join(process.resourcesPath, 'TimeTrace.ico') : join(__dirname, '../icons/focustrace.ico');
+const icon = app.isPackaged ? join(process.resourcesPath, 'FocusTrace.ico') : join(__dirname, '../icons/focustrace.ico');
 const stateFile = join(config, 'window.json');
 const firstUse = !existsSync(stateFile) && !existsSync(join(profile,'data/events.db')) &&
   (!testing || process.env.TIMETRACE_QA_GUIDE === '1');
@@ -102,9 +103,8 @@ function openMain(blank = false) {
   const dark = tray?.appearance().theme === 'dark';
   const win = main = new BrowserWindow({
     ...initial.bounds, minWidth: initial.minWidth, minHeight: initial.minHeight,
-    show: false, title: 'FocusTrace · 示例', icon, titleBarStyle: 'hidden',
+    show: false, title: 'FocusTrace', icon, frame: false,
     backgroundColor: dark ? '#101318' : '#f7f9f7',
-    titleBarOverlay: { color: '#00000000', symbolColor: dark ? '#eef2f7' : '#22312b', height: 56 },
     webPreferences: {
       preload: join(__dirname, '../preload/index.cjs'),
       additionalArguments: [...(sampleOnly ? [] : ['--timetrace-local']), ...(pipe ? ['--timetrace-prototype'] : []),
@@ -122,7 +122,10 @@ function openMain(blank = false) {
   web.on('will-navigate', (event, url) => { if (url !== web.getURL()) event.preventDefault(); });
   web.on('will-attach-webview', event => event.preventDefault());
   win.on('close', event => {
-    if (!quitting && tray?.park(win)) event.preventDefault();
+    if (!quitting && win.settingsOpen) {
+      event.preventDefault();
+      web.send('window.navigate',{page:'back'});
+    } else if (!quitting && tray?.park(win)) event.preventDefault();
   });
   // Windows may still report the old native bounds/state in a minimize callback.
   // Keep the event state until restore, including across quick-view changes.
@@ -142,7 +145,7 @@ function openMain(blank = false) {
     if (initial.maximized) win.maximize();
     win.show();
   });
-  const demo = sampleOnly || (tray?.demo() ?? !existsSync(join(profile, 'data/events.db')));
+  const demo = sampleOnly;
   win.loadURL(blank ? 'about:blank' : entry + (demo ? '?demo' : '')).catch(error => {
     if (win.isDestroyed()) return;
     console.error('无法加载 FocusTrace', error.code);
@@ -188,12 +191,9 @@ if (!app.requestSingleInstanceLock()) {
         listeners.push(() => powerMonitor.removeListener(event,handler));
       }
     }
-    // 安装版由外层 Rust 入口负责托盘和登录启动；这里固定指向外层入口，不使用内部界面程序。
-    const startup = require('./startup.cjs')(app, testing, contract,
-      { path: join(process.resourcesPath, '../../TimeTrace.exe') });
     const preferences = require('./preferences.cjs')({profile, data, contract, testing,
       restored: () => tray?.refreshDay(true) });
-    require('../ipc/index.cjs')(contract, () => main, openMain, data, tray, startup, preferences);
+    require('../ipc/index.cjs')(contract, () => main, openMain, data, tray, preferences);
     app.on('before-quit', event => {
       if (quitting) return;
       quitting = true;

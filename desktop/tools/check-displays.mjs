@@ -87,8 +87,8 @@ try {
 
       assert.equal(await page.inputValue('#search'),'WPS');
       assert.ok(await page.evaluate(()=>{
-        const buttons=navigator.windowControlsOverlay.getTitlebarAreaRect();
-        return buttons.width>0 && document.querySelector('#settingsButton').getBoundingClientRect().right<=buttons.width &&
+        const buttons=document.querySelector('#caption').getBoundingClientRect();
+        return buttons.width>0 && document.querySelector('#settingsButton').getBoundingClientRect().right<=buttons.left &&
           document.documentElement.scrollWidth<=innerWidth+1;
       }));
       if (cycle===3 && w===930) await card(d);

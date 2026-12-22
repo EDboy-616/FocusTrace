@@ -89,7 +89,8 @@ const params = new URLSearchParams(location.search);
 // 预加载失败时只允许示例，不尝试连接网页服务。
 const desktop = location.protocol === 'timetrace:';
 const sampleOnly = desktop && window.timeTrace?.mode !== 'local';
-let sample = sampleOnly || location.protocol === 'file:' || params.has('demo');
+const localOnly = desktop && !sampleOnly;
+let sample = !localOnly && (sampleOnly || location.protocol === 'file:' || params.has('demo'));
 const requestedDay = params.get('date');
 function validDate(value) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value > today() || value.startsWith('0000')) return false;
@@ -104,7 +105,7 @@ let day = validDate(requestedDay) ? requestedDay : today(),
   trackRows = [],
   popupDay = null,
   popupClock = null,
-  timeline = dayClock(demo),
+  timeline = dayClock({}),
   zone = browserZone(),
   lastToday = today(),
   offline = false,
@@ -237,7 +238,7 @@ async function loadAppIcons(id, checkOnly = false, attempt = 0) {
     for (const { exe, name: product, png, background } of entries) {
       const key = appBase(exe).toLowerCase();
       // 保留中文系统名和产品别名，其他应用可以用本机版本信息纠正进程名。
-      const label = ['weixin', 'wechat', 'explorer', 'windowsterminal', 'searchhost', 'wps'].includes(key)
+      const label = ['weixin', 'wechat', 'explorer', 'windowsterminal', 'searchhost', 'wps', 'focustrace'].includes(key)
         ? ''
         : product;
       const old = localApps.get(key);
@@ -594,7 +595,7 @@ function drawScreen(reason, action) {
     screen.innerHTML = invalidDate
       ? '<div class="empty">日期或时区无效，请选择其他日期或检查系统时区</div>'
       : offline
-        ? '<div class="empty">暂时读不到本机记录<br><button class="link" data-retry>重新连接</button>　<button class="link" data-demo>使用示例数据</button></div>'
+        ? '<div class="empty">暂时读不到本机记录<br><button class="link" data-retry>重新连接</button></div>'
         : '<div class="empty">读取本机记录中…</div>';
     return;
   }
@@ -990,8 +991,6 @@ document.addEventListener('click', (e) => {
   else if ('previous' in d) {
     $('#part').selectedIndex = 0;
     return $('#prev').click();
-  } else if ('demo' in d) {
-    return workspace.source(true);
   } else if ('retry' in d) {
     loadDay();
     return;

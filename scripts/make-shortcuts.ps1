@@ -1,4 +1,4 @@
-﻿# 创建或更新时迹的 Windows 入口，不启动额外服务。
+﻿# 创建或更新FocusTrace的 Windows 入口，不启动额外服务。
 # 用法  pwsh -NoProfile -File .\scripts\make-shortcuts.ps1
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -20,7 +20,7 @@ foreach ($folder in $folders) {
   if (-not (Test-Path -LiteralPath $folder -PathType Container)) {
     New-Item -ItemType Directory -Path $folder -Force | Out-Null
   }
-  $shortcut = Join-Path $folder '时迹 · 今日.url'
+  $shortcut = Join-Path $folder 'FocusTrace · 今日.url'
   # Windows InternetShortcut 兼容 UTF-16，保留路径中的中文。
   Set-Content -LiteralPath $shortcut -Value $content -Encoding unicode
   Write-Output "已更新 $shortcut"

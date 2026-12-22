@@ -2,7 +2,7 @@
 // 覆盖升级保数据、旧数据与旧登录任务迁移、最小 PATH 运行、默认卸载保留数据、
 // --delete-app-data 彻底删除。会在这台电脑上真实安装/卸载 FocusTrace，
 // 但不会改动 ActivityWatch 的程序、数据或 FocusTrace 源码。
-// 运行前要求本机没有已安装的 FocusTrace、没有 %LOCALAPPDATA%\TimeTrace 或旧版数据目录。
+// 运行前要求本机没有已安装的 FocusTrace、没有 %LOCALAPPDATA%\FocusTrace 或旧版数据目录。
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -29,12 +29,12 @@ const installerArg = args.find(a => a.startsWith('--installer='));
 const installer = installerArg ? resolve(installerArg.slice(12)) : join(desktopDir, 'dist', 'candidate', `v${version}`, 'installer', `FocusTrace-Setup-${version}-win-x64.exe`);
 
 const local = process.env.LOCALAPPDATA;
-const installDir = join(local, 'Programs', 'TimeTrace');
-const installExe = join(installDir, 'TimeTrace.exe');
-const uiExe = join(installDir, 'win-unpacked', 'TimeTrace.exe');
+const installDir = join(local, 'Programs', 'FocusTrace');
+const installExe = join(installDir, 'FocusTrace.exe');
+const uiExe = join(installDir, 'win-unpacked', 'FocusTrace.exe');
 const appAsar = join(installDir, 'win-unpacked', 'resources', 'app.asar');
-const uninstaller = join(installDir, 'Uninstall TimeTrace.exe');
-const profileDir = join(local, 'TimeTrace');
+const uninstaller = join(installDir, 'Uninstall FocusTrace.exe');
+const profileDir = join(local, 'FocusTrace');
 const configDir = join(profileDir, 'config');
 const dbFile = join(profileDir, 'data', 'events.db');
 const legacyDir = join(local, 'TimeTrace-Prototype041');
@@ -110,7 +110,7 @@ function awProcesses() {
   return jsonPs("ConvertTo-Json -InputObject @(Get-Process -Name 'aw-qt','aw-server','aw-watcher-window','aw-watcher-afk' -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Id) -Compress") || [];
 }
 function listInstalled() {
-  const data = jsonPs("ConvertTo-Json -InputObject @(Get-CimInstance Win32_Process -Filter \"Name='TimeTrace.exe'\" | Select-Object ProcessId,ParentProcessId,ExecutablePath,CommandLine) -Compress");
+  const data = jsonPs("ConvertTo-Json -InputObject @(Get-CimInstance Win32_Process -Filter \"Name='FocusTrace.exe'\" | Select-Object ProcessId,ParentProcessId,ExecutablePath,CommandLine) -Compress");
   return (Array.isArray(data) ? data : data ? [data] : []).filter(p => p.ExecutablePath
     && p.ExecutablePath.toLowerCase().startsWith(installDir.toLowerCase()));
 }
@@ -157,8 +157,8 @@ function taskEnabled() {
 function shortcuts() {
   return jsonPs(`
     $desktop = [Environment]::GetFolderPath('Desktop')
-    $start = [IO.Path]::Combine([Environment]::GetFolderPath('Programs'), '时迹.lnk')
-    $desk = [IO.Path]::Combine($desktop, '时迹.lnk')
+    $start = [IO.Path]::Combine([Environment]::GetFolderPath('Programs'), 'FocusTrace.lnk')
+    $desk = [IO.Path]::Combine($desktop, 'FocusTrace.lnk')
     $shell = New-Object -ComObject WScript.Shell
     $items = foreach ($p in @($desk, $start)) {
       if (Test-Path -LiteralPath $p) {
@@ -240,7 +240,7 @@ function writeSeedSync(extra = {}) {
 }
 function writeSeedTray() {
   writeFileSync(join(configDir, 'tray.json'), JSON.stringify({
-    sample: false, paused: false, retain: true, memory: 'balanced', notified: false,
+    exitMode: 'linked', sample: false, paused: false, retain: true, memory: 'balanced', notified: false,
     appearance: { view: 'd', theme: 'light', skin: 'auto', motion: 'normal', font: 'normal', estimates: false, system: false },
   }));
 }
@@ -259,7 +259,7 @@ function createLegacyTask() {
   const account = `${process.env.USERDOMAIN}\\${process.env.USERNAME}`;
   const xml = `<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
-  <RegistrationInfo><Description>TimeTrace 旧网页入口（安装测试）</Description></RegistrationInfo>
+  <RegistrationInfo><Description>FocusTrace 旧网页入口（安装测试）</Description></RegistrationInfo>
   <Triggers><LogonTrigger><Enabled>true</Enabled><UserId>${account}</UserId></LogonTrigger></Triggers>
   <Principals><Principal id="Author"><UserId>${account}</UserId><LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel></Principal></Principals>
   <Settings>
@@ -290,7 +290,7 @@ async function main() {
   step('0 环境核对');
   check(existsSync(installer), '找不到 v' + version + ' 安装包：' + installer);
   check(existsSync(qaRoot), '本机没有安装 ActivityWatch：' + qaRoot);
-  const leftover = [installDir, profileDir, legacyDir].filter(existsSync);
+  const leftover = [installDir, profileDir, legacyDir, join(local,'TimeTrace'),join(local,'Programs','TimeTrace')].filter(existsSync);
   check(leftover.length === 0, '测试需要干净环境，但已存在：' + leftover.join('、'));
   check(runValue() === null, '测试前 HKCU Run 已有 FocusTrace 启动项');
   check(taskXml() === null, '测试前已存在同名计划任务 ' + setupCjs.TASK_NAME);
@@ -304,28 +304,29 @@ async function main() {
   // 1. 静默安装
   step('1 静默安装 v' + version);
   await install();
-  check(statSync(installExe).size < 1_000_000, '外层 TimeTrace.exe 体积异常');
+  check(statSync(installExe).size < 1_000_000, '外层 FocusTrace.exe 体积异常');
   check(statSync(uiExe).size > 50_000_000, 'Electron 界面程序体积异常');
   check(existsSync(appAsar), '缺少 app.asar');
-  check(existsSync(join(installDir, 'win-unpacked', 'LICENSE.TimeTrace.txt')), '缺少随包 LICENSE.TimeTrace.txt');
+  check(existsSync(join(installDir, 'win-unpacked', 'LICENSE.FocusTrace.txt')), '缺少随包 LICENSE.FocusTrace.txt');
   check(!existsSync(join(installDir, 'win-unpacked', 'resources', 'default_app.asar')), '残留 default_app.asar');
   check(!existsSync(join(installDir, 'win-unpacked', 'resources', 'elevate.exe')), '安装包不应带 elevate.exe');
   const packed = asar.listPackage(appAsar).map(p => p.replaceAll('\\', '/').toLowerCase());
   for (const name of ['/workers/migrate.cjs', '/workers/setup.cjs', '/workers/pulse.cjs', '/src/aw-importer/sync.mjs', '/main/index.cjs'])
     check(packed.includes(name), 'app.asar 缺少 ' + name);
   const rustVersion = ps(`(Get-Item -LiteralPath '${installExe}').VersionInfo.ProductVersion`);
-  check(rustVersion.includes(version), '外层 TimeTrace.exe 版本不是 ' + version + '：' + rustVersion);
+  check(rustVersion.includes(version), '外层 FocusTrace.exe 版本不是 ' + version + '：' + rustVersion);
   const entries = uninstallEntries();
   check(entries.length === 1, '卸载注册表项数量异常：' + entries.length);
   check(entries[0].DisplayName === `FocusTrace ${version}` && entries[0].DisplayVersion === version, '卸载注册表名称或版本异常');
-  check(String(entries[0].QuietUninstallString || '').includes('Uninstall TimeTrace.exe'), '静默卸载命令异常');
+  check(String(entries[0].QuietUninstallString || '').includes('Uninstall FocusTrace.exe'), '静默卸载命令异常');
   const links = shortcuts();
   for (const link of links) {
     check(link.exists, '缺少快捷方式：' + link.path);
     check(link.target.toLowerCase() === installExe.toLowerCase(), `快捷方式目标异常：${link.target}`);
   }
-  check(!existsSync(profileDir), '安装阶段不应创建数据目录');
-  pass(`程序文件、app.asar、版本号 ${rustVersion}、桌面与开始菜单「时迹」快捷方式、卸载注册表项均正确`);
+  check(!packed.includes('/design/sample.js'), '安装包不应包含示例数据');
+  check(!readJson(join(configDir,'access.json')).token, '静默安装不应授权');
+  pass(`程序文件、app.asar、版本号 ${rustVersion}、桌面与开始菜单「FocusTrace」快捷方式、卸载注册表项均正确`);
 
   // 2. 首次启动准备（干净环境）
   step('2 干净环境首次启动准备');
@@ -377,7 +378,7 @@ async function main() {
   }, 30000, 'Electron 界面主进程');
   const renderer = await waitFor(() => listInstalled().find(p => String(p.CommandLine).includes('--type=renderer') && String(p.CommandLine).includes('--timetrace-installed')), 30000, '安装版渲染进程参数');
   const title = await waitFor(() => {
-    const result = jsonPs("ConvertTo-Json -InputObject @(Get-Process -Name TimeTrace -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -ExpandProperty MainWindowTitle) -Compress");
+    const result = jsonPs("ConvertTo-Json -InputObject @(Get-Process -Name FocusTrace -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -ExpandProperty MainWindowTitle) -Compress");
     const list = Array.isArray(result) ? result : result ? [result] : [];
     return list.find(t => String(t).includes('FocusTrace')) || null;
   }, 30000, '主窗口标题出现');
@@ -424,12 +425,12 @@ async function main() {
   check(same(legacySnapshot(), legacyBefore), '卸载改动了旧数据目录');
   check(taskEnabled() === true, '卸载不应改动旧登录任务');
   check(statSync(qaRoot).mtimeMs === awDirStat.mtimeMs || existsSync(qaRoot), 'ActivityWatch 目录不可访问');
-  pass('--delete-app-data 卸载移除了程序、快捷方式、卸载项与 %LOCALAPPDATA%\\TimeTrace，旧数据目录与 ActivityWatch 未受影响');
+  pass('--delete-app-data 卸载移除了程序、快捷方式、卸载项与 %LOCALAPPDATA%\\FocusTrace，旧数据目录与 ActivityWatch 未受影响');
 
   // 7. 重新安装并在最小 PATH 下首次启动：迁移旧数据、接管旧任务
   step('7 最小 PATH 首次启动：迁移旧数据并接管旧登录任务');
   await install();
-  check(!existsSync(profileDir), '重新安装不应提前创建数据目录');
+  check(existsSync(join(configDir,'setup.json')), '安装阶段应先完成迁移');
   const minimal = restrictedEnv();
   check(!/node|pwsh|powershell/i.test(minimal.PATH), '受限 PATH 仍包含 Node 或 PowerShell');
   launch(installExe, ['--tray'], minimal);
@@ -475,7 +476,7 @@ async function main() {
   check(same(profileSnapshot(), beforeUninstall), '默认卸载改动了个人数据');
   check(taskEnabled() === false, '默认卸载不应恢复或删除已停用的旧任务');
   check(same(legacySnapshot(), legacyBefore), '默认卸载改动了旧数据目录');
-  pass('默认卸载移除程序、快捷方式、卸载项与登录启动项，保留 %LOCALAPPDATA%\\TimeTrace 全部数据；旧任务保持停用');
+  pass('默认卸载移除程序、快捷方式、卸载项与登录启动项，保留 %LOCALAPPDATA%\\FocusTrace 全部数据；旧任务保持停用');
 
   // 9. 重新安装保留数据，最小 PATH 下后台同步
   step('9 重装保留数据，并在最小 PATH 下再次后台同步');
@@ -507,7 +508,7 @@ async function main() {
   check(awEnd.total > 0 && awEnd.latest >= Date.now() - 5 * 60000, 'ActivityWatch 最新窗口记录未继续更新：' + new Date(awEnd.latest).toISOString());
   check(awProcesses().length >= 3, 'ActivityWatch 采集进程受到卸载影响');
   await stopInstalled().catch(() => {});
-  pass('--delete-app-data 清除了程序与 %LOCALAPPDATA%\\TimeTrace；不再触碰旧数据目录，ActivityWatch 仍在正常采集');
+  pass('--delete-app-data 清除了程序与 %LOCALAPPDATA%\\FocusTrace；不再触碰旧数据目录，ActivityWatch 仍在正常采集');
 
   // 11. 清理测试用的旧数据与旧任务
   step('11 清理测试夹具');

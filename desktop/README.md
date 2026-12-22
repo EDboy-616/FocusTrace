@@ -1,18 +1,16 @@
-# FocusTrace Windows 桌面版 v0.8.6
+# FocusTrace Windows 桌面版 v0.9.1
 
-**[下载 Windows x64 安装包](https://github.com/EDboy-616/FocusTrace/releases/download/v0.8.6/FocusTrace-Setup-0.8.6-win-x64.exe)** · [发行说明](https://github.com/EDboy-616/FocusTrace/releases/tag/v0.8.6) · [升级与校验步骤](../docs/FocusTrace-v0.8.6-更新说明.md)
-
-安装包未签名，运行不要求另装 Node.js、PowerShell 或编译工具。从 v0.8.5 可直接覆盖升级，安装器保留记录库、同步偏好、授权和登录启动项。
+当前为 dev 分支未签名的 Windows x64 候选版。运行不要求另装 Node.js、PowerShell 或编译工具。详见[安装与验收](../docs/FocusTrace-v0.9.1-安装与验收.md)。
 
 ## 设置与导航
 
-点顶栏齿轮或按 Ctrl + 逗号，从右侧打开设置。点记录状态直达「同步」，托盘右键的「设置」直达「启动」。点击模糊背景、按 Esc 或点右上角 × 收起，原页面的筛选和位置会保留。按方向键切换左侧分类。刚打开下拉菜单或确认框时，Esc 会先收起当前操作。
+点顶栏齿轮或按 Ctrl + 逗号，从右侧打开设置。点记录状态直达「同步」，托盘右键的「设置」直达「启动」。点击模糊背景、按 Esc 或点「返回」收起。面板覆盖右侧标题栏，打开期间主窗口关闭按钮不可点击，原页面的筛选和位置会保留。按方向键切换左侧分类。刚打开下拉菜单或确认框时，Esc 会先收起当前操作。
 
 | 分类 | 可调整的内容 |
 | --- | --- |
 | 外观 | 主题、明暗、强调色、文字大小、动效与窗口位置 |
-| 启动 | 登录启动、关窗与退出行为、后台同步和电池策略 |
-| 同步 | 数据来源、自动同步与间隔、估算、连接状态和读取权限 |
+| 启动 | 三种启动模式、停止与恢复记录、后台同步和电池策略 |
+| 同步 | 本机记录、自动同步与间隔、估算、连接状态和读取权限 |
 | 存储 | 记录库位置、缓存图标数、备份与恢复 |
 | 关于 | 版本、重看引导、组件许可与诊断信息 |
 
@@ -20,30 +18,23 @@
 
 在「设置 → 外观」点击或拖动色轴可统一四套主题的强调色。每次点「随机」重新为潮汐、手札、星轨、日轮各选一个色相。顶栏和设置页都支持从点击位置向外展开的明暗切换。系统或应用开启「减少动态效果」时直接切换。
 
-## 首次使用
+## 安装和启动
 
-- **开始记录**。安装器先检查本机服务。确认后优先复用现有 ActivityWatch，缺少时校验并调用包内官方经典版 0.14.4。新装默认不添加登录启动项。在已有服务上首次连接时会读取最近 48 小时的活动，包括窗口标题。
-- **先看示例**。不会安装或启动 ActivityWatch，也不会读取活动。静默安装 `/S` 不授予新权限。后续可在「数据与同步」切换到本机记录并授权。旧档案保留同步与后台偏好。
-- **新手引导**。首次打开总览会展示两个可跳过的提示。按 Esc 或点击空白处关闭，在「设置 → 关于」可重看。
-- **数据与同步**。点顶栏的记录状态可进入同步面板。左侧脉冲代表 ActivityWatch，右侧只有在记录正常时显示对勾。悬停或用键盘聚焦可查看状态。同步设置直接显示，可暂停、调整频率或切换示例。记录正常时，两股星尘相向流动，渐变色带来回移动。暂停时星流静止，断开时中间留出缺口。「连接与权限」显示两路时间和停止记录方法。暂停或撤权保留历史，之后可能补读。真正退出时可选择停止采集。
-- **启动与后台**。关闭主窗口默认保留托盘，空闲后释放界面进程。新授权默认每 5 分钟同步，电池供电时不在后台定时同步。手动同步不修改自动策略。
+点「同意并开始记录」后，程序安装到当前用户 C 盘目录，自动校验和安装官方 ActivityWatch 0.14.5。已有兼容的独立实例会继续运行。安装版只显示本机记录。新装、升级和完全退出后再次打开时播放开屏动画，支持跳过，并遵循减少动态效果设置。
 
-## 单托盘模式
+| 设置 → 启动 | 登录 Windows | 关闭主窗口 | 完全退出 |
+| --- | --- | --- | --- |
+| 仅后台记录（推荐，默认） | 只运行官方 `aw-qt.exe --no-gui` | 完全退出 | 继续采集 |
+| 随应用启停 | 不启动 | 收至托盘 | 停止联动采集 |
+| 开机启动 FocusTrace | 静默启动，显示一个托盘图标 | 收至托盘 | 停止联动采集 |
 
-在「设置 → 启动 → 退出 FocusTrace 时」选择「随应用启停」。如果 ActivityWatch 已经独立运行，第一次退出时选择「停止记录」，再打开 FocusTrace。默认仍为每次询问。
+第一种使用当前用户登录触发的计划任务，直接运行采集组件。后两种由 Rust 使用 Windows 作业对象管理自己启动的进程树。独立打开的 ActivityWatch 不会被接管，它的图标会保留。要改用内置启动方式，可从它自己的菜单退出，再打开 FocusTrace。
 
-- 打开主窗口或速览时，已授权、未暂停且处于本机模式的 FocusTrace 会用官方的 `aw-qt --no-gui` 启动已登记的经典版。静默登录托盘不会触发启动。已在独立运行的 ActivityWatch 保留原图标和独立退出选项。
-- 默认点叉只关窗口，采集继续。在 FocusTrace 托盘选择「退出并停止记录」会结束联动实例。暂停同步只停止导入。撤回读取权限或切换到示例时，联动实例也会停止。切回其他退出偏好后，本次联动仍随退出结束，新偏好下次打开生效。
-- Rust 托盘通过 [Windows 作业对象](https://learn.microsoft.com/en-us/windows/win32/procthread/job-objects) 仅管理本次创建的进程树。托盘进程意外结束时，Windows 也会终止这一组进程。退出前尚未写入的末尾采样可能丢失。任务管理器仍能查看所有进程。无须修改 ActivityWatch 文件、配置或登录启动项。
+## 同步与卸载
 
-## 退出与卸载
+新授权默认每 5 分钟同步，电池供电时默认不在后台定时同步。打开主窗口立即检查并按原有断点补读。「暂停同步」仅暂停导入，「停止记录」会停止受管采集并移除对应登录项。「清除本次缺口提示」仅确认已知缺口。同步仍会重试，新缺口、离线或错误会再次提示。
 
-- 默认点叉只关闭窗口。右键托盘选择「退出」，已启用关窗即退出时也可点叉。ActivityWatch 正在运行时，可选「继续记录」「停止记录」或「取消」，并可勾选「记住我的选择」。在「设置 → 启动 → 退出 FocusTrace 时」可改为每次询问、继续、停止或随应用启停。
-- 选「停止记录」并成功停止后，下次打开主窗口或速览会在后台恢复 ActivityWatch，不用手动启动。不勾选记住也会恢复。记住选择只决定下次退出是否再询问。
-- 仅在本机记录已授权且未暂停时执行一次恢复。示例模式、静默登录托盘、用户在 ActivityWatch 中独立退出或撤权后不会触发恢复。不会因此改变登录自启或手动同步策略。识别失败时可在「数据与同步」重新检测。
-- 强制结束进程、系统关机和安装维护不会显示退出对话框。独立启动的 ActivityWatch 可能仍在运行。
-- 默认仅卸载 FocusTrace，保留个人数据。勾选「同时卸载 ActivityWatch」后由 Windows 请求正常关闭，再调用官方卸载程序，保留 ActivityWatch 历史。另一个选项单独控制 FocusTrace 数据和备份，删除需要二次确认。静默卸载和更新均不卸载 ActivityWatch。
-- 联动面向当前用户默认目录内已登记的官方 Windows 经典版。识别不清、便携版或其他用户安装的组件需单独处理。重装时若保留了旧档案而缺少采集程序，可勾选一并安装，登录启动另选，原读取授权和暂停状态不变。
+卸载清理本应用创建的登录任务和启动项，停止受管记录。默认保留个人数据和 ActivityWatch，独立实例可能继续采集。用户可另选官方卸载器移除 ActivityWatch，保留其历史。升级沿用原授权、暂停和启动偏好，静默安装不新增授权。
 
 ## 性能复测
 
@@ -51,17 +42,17 @@
 
 ## 构建说明
 
-在仓库根目录设置 `$env:TIMETRACE_STAGE = '1'` 后构建，安装包位于 `desktop/dist/candidate/v0.8.6/installer/FocusTrace-Setup-0.8.6-win-x64.exe`。
+在仓库根目录设置 `$env:TIMETRACE_STAGE = '1'` 后构建，安装包位于 `desktop/dist/candidate/v0.9.1/installer/FocusTrace-Setup-0.9.1-win-x64.exe`。
 
-`npm --prefix desktop run pack:installer` 使用安装器文件 `desktop/dist/upstream/activitywatch-v0.14.4-windows-x86_64-setup.exe`。首次缺少文件会从官方发行地址下载。离线构建可预先放置原文件。打包和补安装前均校验 [固定 SHA-256](workers/component.cjs)。安装版附带 [上游来源与公告](tools/ActivityWatch.txt) 及 [MPL 2.0](tools/LICENSE.ActivityWatch.txt)。本机服务仅通过回环 GET 读取。
+`npm --prefix desktop run pack:installer` 使用安装器文件 `desktop/dist/upstream/activitywatch-v0.14.5-windows-x86_64-setup.exe`。首次缺少文件会从官方发行地址下载。离线构建可预先放置原文件。打包和补安装前均校验 [固定 SHA-256](workers/component.cjs)。安装版附带 [上游来源与公告](tools/ActivityWatch.txt) 及 [MPL 2.0](tools/LICENSE.ActivityWatch.txt)。本机服务仅通过回环 GET 读取。
 
-Rust 管理单实例、托盘、窗口唤起、电源事件、同步排期和安装前探测。Electron 和 JavaScript 承担界面、权限、导入与统计。esbuild 只压缩明确列出的打包副本，`src/aw-importer/sync.mjs` 原文件和上游安装器按原始字节随包。完整流程见 [v0.8 安装与采集](../docs/FocusTrace-v0.8.0-安装与采集方案.md)。
+Rust 管理单实例、托盘、窗口唤起、电源事件、同步排期和安装前探测。Electron 和 JavaScript 承担界面、权限、导入与统计。esbuild 只压缩明确列出的打包副本，`src/aw-importer/sync.mjs` 原文件和上游安装器按原始字节随包。完整流程见 [v0.9 安装与验收](../docs/FocusTrace-v0.9.1-安装与验收.md)。
 
 ## 托盘与速览
 
-- 单击托盘图标打开或收起速览，双击唤起主窗口。速览默认 336 × 296 DIP，一屏展示今日用时、同期变化、主题图、前三应用及占比、确认时间。明暗模式和配色跟随主窗口。卡片直接显示。点外部、点右上角小叉或按 Esc 直接收起。点顶部「打开主窗口」可还原最小化或隐藏的窗口，保留原页面和筛选。如果界面已释放，则重新打开主窗口。点总时长回到全天总览，点应用行查看对应应用。
+- 单击托盘图标打开或收起速览，双击唤起主窗口。速览默认 336 × 296 DIP，一屏展示今日用时、同期变化、主题图、前三应用及占比、确认时间。明暗模式和配色跟随主窗口。窗口外缘和细边使用 14 DIP 圆角。点外部、点右上角小叉或按 Esc 直接收起。点顶部「打开主窗口」可还原最小化或隐藏的窗口，保留原页面和筛选。如果界面已释放，则重新打开主窗口。点总时长回到全天总览，点应用行查看对应应用。
 - 速览遵循 Windows 的透明效果设置。Windows 11 22H2 及以上、硬件加速可用且系统允许时使用原生亚克力。关闭透明效果时显示不透明主题渐变。高对比度优先，程序不修改系统设置。
-- 右键可打开主窗口、设置或退出，也能选「立即同步」「暂停同步」或「恢复同步」。关闭自动同步后仍可手动同步。暂停时当前任务正常收尾，后续同步停下，ActivityWatch 继续记录。恢复后沿用原设置，到期时补一次。示例模式不取数。关闭「关闭窗口后保留托盘图标」后，关窗口即退出。
+- 右键可打开主窗口、设置或退出，也能选「立即同步」「暂停同步」或「恢复同步」。关闭自动同步后仍可手动同步。暂停时当前任务正常收尾，后续同步停下，ActivityWatch 继续记录。恢复后沿用原设置，到期时补一次。关窗行为取决于启动模式。
 - 程序、托盘与速览使用 FocusTrace 的 C2 连笔符号，主窗口左上角并排显示 C2 与 D3 字标，窄窗口只留 C2。图标备选与预览见 [brand.png](icons/brand.png) 和 [options.png](icons/options.png)。可用 `node desktop/tools/marks.mjs` 重新渲染，需 Playwright Chromium。
 
 ## 在仓库根目录复现
@@ -107,12 +98,16 @@ $env:NODE_PATH = (Resolve-Path desktop/node_modules).Path
 node scripts/check-window.mjs
 ```
 
-- `pack` 会先构建 Rust 发布版，再打包 Electron（`TIMETRACE_STAGE=1` 时输出到 `desktop/dist/candidate`）。已有同一源码的发布版时可用 `pack -- --prebuilt`。如需在长测期间另建候选包，把 `TIMETRACE_STAGE` 设为 `1`，对应原型测试和构建改用 `desktop/dist/candidate`。`pack:installer` 会运行 Rust 构建、Electron 目录打包和 NSIS 两步构建，生成 `desktop/dist/candidate/v0.8.0/installer/FocusTrace-Setup-0.8.0-win-x64.exe`（可加 `-- --prebuilt` 跳过 cargo）；请勿覆盖正在运行的程序。
+- `pack` 会先构建 Rust 发布版，再打包 Electron（`TIMETRACE_STAGE=1` 时输出到 `desktop/dist/candidate`）。已有同一源码的发布版时可用 `pack -- --prebuilt`。如需在长测期间另建候选包，把 `TIMETRACE_STAGE` 设为 `1`，对应原型测试和构建改用 `desktop/dist/candidate`。`pack:installer` 会运行 Rust 构建、Electron 目录打包和 NSIS 两步构建，生成 `desktop/dist/candidate/v0.9.1/installer/FocusTrace-Setup-0.9.1-win-x64.exe`（可加 `-- --prebuilt` 跳过 cargo）；请勿覆盖正在运行的程序。
 - `check:native`、`check:fresh`、`check:handoff` 走顶层 Rust 程序。`-LocalData` 为合成库。内存采样使用 Windows 11 x64 的私有工作集计数器。运行界面测试时尽量避免其他窗口抢焦点。
 - `check:visual` 需要保留 v0.4.0 的对照包，检查两版界面和动效（v0.5.2 起在 150% 屏上旧版速览尺寸为 340 × 302 DIP，脚本改为核对新版速览为 336 × 296 DIP，并忽略速览左上角新增的 C2 标识区域）。v0.5.3 起截图前会临时关闭速览页的指针事件并合成移动一次鼠标，清掉真实系统光标停在卡片上产生的悬停底色，避免与旧版逐像素对照时误报。其他窗口脚本使用隔离的 Electron 入口核对现有功能。`npm --prefix desktop start` 只用于单独调试 Electron。网页布局脚本依赖 Playwright，缺少 Chromium 时可用 `desktop/node_modules/.bin/playwright.cmd install chromium`。
-- 开发、原型、自动化测试分别使用 `%LOCALAPPDATA%` 下的 `TimeTrace-Dev041`、`TimeTrace-Prototype041`、`TimeTrace-QA-<32位随机十六进制标识>`；安装版使用独立的 `%LOCALAPPDATA%\TimeTrace\`（旧 `TimeTrace-Prototype041` 仅作迁移来源）。包内[资源清单](main/assets.cjs)和[构建配置](tools/pack.cjs)不包含数据库、个人设置、截图、报告。官方 ActivityWatch 安装器仅随完整安装包提供。
+- 安装版使用独立的 `%LOCALAPPDATA%\FocusTrace\`。旧安装版与原型目录只用于迁移。开发与自动化测试使用隔离目录。包内[资源清单](main/assets.cjs)和[构建配置](tools/pack.cjs)不包含数据库、个人设置、截图、报告。官方 ActivityWatch 安装器仅随完整安装包提供。
 
-## v0.7.0 安装、首次准备与迁移
+## 历史版本记录
+
+下文记录当时的路径与行为，当前安装方式见文首。
+
+### v0.7.0 安装、首次准备与迁移
 
 - **安装包**：`npm --prefix desktop run pack:installer`。NSIS 包安装到 `%LOCALAPPDATA%\Programs\TimeTrace\`：外层 `TimeTrace.exe` 是 Rust 入口（388 KB），`win-unpacked/` 是 Electron 界面、`resources/app.asar`（含 `workers/setup.cjs`、`workers/migrate.cjs`、`workers/pulse.cjs`）和 `LICENSE.TimeTrace.txt`。安装时创建桌面与开始菜单「时迹」快捷方式、当前用户卸载注册表项；`/S` 静默安装。卸载默认保留个人数据并只清理指向安装目录的 HKCU Run `FocusTrace`；`/currentuser /S --delete-app-data` 连同 `%LOCALAPPDATA%\TimeTrace\` 一起删除，不触碰 ActivityWatch 和旧数据目录。
 - **数据目录**：安装版为 `%LOCALAPPDATA%\TimeTrace\`，下设 `config/`、`data/events.db`、`backups/`、`logs/`、`cache/`、`updates/`。配置都在 `config/`（`tray.json`、`sync.json`、`paused.json`、`window.json`、`setup.json`、`legacy-task.json`）。QA 隔离库采用扁平配置，开发版使用 `TimeTrace-Dev041/config/`。

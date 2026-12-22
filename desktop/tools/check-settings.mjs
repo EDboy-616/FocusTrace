@@ -83,19 +83,24 @@ try {
   await p.waitForSelector('html[data-theme=dark]');
   assert.equal(await skin(),selected);
   await click('#backgroundTab');
-  await p.waitForSelector('#retainTray:enabled');
-  assert.ok(await p.isHidden('#desktopStartup'));
-  await p.waitForSelector('#exitMode:enabled',{state:'attached'});
-  for (const [index,mode] of [[3,'stop'],[2,'keep'],[4,'linked'],[1,'ask']]) {
-    await click('#exitModeTrigger');
-    await p.waitForSelector('#exitModeTriggerPanel:popover-open');
-    await click('#exitModeTriggerPanel [role=option]:nth-child('+index+')');
-    await p.waitForFunction(value=>document.querySelector('#exitMode').value===value,mode);
-    assert.equal((await app.evaluate(({app})=>app.timeTraceQA.exitMode())),mode);
-    assert.ok(await p.isHidden('#exitHint'));
-    assert.equal(!!(await p.getAttribute('#exitModeTrigger','title')),['stop','linked'].includes(mode));
+  await p.waitForSelector('[name=recordMode]:enabled');
+  assert.equal(await p.locator('#desktopStartup,#exitMode,#retainTray').count(),0);
+  assert.equal(await p.textContent('#closeSettings'),'返回');
+  assert.ok(await p.isHidden('#caption'));
+  await p.mouse.click((await p.evaluate(()=>innerWidth))-8,9);
+  assert.ok(await p.isVisible('#settings[open]'));
+  assert.equal(await p.locator('[name=recordMode]').count(),3);
+  for (const mode of ['linked','login','background','linked']) {
+    await click('[name=recordMode][value='+mode+']');
+    await p.waitForSelector('html[data-recording='+mode+'] [name=recordMode]:enabled');
+    assert.equal(await p.locator('[name=recordMode]:checked').count(),1);
+    assert.equal(await p.isHidden('#powerSection'),mode==='background');
     if(mode==='linked') await shot('linked');
   }
+  await click('#toggleRecording');
+  await p.waitForFunction(()=>document.querySelector('#toggleRecording').textContent==='恢复记录');
+  await click('#toggleRecording');
+  await p.waitForFunction(()=>document.querySelector('#toggleRecording').textContent==='停止记录');
   await p.focus('#backgroundTab');
   await p.waitForSelector('#powerSection');
   assert.ok(await p.isVisible('#background') && await p.isDisabled('#background'));
@@ -126,7 +131,7 @@ try {
   await click('#syncNow');
   (await socket).write('sync '+Date.now()+' manual\njoin\n');
   await p.waitForFunction(()=>document.querySelector('#awState').textContent === '请检查本机连接，或重新启动 ActivityWatch。');
-  assert.match(await p.getAttribute('#awStopHint','title'), /独立运行.*Quit ActivityWatch/);
+  assert.match(await p.getAttribute('#awStopHint','title'), /暂停同步不影响采集/);
   await saved('#automatic');
   assert.ok(await p.isVisible('#syncMinutes') && await p.isDisabled('#syncMinutes button:first-child'));
   const summary = () => app.evaluate(async ({app}) => (await app.timeTraceQA.summary()).summary);
@@ -183,18 +188,8 @@ try {
   await click('#sourceLabel');
   await p.waitForSelector('#runtimeSettings');
   await p.waitForSelector('#awOptions');
-  await click('#sourceTrigger');
-  await click('#sourceTriggerPanel [role=option]:last-child');
-  await p.waitForFunction(()=>sample);
-  await click('#privacyTab');
-  assert.ok(await p.isDisabled('#createBackup'));
-  assert.equal(await p.textContent('#dbPath'),'');
-  assert.equal((await p.evaluate(()=>timeTrace.desktop.preferences('backup'))).error.code,'FORBIDDEN');
-  assert.equal((await p.evaluate(()=>timeTrace.desktop.preferences('backups'))).error.code,'FORBIDDEN');
-  assert.equal((await p.evaluate(()=>timeTrace.desktop.preferences('restore','manual-2020-01-01T00-00-00-000Z-aaaaaa'))).error.code,'FORBIDDEN');
-  await click('#runtimeTab');
-  await click('#sourceTrigger');
-  await click('#sourceTriggerPanel [role=option]:first-child');
+  assert.equal(await p.locator('#sourceTrigger, #source').count(),0);
+  assert.equal(await p.evaluate(()=>sample),false);
   await p.waitForSelector('#automatic:enabled');
   await click('#closeSettings');
   (await socket).write('3 '+Date.now()+' settings\n');
@@ -214,18 +209,10 @@ try {
             const body=document.querySelector('.sheetBody:not([hidden])');
             const r=document.querySelector('#settings').getBoundingClientRect();
             if (tab.id==='backgroundTab') {
-              const trigger = document.querySelector('#exitModeTrigger');
-              trigger.scrollIntoView({block:'nearest'});
-              trigger.click();
-              const panel = document.querySelector('#exitModeTriggerPanel');
-              const menu = panel.getBoundingClientRect(), field = trigger.getBoundingClientRect();
-              if (!panel.matches(':popover-open') || menu.right>r.right+1 || menu.bottom>r.bottom+1 ||
-                  menu.left<r.left-1 || menu.top<r.top-1 || menu.width<field.width-1 ||
-                  panel.scrollWidth>panel.clientWidth+1)
-                issues.push([view,font,'exitMode',menu.x,menu.y,menu.width,menu.height]);
-              pickers.close();
+              for (const card of body.querySelectorAll('.recordModes label'))
+                if(card.scrollWidth>card.clientWidth+1) issues.push([view,font,'card']);
             }
-            if(r.top<55 || r.bottom>innerHeight+1 || body.scrollWidth>body.clientWidth+1 ||
+            if(Math.abs(r.top)>1 || Math.abs(r.right-innerWidth)>1 || r.bottom>innerHeight+1 || body.scrollWidth>body.clientWidth+1 ||
                !body.clientHeight || document.querySelectorAll('.sheetBody:not([hidden])').length!==1)
               issues.push([view,font,body.id,r.top,r.bottom,body.clientWidth,body.scrollWidth]);
           }

@@ -84,11 +84,11 @@ try {
     assert.equal(log.shown.length,1,JSON.stringify(log));
     assert.ok(log.prepared !== null && log.prepared <= log.shown[0],JSON.stringify(log));
     assert.ok(log.hidden && log.closed >= log.hidden,JSON.stringify(log));
-    assert.equal(log.clips,0);
+    assert.equal(log.clips,process.platform==='win32'?1:0);
     visible.push(log.shown[0]);
     console.log('DPI',card.dpi,'准备',log.prepared,'显示',log.shown[0],'隐藏后释放',log.closed-log.hidden);
     await wait(260);
   }
   assert.deepEqual(errors,[]);
-  console.log('显示范围',Math.min(...visible),Math.max(...visible),'毫秒，未裁剪或过渡，失焦、叉号、Esc、单双击通过');
+  console.log('显示范围',Math.min(...visible),Math.max(...visible),'毫秒，仅在显示前裁剪一次圆角，失焦、叉号、Esc、单双击通过');
 } finally {await a.close()}

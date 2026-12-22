@@ -163,6 +163,7 @@ const workspace = (() => {
     return load(null, user && overview() ? 'calendar' : 'load');
   }
   function source(useSample) {
+    if (localOnly) return;
     if (!sample) localDay = day;
     sample = sampleOnly || useSample;
     state.key = '';
@@ -291,7 +292,7 @@ const workspace = (() => {
     $('#today').onclick = () => setDate(maxDay(), state.period, true);
     $('#date').onchange = (e) => setDate(e.target.value || state.date, state.period, true);
     $('#retryDate').onclick = () => setDate($('#retryDate').dataset.date, 'day', true);
-    $('#source').onchange = (e) => source(e.target.value === 'sample');
+    if ($('#source')) $('#source').onchange = (e) => source(e.target.value === 'sample');
   }
 
   function frame() {
@@ -313,8 +314,10 @@ const workspace = (() => {
     }
     const source = sample ? 'sample' : 'local';
     if (root.dataset.source !== source) root.dataset.source = source;
-    $('#source').value = source;
-    pickers.sync($('#source'));
+    if ($('#source')) {
+      $('#source').value = source;
+      pickers.sync($('#source'));
+    }
     if (sampleOnly) $('#sourceTrigger').disabled = true;
     pickers.sync($('#part'));
     $('#rangeLabel').textContent = $('#start').value + ' – ' + $('#end').value;
@@ -446,7 +449,7 @@ const workspace = (() => {
       panel.innerHTML =
         '<div class="empty">' +
         (problem
-          ? '未能读取本机记录　<button class="link" data-reload>重新连接</button>　<button class="link" data-demo>查看示例</button>'
+          ? '未能读取本机记录　<button class="link" data-reload>重新连接</button>'
           : '读取本机记录中…') +
         '</div>';
       return;
@@ -550,7 +553,7 @@ const workspace = (() => {
     for (const d of document.querySelectorAll('dialog[open]')) d.close();
     closeMenus();
     // 浏览历史恢复查询条件，界面始终使用最近一次选择的主题。
-    sample = sampleOnly || info.sample;
+    sample = !localOnly && (sampleOnly || info.sample);
     $('#part').selectedIndex = info.part;
     $('#start').value = info.start;
     $('#end').value = info.end;

@@ -2,6 +2,7 @@
 mod activitywatch;
 mod background;
 mod pipe;
+mod setup;
 mod tray;
 
 use pipe::Pipe;
@@ -52,6 +53,23 @@ impl Resident {
             .duration_since(UNIX_EPOCH)
             .unwrap_or_default()
             .as_millis() as u64;
+        if action == "tray"
+            && env::args().nth(1).as_deref() == Some("--tray")
+            && self.background.can_follow()
+            && self.watch.is_none()
+            && activitywatch::run(false) == 0
+            && probe_service() == 1
+        {
+            self.watch = activitywatch::Linked::start();
+            tray::following(self.watch.is_some());
+            if self.watch.is_some() {
+                // Do not run a due sync while the newly launched server is still binding.
+                // The installer opens the UI as soon as both watchers are ready.
+                // A login without a window still needs a first background policy check.
+                tray::schedule(Some(30000));
+                return Ok(true);
+            }
+        }
         if action == "quit" {
             self.quitting = true;
         }
@@ -278,7 +296,7 @@ fn prepare_profile(ui: &Path, profile: &Path, legacy: &Path) -> Result<(), Strin
     let install = ui
         .parent()
         .and_then(|folder| folder.parent())
-        .map(|root| root.join("TimeTrace.exe"))
+        .map(|root| root.join("FocusTrace.exe"))
         .unwrap_or_default();
     let script = ui
         .with_file_name("resources")
@@ -326,14 +344,14 @@ fn run() -> Result<(), String> {
         _ => "main",
     };
     let local = PathBuf::from(env::var_os("LOCALAPPDATA").ok_or("找不到本地应用目录")?);
-    // v0.7 安装版：数据在 %LOCALAPPDATA%\TimeTrace，偏好文件在 config\；QA 隔离库保持扁平。
+    // v0.7 安装版：数据在 %LOCALAPPDATA%\FocusTrace，偏好文件在 config\；QA 隔离库保持扁平。
     let (profile, config) = match &qa {
         Some(id) => {
             let dir = local.join(format!("TimeTrace-QA-{id}"));
             (dir.clone(), dir)
         }
         None => {
-            let dir = local.join("TimeTrace");
+            let dir = local.join("FocusTrace");
             let config = dir.join("config");
             (dir, config)
         }
@@ -341,7 +359,7 @@ fn run() -> Result<(), String> {
     let mut host = Resident {
         background: background::Background::new(profile.clone(), config),
         power: background::Power::default(),
-        executable: folder.join("TimeTrace.exe"),
+        executable: folder.join("FocusTrace.exe"),
         ui: None,
         serial: 0,
         reopen: None,
@@ -355,7 +373,7 @@ fn run() -> Result<(), String> {
     let testing = qa.is_some();
     tray::run(
         &class,
-        &folder.join("resources/TimeTrace.ico"),
+        &folder.join("resources/FocusTrace.ico"),
         initial,
         testing,
         || {
@@ -363,7 +381,7 @@ fn run() -> Result<(), String> {
                 return Ok(());
             }
             prepare_profile(
-                &folder.join("TimeTrace.exe"),
+                &folder.join("FocusTrace.exe"),
                 &profile,
                 &local.join("TimeTrace-Prototype041"),
             )
@@ -437,6 +455,7 @@ fn probe_service() -> i32 {
 
 fn main() {
     match env::args().nth(1).as_deref() {
+        Some("--setup-window") => std::process::exit(setup::run()),
         Some("--activitywatch-state") => std::process::exit(activitywatch::run(false)),
         Some("--stop-activitywatch") => std::process::exit(activitywatch::run(true)),
         _ => {}

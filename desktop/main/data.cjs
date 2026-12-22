@@ -3,7 +3,7 @@ const { join } = require('node:path');
 const { writeFileSync, renameSync } = require('node:fs');
 const { readSummary } = require('../workers/summary-cache.cjs');
 const { read } = require('./layout.cjs');
-const exit = require('./exit.cjs');
+const component = require('../workers/component.cjs');
 
 module.exports = function createDesktopData({ profile, config, root, helper, contract, testing, visible, completed, changed, powerMonitor, resident }) {
   const { ok, error } = contract;
@@ -16,7 +16,7 @@ module.exports = function createDesktopData({ profile, config, root, helper, con
     // 自动化环境必须显式提供模拟服务地址，缺省不访问本机 AW。
     if (testing) env.AW_BASE = process.env.TIMETRACE_QA_AW || 'http://127.0.0.1:0';
     const worker = utilityProcess.fork(join(__dirname, '../workers/data.cjs'), [root, profile, helper, config],
-      { env, serviceName: 'TimeTrace Data', stdio: 'ignore' });
+      { env, serviceName: 'FocusTrace Data', stdio: 'ignore' });
     worker.on('message', ({ id, result }) => {
       requests.get(id)?.(result);
     });
@@ -53,13 +53,54 @@ module.exports = function createDesktopData({ profile, config, root, helper, con
   let last = resident ? prefs?.lastSync : undefined;
   const {access,setAccess} = require('../workers/access.cjs');
   let token = access(config, profile);
-  const enabled = () => !!token && !paused && !sleeping && !demo && !closing;
-  const follows = () => !!resident && read(join(config,'tray.json'))?.exitMode === 'linked';
+  const enabled = () => !!token && !recording.status().stopped && !paused && !sleeping && !demo && !closing;
+  const recording = require('../workers/recording.cjs').create({config,resident,testing,
+    authorized:()=>!!token, detect:component.detect, available:component.available});
+  let acknowledged = read(join(config,'acknowledged-gap.json'))?.id;
+  function display(sync) {
+    if (!sync?.missing || sync.stale || sync.failure || !acknowledged || sync.channels?.gapId !== acknowledged) return sync;
+    return {...sync,ok:true,missing:0,acknowledged:sync.missing};
+  }
+  async function catchUp() {
+    if (testing || !resident || closing || !token) return;
+    await recording.open();
+    if (!enabled()) return;
+    const generation = token;
+    const requested = Date.now();
+    // Do not consume an interval on a cold server. Join any in-flight sync.
+    for (let i=0;i<22 && enabled() && token===generation;i++) {
+      const h = await monitor.check(true,true);
+      if (h?.state === 'online' && !['missing','empty'].includes(h.window) && !['missing','empty'].includes(h.afk)) {
+        if (!enabled() || token!==generation) return;
+        await plan.run();
+        // A restarted watcher can report its previous heartbeat before the new one.
+        // Keep the first result, then catch up once more if the cutoff is still old.
+        if (last?.pending && Date.parse(last.at)<requested-30000) {
+          for (let j=0;j<6 && enabled() && token===generation;j++) {
+            await new Promise(done=>setTimeout(done,2500));
+            if (!enabled() || token!==generation) return;
+            const fresh=await monitor.check(true,true);
+            if (Math.min(fresh?.afk,fresh?.window)>Date.parse(last.at)) {
+              await plan.run();
+              break;
+            }
+          }
+        }
+        return;
+      }
+      if (h?.state==='denied' || h?.state==='unknown') return;
+      await new Promise(done=>setTimeout(done,500));
+    }
+  }
+  function refresh() {
+    if (opening || testing || !resident) return;
+    opening = catchUp().catch(()=>{}).finally(()=>{ opening = null; });
+  }
   const monitor = require('./monitor.cjs')({root,testing,enabled,changed,
-    follow: () => follows() ? resident.startLinked() : null,
+    follow: () => recording.open().then(()=>!recording.status().stopped),
     automatic: () => plan.status().automatic,
     recover() {
-      if (enabled() && visible() && !plan.status().syncing) plan.run();
+      if (!opening && enabled() && visible() && !plan.status().syncing) plan.run();
     },
   });
   function persist({automatic, background, minutes} = plan.status(), allow = battery) {
@@ -111,8 +152,9 @@ module.exports = function createDesktopData({ profile, config, root, helper, con
     if (!resident && !sleeping) plan.start();
   }
   function status(sync) {
+    sync = display(sync);
     const { syncing, next, ...preferences } = plan.status();
-    return { mode:'local', authorized:!!token, linked:!!resident?.linked(), health:monitor.health(), ...preferences, battery, onBattery, syncing, paused, next,
+    return { mode:'local', authorized:!!token, recording:recording.status(), linked:!!resident?.linked(), health:monitor.health(), ...preferences, battery, onBattery, syncing, paused, next,
       confirmedThroughMs: sync.at ? Date.parse(sync.at) : null, sync: { ...sync, ...preferences, paused } };
   }
   function release() {
@@ -132,22 +174,33 @@ module.exports = function createDesktopData({ profile, config, root, helper, con
   }
   return {
     power, release, check:monitor.check, health:monitor.health, authorized:()=>!!token,
-    quality:()=>last?.failure ? 'failure' : last?.stale ? 'stale' : last?.missing ? 'gap' : null,
-    stoppedWatch() { if (enabled()) exit.mark(config,token); },
-    opening:()=>opening,
+    quality:()=>last?.failure ? 'failure' : last?.stale ? 'stale' : display(last)?.missing ? 'gap' : null,
+    recording:recording.status, opening:()=>recording.idle(),
+    async changeMode(action) {
+      if (action==='acknowledge') {
+        if (!last?.missing || !last.channels?.gapId || last.stale || last.failure) return error('UNAVAILABLE');
+        acknowledged = last.channels.gapId;
+        require('../workers/access.cjs').store(config,'acknowledged-gap.json',{id:acknowledged});
+        completed();
+        return ok(status(last));
+      }
+      const stopped = recording.status().stopped;
+      const result = await recording.change(action);
+      if (stopped !== result.stopped) applyPolicy();
+      if (action) {
+        monitor.reset();
+        if (!result.stopped) refresh();
+        completed();
+      }
+      return ok(result);
+    },
     refreshOnOpen() {
-      if (!resident) return;
-      plan.opened();
-      if (testing || opening || resident.linked()) return;
-      const resume = exit.consume(config,token);
-      if (!enabled() || (!resume && !follows())) return;
-      const generation = token;
-      opening = monitor.resume(()=>enabled() && token === generation)
-        .catch(()=>{}).finally(()=>{ opening = null; });
+      if (testing) plan.opened?.();
+      else refresh();
     },
     visibilityChanged() { if (resident) plan.publish(); },
     busy: () => !!(opening || notifying || requests.size || draining || plan.status().syncing),
-    pause(value) { paused = value; applyPolicy(); },
+    pause(value) { const resume = paused && !value; paused = value; applyPolicy(); if (resume) refresh(); },
     sample(value) {
       if (demo === value) return;
       demo = value;
@@ -174,6 +227,8 @@ module.exports = function createDesktopData({ profile, config, root, helper, con
                 plan.set('automatic',true);
               }
               applyPolicy();
+              await recording.change('permission');
+              if (allow) refresh();
               changed();
             }
           } else if (action === 'official') {
@@ -211,7 +266,7 @@ module.exports = function createDesktopData({ profile, config, root, helper, con
       if (response.ok && response.data.sync)
         response.data.sync = status(last?.at === response.data.sync.at ? last : response.data.sync).sync;
       if (response.ok && method === 'records.getSummary' && last && last.at === response.data.through) {
-        response.data.offline = last.ok === false;
+        response.data.offline = display(last).ok === false;
         response.data.pending = !!last.pending;
       }
       return response;

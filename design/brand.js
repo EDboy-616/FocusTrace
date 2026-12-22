@@ -1,7 +1,7 @@
 'use strict';
 
-// FocusTrace 品牌动效：首次前台打开的开场、点击标识重播，以及换主题、同步和速览的短反馈。
-// 开场只在桌面端首次前台打开或主动重播时出现；静默启动、后台同步和恢复窗口都不会重新加载页面。
+// FocusTrace 品牌动效：主窗口启动时的开场、点击标识重播，以及换主题、同步和速览的短反馈。
+// 每个新主窗口播放一次。静默托盘、速览、恢复已存在的窗口和刷新页面不播放。
 window.focusBrand = (() => {
   const stage = $('#ft-stage');
   const symbol = $('#identity .sign');
@@ -127,7 +127,6 @@ window.focusBrand = (() => {
     $('#ft-figure path')?.removeAttribute('mask');
     root.style.overflow = '';
     delete root.dataset.intro;
-    save('intro', 'done');
   }
 
   function intro() {
@@ -169,7 +168,8 @@ window.focusBrand = (() => {
   if (stage) {
     stage.onclick = finish;
     window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !stage.hidden) finish(); });
-    window.addEventListener('resize', () => { if (!stage.hidden) finish(); });
+    // Initial placement and maximize can resize the window before its first visible frame.
+    // The flight measures the live destination immediately before it starts.
     document.addEventListener('keydown', (e) => {
       if (!stage.hidden && ['Tab', 'Enter', ' '].includes(e.key)) { finish(); e.preventDefault(); }
     }, true);
@@ -241,8 +241,9 @@ window.focusBrand = (() => {
     spark('M' + x + ' ' + y + ' C' + (x + 240) + ' ' + y + ' ' + (tx - 155) + ' ' + ty + ' ' + tx + ' ' + ty, getComputedStyle(symbol).color, 580);
   }
 
-  const firstForeground = desktop && (!api?.qa || api.intro === true) && !read('intro');
-  if (firstForeground && active()) intro();
+  const opening = desktop && (!api?.qa || api.intro === true) &&
+    performance.getEntriesByType('navigation')[0]?.type !== 'reload';
+  if (opening && active()) intro();
 
   return { active, intro, replay: intro, finish, spark, stroke, openQuick, syncStart, syncDone, notice,
     get playing() { return !stage.hidden; } };

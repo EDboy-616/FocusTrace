@@ -5,7 +5,6 @@ import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {once} from 'node:events';
 import {createServer} from 'node:http';
-import exit from '../desktop/main/exit.cjs';
 import component from '../desktop/workers/component.cjs';
 import permission from '../desktop/workers/access.cjs';
 import monitor from '../desktop/main/monitor.cjs';
@@ -25,142 +24,85 @@ function installer(state='absent') {
   const calls = [];
   return {calls, async available(){return 'offline';},
     async detect(){return {state,exe:'registered'};},
-    async launch(exe){calls.push(exe);},
     async verify(path){calls.push(path);},
     async install(file,args){calls.push(args);state='stopped';}};
 }
-test('联动模式不接管用户已有的独立实例',async()=>{
-  assert.equal(exit.valid('linked'),'linked');
-  const calls=[];
-  const service=async stop=>{calls.push(stop);return 1;};
-  assert.equal(await exit.decide('linked',async()=>({response:0}),assert.fail,service,assert.fail),true);
-  assert.deepEqual(calls,[false]);
-});
-test('只有联动停止成功才在下次打开时恢复一次，不依赖是否记住',async t=>{
-  const {config}=fixture(t);
-  const id=permission.setAccess(config,true);
-  const ask=async()=>({response:1,checkboxChecked:false});
-  for(const mode of ['stop','ask']) {
-    assert.equal(await exit.decide(mode,ask,assert.fail,async stop=>stop?0:1,()=>exit.mark(config,id)),true);
-    assert.equal(exit.consume(config,id),true);
-    assert.equal(exit.consume(config,id),false);
-  }
-  for(const state of [0,2,3]) {
-    await exit.decide('stop',ask,assert.fail,async()=>state,assert.fail);
-    assert.equal(exit.consume(config,id),false);
-  }
-  await exit.decide('keep',assert.fail,assert.fail,assert.fail,assert.fail);
-  await exit.decide('stop',ask,assert.fail,async stop=>stop?2:1,assert.fail);
-  await exit.decide('ask',async()=>({response:2}),assert.fail,async()=>1,assert.fail);
-  assert.equal(exit.consume(config,id),false);
-});
-test('撤权、重新授权、损坏的恢复标记不唤起采集',t=>{
-  const {config}=fixture(t);
-  exit.mark(config,'one');
-  assert.equal(exit.consume(config,null),false);
-  exit.mark(config,'one');
-  assert.equal(exit.consume(config,'two'),false);
-  assert.equal(exit.consume(config,'one'),false);
-  writeFileSync(join(config,'resume-watch.json'),'{');
-  assert.equal(exit.consume(config,'one'),false);
-});
-test('恢复只允许启动已登记组件，启动前失去授权则取消',async()=>{
-  const running=installer('running');
-  await component.activate('start',false,null,running);
-  assert.deepEqual(running.calls,[]);
-  const stopped=installer('stopped');
-  await component.activate('start',false,null,stopped,()=>false);
-  assert.deepEqual(stopped.calls,[]);
-  await component.activate('start',false,null,stopped,()=>true);
-  assert.deepEqual(stopped.calls,['registered']);
-  const absent=installer('absent');
-  await assert.rejects(component.activate('start',false,null,absent));
-  assert.deepEqual(absent.calls,[]);
-});
 test('重新安装只恢复官方程序，保留原授权、暂停和同步设置',async t=>{
   const {dir,config}=fixture(t), deps=installer();
   permission.setAccess(config,false);
   permission.store(config,'sync.json',{automatic:false,minutes:15});
   permission.store(config,'paused.json',true);
-  await component.onboard(dir,'restore',false,'verified',deps);
-  assert.equal(deps.calls.at(-1),'registered');
+  await component.onboard(dir,'upgrade','verified',deps);
+  assert.equal(deps.calls.length,2);
   assert.ok(deps.calls[1].at(-1).includes('!StartMenuEntry'));
   assert.equal(permission.access(config,dir),null);
   assert.equal(readFileSync(join(config,'paused.json'),'utf8'),'true');
   assert.deepEqual(JSON.parse(readFileSync(join(config,'sync.json'))),{automatic:false,minutes:15});
 });
-for(const [mode,state,replies,stopped,requests,saved,ok] of [
-  ['ask',1,[2],0,[false],[],false],
-  ['ask',1,[0],0,[false],['keep'],true],
-  ['ask',1,[1],0,[false,true],['stop'],true],
-  ['stop',1,[],0,[false,true],[],true],
-  ['keep',1,[],0,[],[],true],
-  ['ask',0,[],0,[false],[],true],
-  ['ask',3,[],0,[false],[],true],
-  ['ask',2,[0],0,[false],[],false],
-  ['ask',1,[1,0],2,[false,true],[],false],
-  ['stop',1,[1],2,[false,true],[],true],
-]) test('退出选择、停止验证与记忆 '+[mode,state,replies,stopped].join('/'),async()=>{
-  const calls=[],writes=[];
-  const ask=async box=>{
-    assert.ok(replies.length>0);
-    assert.equal(box.buttons[box.cancelId],'取消');
-    return {response:replies.shift(),checkboxChecked:true};
-  };
-  assert.equal(await exit.decide(mode,ask,x=>writes.push(x),async stop=>{
-    calls.push(stop);
-    return stop?stopped:state;
-  }),ok);
-  assert.deepEqual(calls,requests);
-  assert.deepEqual(writes,saved);
-  assert.equal(replies.length,0);
-});
-test('未勾选时下次仍询问，非法偏好不启用自动停止',async()=>{
-  assert.equal(exit.valid('off'),'ask');
-  assert.ok(await exit.decide('ask',async()=>({response:1,checkboxChecked:false}),assert.fail,async stop=>stop?0:1));
-});
-test('首次安装必须明确选择。示例和未知选项不访问采集程序',async t=>{
+for(const mode of ['background','linked','login']) {
+  for(const [granted,paused,stopped] of [[false,false,false],[true,true,false],[true,false,true],[true,false,false]]) {
+    test('升级沿用启动和授权状态 '+[mode,granted,paused,stopped].join('/'),async t=>{
+      const {dir,config}=fixture(t), deps=installer('stopped'), commands=[];
+      const token=permission.setAccess(config,granted);
+      permission.store(config,'paused.json',paused);
+      permission.store(config,'recording.json',{mode,stopped});
+      deps.command=async action=>{commands.push(action);return 'linked';};
+      const result=await component.onboard(dir,'upgrade','file',deps);
+      const active=granted && !paused && !stopped;
+      assert.equal(result,!active?'inactive':mode==='background'?'existing':'linked');
+      assert.deepEqual(commands,!active?['query']:mode==='background'?['query',mode,'start']:['query',mode]);
+      assert.equal(permission.access(config,dir),token);
+      assert.deepEqual(JSON.parse(readFileSync(join(config,'recording.json'))),{mode,stopped});
+      assert.equal(JSON.parse(readFileSync(join(config,'paused.json'))),paused);
+    });
+  }
+}
+test('静默部署补齐组件但不授权、不启动，不支持示例安装',async t=>{
   const {dir,config}=fixture(t);
   const deps=installer();
-  await component.onboard(dir,'silent',true,'file',deps);
-  assert.ok(!existsSync(join(config,'access.json')));
-  await component.onboard(dir,'sample',true,'file',deps);
+  assert.equal(await component.onboard(dir,'silent','file',deps),'inactive');
+  await assert.rejects(component.onboard(dir,'sample','file',deps));
   assert.equal(permission.access(config,dir),null);
   assert.ok(!existsSync(join(config,'sync.json')));
-  assert.deepEqual(deps.calls,[]);
+  assert.equal(deps.calls.length,2);
   assert.ok(!contract.valid('sync.control',{action:'start',path:'arbitrary'}));
   assert.ok(!contract.valid('sync.control',{action:'stop'}));
 });
-for (const login of [false,true]) test('首装校验、登录选项、仅启动一次 '+login,async t=>{
+test('交互安装默认仅后台记录，直接启动官方采集任务',async t=>{
   const {dir,config}=fixture(t);
   const deps=installer();
-  await component.onboard(dir,'install',login,'verified',deps);
+  const commands=[];
+  deps.command = async action=>{commands.push(action);return 'linked';};
+  assert.equal(await component.onboard(dir,'install','verified',deps),'existing');
+  assert.deepEqual(commands,['query','background','start']);
+  assert.deepEqual(JSON.parse(readFileSync(join(config,'recording.json'))),{mode:'background',stopped:false});
+  assert.deepEqual(JSON.parse(readFileSync(join(config,'tray.json'))),{retain:false,sample:false});
   const [file,args,entry]=deps.calls;
   assert.equal(file,'verified');
   assert.ok(args.includes('/CURRENTUSER') && args.includes('/VERYSILENT'));
-  assert.equal(args.at(-1),login?'/TASKS=StartMenuEntry':'/MERGETASKS=!StartMenuEntry,!desktopicon');
-  assert.equal(entry,'registered');
+  assert.equal(args.at(-1),'/MERGETASKS=!StartMenuEntry,!desktopicon');
+  assert.equal(entry,undefined);
   const token=permission.access(config,dir);
   assert.ok(token);
   assert.deepEqual(JSON.parse(readFileSync(join(config,'sync.json'))),
     {automatic:true,background:true,battery:false,minutes:5});
-  await component.onboard(dir,'install',!login,'file',deps);
-  assert.equal(deps.calls.length,3);
+  await component.onboard(dir,'install','file',deps);
+  assert.equal(deps.calls.length,2);
   assert.equal(permission.access(config,dir),token);
 });
 test('已运行、未运行、便携版与冲突均不覆盖安装',async()=>{
   for(const state of ['running','stopped','uncertain']) {
     const deps=installer(state);
-    const run=component.activate('install',false,'unused',deps);
+    const run=component.ensure('unused',deps);
     if(state==='uncertain') await assert.rejects(run);
     else await run;
-    assert.deepEqual(deps.calls,state==='stopped'?['registered']:[]);
+    assert.deepEqual(deps.calls,[]);
   }
   const deps=installer();
   deps.available=async()=> 'online';
-  await component.activate('install',false,'unused',deps);
+  await component.ensure('unused',deps);
   deps.available=async()=> 'unknown';
-  await assert.rejects(component.activate('start',false,'unused',deps));
+  await assert.rejects(component.ensure('unused',deps));
   assert.deepEqual(deps.calls,[]);
 });
 test('安装失败可重试，错误哈希不执行',async t=>{
@@ -168,10 +110,10 @@ test('安装失败可重试，错误哈希不执行',async t=>{
   const path=join(dir,'invalid.exe');
   writeFileSync(path,'invalid');
   const deps=installer();
-  await assert.rejects(component.onboard(dir,'install',false,path,{...deps,verify:component.verify}),/校验失败/);
-  await assert.rejects(component.onboard(dir,'install',false,path,{...deps,install:async()=>{throw Error();}}));
+  await assert.rejects(component.onboard(dir,'install',path,{...deps,verify:component.verify}),/校验失败/);
+  await assert.rejects(component.onboard(dir,'install',path,{...deps,install:async()=>{throw Error();}}));
   assert.ok(!existsSync(join(config,'access.json')));
-  await component.onboard(dir,'install',false,path,deps);
+  await component.onboard(dir,'install',path,deps);
   assert.ok(permission.access(config,dir));
 });
 test('v0.7 已准备档案保留本机模式、手动及暂停，撤权后重开仍拒绝',async t=>{
@@ -181,11 +123,11 @@ test('v0.7 已准备档案保留本机模式、手动及暂停，撤权后重开
   for(const [name,value] of Object.entries({'setup.json':{},'paused.json':true,'tray.json':{sample:false},'sync.json':{automatic:false}}))
     permission.store(config,name,value);
   const deps=installer();
-  await component.onboard(dir,'install',true,'unused',deps);
+  await component.onboard(dir,'install','unused',deps);
   assert.ok(permission.access(config,dir));
   permission.setAccess(config,false);
   assert.equal(permission.access(config,dir),null);
-  assert.deepEqual(deps.calls,[]);
+  assert.equal(deps.calls.length,2);
   assert.equal(readFileSync(join(config,'paused.json'),'utf8'),'true');
   assert.equal(JSON.parse(readFileSync(join(config,'sync.json'))).automatic,false);
 });

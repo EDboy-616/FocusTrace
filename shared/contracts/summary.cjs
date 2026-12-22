@@ -1,5 +1,5 @@
 const compare = require('../../design/comparison.js');
-const { appBase, names, demo, demoPrior } = require('../../design/sample.js');
+const { appBase, names } = require('../../design/app-names.js');
 
 function summarize(day, prior, estimates = false) {
   const clock = compare.clock(day);
@@ -52,4 +52,7 @@ function summarize(day, prior, estimates = false) {
   };
 }
 
-module.exports = { summarize, example: () => summarize(demo,demoPrior) };
+module.exports = { summarize, example() {
+  const {demo,demoPrior}=require('../../design/sample.js');
+  return summarize(demo,demoPrior);
+} };

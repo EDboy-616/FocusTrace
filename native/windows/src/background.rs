@@ -235,6 +235,9 @@ impl Background {
         if path.try_exists().ok()? {
             state["paused"] = Value::Bool(json(path)?.as_bool()?);
         }
+        if json(self.config.join("recording.json")).is_some_and(|p| p["stopped"] == true) {
+            state["sample"] = Value::Bool(true);
+        }
         let access = self.config.join("access.json");
         if access.try_exists().ok()? && json(access)?["token"].as_str().is_none() {
             state["sample"] = Value::Bool(true);
@@ -243,7 +246,15 @@ impl Background {
     }
     pub fn can_follow(&self) -> bool {
         self.state().is_some_and(|state| {
-            state["exitMode"] == "linked" && state["sample"] == false && state["paused"] != true
+            let file = self.config.join("recording.json");
+            let allowed = if file.exists() {
+                json(file).is_some_and(|p| {
+                    (p["mode"] == "linked" || p["mode"] == "login") && p["stopped"] == false
+                })
+            } else {
+                state["exitMode"] == "linked" && state["paused"] != true
+            };
+            allowed && state["sample"] == false
         }) && json(self.config.join("access.json"))
             .is_some_and(|a| a["token"].as_str().is_some_and(|t| t.len() == 36))
     }
@@ -363,6 +374,16 @@ mod tests {
         write("tray.json", json!({"exitMode":"ask","sample":false}));
         assert!(!bg.can_follow());
         write("tray.json", json!({"exitMode":"linked","sample":false}));
+        for (mode, stopped, expected) in [
+            ("background", false, false),
+            ("linked", false, true),
+            ("login", false, true),
+            ("login", true, false),
+        ] {
+            write("recording.json", json!({"mode":mode,"stopped":stopped}));
+            assert_eq!(bg.can_follow(), expected);
+        }
+        fs::remove_file(base.join("recording.json")).unwrap();
         write("access.json", json!({"token":null}));
         assert!(!bg.can_follow());
         for name in ["tray.json", "paused.json", "access.json"] {

@@ -32,7 +32,7 @@ const server=createServer(async(req,res)=>{
   const bucket=k=>'aw-watcher-'+k+'_'+hostName;
   if(path.endsWith('/buckets/')) return res.end(JSON.stringify({[bucket('window')]:{},[bucket('afk')]:{}}));
   const window=path.includes('watcher-window');
-  if(window) { reads++; if(blocker) await blocker; }
+  if(window && new URL(req.url,'http://localhost').searchParams.get('limit') !== '1') { reads++; if(blocker) await blocker; }
   res.end(JSON.stringify([{id:1,timestamp:new Date(end-30000).toISOString(),duration:30,
     data:window?{app:'resident-qa.exe',title:'Sample'}:{status:'not-afk'}}]));
 });
@@ -51,7 +51,7 @@ async function launch() {
   assert.equal(await count(),0);
 }
 const count=()=>a.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().length);
-const idle=()=>a.evaluate(({app})=>!app.getAppMetrics().some(p=>p.name==='TimeTrace Data'));
+const idle=()=>a.evaluate(({app})=>!app.getAppMetrics().some(p=>p.name==='FocusTrace Data'));
 const summary=()=>a.evaluate(async({app})=>{
   const s=(await app.timeTraceQA.summary()).summary;
   return [s.total,s.through,s.offline];
@@ -113,17 +113,10 @@ try {
   await p.waitForSelector('#screen .big');
   await p.click('#settingsButton');
   await p.click('#backgroundTab');
+  await p.click('[name=recordMode][value=linked]');
   await p.waitForSelector('#desktopBattery:enabled');
   assert.ok(await p.isChecked('#background'));
-  assert.deepEqual(await p.evaluate(()=>timeTrace.desktop.startup('bad')),{ok:false,error:{code:'INVALID_ARGUMENT'}});
-  await p.click('#memorySaver');
-  await p.waitForFunction(()=>document.querySelector('#saverHint').textContent.includes('退出再打开'));
-  await p.click('#memorySaver');
-  await p.waitForFunction(()=>!document.querySelector('#saverHint').textContent.includes('退出再打开'));
-  await p.click('#desktopStartup');
-  await p.waitForSelector('#desktopStartup:checked:enabled');
-  await p.click('#desktopStartup');
-  await p.waitForSelector('#desktopStartup:not(:checked):enabled');
+  assert.equal((await p.evaluate(()=>timeTrace.desktop.recording('bad'))).error.code,'INVALID_ARGUMENT');
   await p.click('#desktopBattery');
   await p.waitForSelector('#desktopBattery:enabled');
   assert.equal(await p.textContent('#powerMessage'),'同步设置已保存。');

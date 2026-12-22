@@ -36,6 +36,21 @@ function setup(t) {
     runSync({ db, host: 'pc', now: ms(now), read: async () => ({ windows, states }) });
   return { db, list, sync };
 }
+test('连续七天未打开后从上次进度补读并去重，不能截成最近两天', async t=>{
+  const {db,sync,list}=setup(t);
+  await sync(100,[win(0,60)]);
+  const week=7*86400;
+  const windows=[win(0,60),win(380,420),win(3*86400,3*86400+600),win(week-60,week)];
+  const fetch=async(start,end)=>{
+    assert.ok(start<=ms(60));
+    return readActivity(start,end,[bucket(windows),bucket([active(0,week)])]);
+  };
+  await runSync({db,host:'pc',now:ms(week+5),read:fetch});
+  assert.deepEqual(list().map(row=>row.slice(1)),[[0,60],[380,420],[259200,259800],[week-60,week]]);
+  const previous=list();
+  await runSync({db,host:'pc',now:ms(week+10),read:(start,end)=>readActivity(start,end,[bucket(windows),bucket([active(0,week)])])});
+  assert.deepEqual(list(),previous);
+});
 test('跨同步周期续写同一窗口，保留行 ID，重复相同快照不改写', async (t) => {
   const { sync, list } = setup(t);
   await sync(300, [win(0, 299)]);

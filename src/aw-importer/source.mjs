@@ -188,7 +188,7 @@ export async function readRange(
     .sort((a, b) => a.s - b.s || String(a.id).localeCompare(String(b.id), 'en', { numeric: true }));
 }
 
-export async function readActivity(start, end, buckets) {
+export async function readActivity(start, end, buckets, onGap) {
   const [window, afk] = buckets ?? (await watchers());
   const samples = await readRange(window, start, end, { includeStart: true, includePoints: true });
   const windows = samples.filter((r) => r.e > r.s);
@@ -222,6 +222,7 @@ export async function readActivity(start, end, buckets) {
       win.e = stateEnd;
     }
     if (!span || span.s > win.s || span.e < win.e) {
+      onGap?.(win);
       missing++;
       retryFrom ??= win.s;
     } else verified.push(win);

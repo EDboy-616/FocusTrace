@@ -1,14 +1,29 @@
-/* 复用全局下拉控件。说明占整行，大字号下也不挤压选项。 */
-.traySettings { margin-bottom: 1rem; }
-.traySettings .serviceGroup { margin-top: 0; }
-.memoryChoice { row-gap: 0.15rem; cursor: default; }
-.memoryChoice small { grid-column: 1 / -1; }
-#exitModeTrigger, #trayMemoryTrigger { min-width: 8.75em; }
-.memoryChoice:has(:disabled) label { color: var(--muted); cursor: default; }
-@container settings (max-width: 16rem) {
-  .memoryChoice { grid-template-columns: minmax(0,1fr); row-gap: 0.4rem; }
-}
-/* 仅由桌面协议加载。Windows 在顶栏右侧绘制原生标题按钮。 */
+/* Window buttons are outside the modal and have no hit targets when settings are open. */
+#caption { position:absolute; inset:0 0 auto auto; display:flex; app-region:no-drag; height:56px; }
+#caption button { background:transparent; color:var(--ink); width:46px; min-height:0; border:0;
+  border-radius:0; padding:0; font:18px 'Segoe UI',sans-serif; }
+#caption button:hover { background:var(--wash); }
+#caption [data-action=close]:hover { background:#c42b1c; color:white; }
+body:has(#settings[open]) #caption { display:none; }
+#settings #closeSettings { width:auto; padding:0 .8em; white-space:nowrap; font-weight:600;
+  font-size:var(--small); background:var(--wash); color:var(--accent); }
+#settings #closeSettings:hover { box-shadow:inset 0 0 0 1px var(--accent); }
+#settings .recordModes { display:grid; gap:.62rem; padding:0; border:none; margin:.35rem 0 0; min-width:0; }
+#settings .recordModes label { display:grid; grid-template-columns:1.15rem minmax(0,1fr);
+  align-items:start; gap:.75rem; padding:.9rem 1rem; border:1px solid var(--line); border-radius:14px;
+  background:var(--bg); cursor:pointer; font-size:var(--small); line-height:1.4; }
+#settings .recordModes label:hover { border-color:var(--accent); }
+#settings .recordModes label:has(:checked) { background:color-mix(in srgb,var(--accent) 7%,var(--bg));
+  border-color:var(--accent); box-shadow:inset 0 0 0 .5px var(--accent); }
+#settings .recordModes input { appearance:auto; width:1.08rem; height:1.08rem; accent-color:var(--accent); margin:.12rem 0 0; }
+#settings .recordModes strong { color:var(--ink); font-weight:620; }
+#settings .recordModes :checked + span strong { color:var(--accent); }
+#settings .recordModes em { margin-inline-start:.65rem; font-weight:600; line-height:1.5; font-style:normal; display:inline-block;
+  padding:.08rem .48rem; font-size:var(--caption); background:var(--accent); color:var(--bg); border-radius:2rem; }
+#settings .recordModes small, #settings .recordAction small { display:block; margin-top:.22rem; }
+#settings .recordAction { margin-top:.65rem; }
+:root[data-recording=background] #powerSection { display:none; }
+#settings #recordError { color:var(--ink); }
 :root { --space: clamp(14px, 1.6vw, 30px); }
 html { scrollbar-gutter: auto; }
 body {
@@ -136,7 +151,7 @@ html:has(dialog:modal) body { scrollbar-gutter: auto; }
   .bar #themeToggle svg { display:none; }
 }
 
-#settings { app-region:no-drag; --drawer-top:env(titlebar-area-height, 56px); }
+#settings { app-region:no-drag; --drawer-top:0px; }
 body:has(#settings[open]) > header { app-region:no-drag; }
 @keyframes settingsIn { from { opacity:0; transform:translateY(5px); } }
 #settings .loginControls { display:flex; align-items:center; gap:0.75rem; }

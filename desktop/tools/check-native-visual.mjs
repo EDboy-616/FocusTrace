@@ -1,5 +1,6 @@
 // 在两个全新 QA 目录中直接检查打包的 Electron 界面。Rust 托盘唤醒另行测量。
 // 只截取渲染页并在内存比较，不截系统桌面。材质的 DWM 属性另见 check-material.mjs。
+import {createRequire} from 'node:module';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:net';
@@ -205,7 +206,7 @@ async function checkMove(app,page) {
 
 async function check(version, baseline) {
   const folder=!baseline && process.env.TIMETRACE_STAGE==='1'?'../dist/candidate/v':'../dist/v';
-  const executablePath = fileURLToPath(new URL(folder + version + '/win-unpacked/TimeTrace.exe',import.meta.url));
+  const executablePath = fileURLToPath(new URL(folder + version + '/win-unpacked/' + (baseline ? 'TimeTrace.exe' : 'FocusTrace.exe'),import.meta.url));
   const env = {...process.env, TIMETRACE_QA:randomUUID().replaceAll('-',''), TIMETRACE_QA_DATA:'0',
     TIMETRACE_BENCH:'0', TIMETRACE_IDLE_BENCH:'0'};
   // Run the actual v0.5.1 UI path with a test parent. Native end-to-end tests
@@ -300,13 +301,8 @@ async function check(version, baseline) {
       await checkColors(app,page);
       await page.click('#settingsButton');
       await page.click('#backgroundTab');
-      await page.waitForSelector('#retainTray:enabled');
-      for (const selector of ['#memorySaver','#trayMemoryTrigger','#desktopStartup']) {
-        assert.equal(await page.locator(selector).count(),1,selector);
-        assert.equal(await page.locator(selector).isVisible(),false,selector+' 不应在原型中显示');
-      }
-      assert.ok(await page.locator('#retainTray').isVisible());
-      console.log('保留关窗选项，未展示画质、快速重开或登录开关');
+      assert.equal(await page.locator('[name=recordMode]').count(),3);
+      assert.equal(await page.locator('#desktopStartup,#exitMode,#retainTray').count(),0);
     }
     assert.deepEqual(errors,[]);
   } finally {
@@ -315,7 +311,7 @@ async function check(version, baseline) {
   }
 }
 await check('0.4.0',true);
-await check('0.8.6',false);
+await check(createRequire(import.meta.url)('../package.json').version,false);
 assert.ok(results.length && results.length === reference.size);
 console.table(results);
 console.log(results.length * 2, '个画面对照通过。Pixels 列为各画面逐像素差异数。');

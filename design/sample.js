@@ -37,24 +37,27 @@ const demo = {
     [1200, 1230, 'PotPlayerMini64.exe'],
   ],
 };
-const names = Object.assign(Object.create(null), {
-  wps: 'WPS 文字',
-  msedge: 'Microsoft Edge',
-  weixin: '微信',
-  wechat: 'WeChat',
-  potplayermini64: 'PotPlayer',
-  'workbuddy-app': 'WorkBuddy',
-  explorer: '文件资源管理器',
-  chrome: 'Google Chrome',
-  claude: 'Claude',
-  windowsterminal: '终端',
-  searchhost: 'Windows 搜索',
-  code: 'Visual Studio Code',
-});
-const appBase = (exe) =>
-  exe
-    .split(/[\\/]/)
-    .at(-1)
-    .replace(/\.exe$/i, '') || 'unknown';
+  // 现有两天的基准示例保持原样。额外日期只用于离线演示，留出无记录日。
+function sampleDay(date) {
+  const utc = date => new Date(date+'T00:00:00Z');
+  if (date === demo.date) return demo;
+  if (date === demoPrior.date) return demoPrior;
+  const n = Math.round((utc(sampleDate) - utc(date)) / 86400000);
+  if (n < 0 || n > 25 || n === 10 || n === 17) return { date, events: [] };
+  const start = 475 + ((n * 37) % 120);
+  const first = n % 3 ? 'wps.exe' : 'msedge.exe';
+  const next = first === 'wps.exe' ? 'msedge.exe' : 'wps.exe';
+  const events = [
+    [start, start + 25 + (n % 28), first],
+    [start + 55, start + 83, next],
+    [start + 83, start + 107, 'Weixin.exe'],
+    [775 + n * 3, Math.min(875, 865 + n * 2), first],
+    [875, Math.min(970, 950 + (n % 21)), next],
+    [970, 981 + ((n * 11) % 48), 'Weixin.exe'],
+  ];
+  if (n % 2) events.push([1150, 1180 + n, 'PotPlayerMini64.exe']);
+  if (n % 5 === 0) events.splice(2, 3);
+  return { date, events };
+}
 
-if (typeof module !== 'undefined') module.exports = { demo, demoPrior, names, appBase };
+if (typeof module !== 'undefined') module.exports = { demo, demoPrior };

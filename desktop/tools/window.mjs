@@ -45,9 +45,10 @@ async function resize(width, height) {
   await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0].setSize(...size), [width, height]);
   await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
   assert.ok(await page.evaluate(() => {
-    const area = navigator.windowControlsOverlay?.getTitlebarAreaRect();
-    return area?.width > 0 && document.querySelector('#settingsButton').getBoundingClientRect().right <= area.width;
-  }), '原生窗口按钮与设置重叠 ' + width);
+    const area = document.querySelector('#caption').getBoundingClientRect();
+    const gear = document.querySelector('#settingsButton').getBoundingClientRect();
+    return area.width > 0 && (gear.right <= area.left || gear.top >= area.bottom);
+  }), '窗口按钮与设置重叠 ' + width);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1),
     '横向溢出 ' + width + ' ' + await page.title());
 }
@@ -155,10 +156,13 @@ async function matrix() {
   const heaps = await page.evaluate(async () => {
     const samples = [];
     for (let i = 0; i < 100; i++) {
-      const theme = 'abcd'[i % 4];
+      const theme = 'abcd'[i % 4], previousPage = document.documentElement.dataset.page;
       document.querySelector('#themeList [data-view=' + theme + ']').click();
       await workspace.ready;
-      if (view !== theme || !workspace.overview) throw Error('主题未更新');
+      // Rapid navigation intentionally coalesces history writes. Inspect the current
+      // renderer here, then check the final history entry after the burst.
+      if (view !== theme || document.documentElement.dataset.page !== previousPage)
+        throw Error('换肤时主题未更新或跳离原页面 '+[i,view,theme,previousPage,document.documentElement.dataset.page]);
       for (const key of ['trends', i % 2 ? 'apps' : 'review']) {
         document.querySelector('#pages [data-page=' + key + ']').click();
         await workspace.ready;
@@ -187,7 +191,8 @@ async function lifecycle() {
   assert.ok(wake.count === 1 && !wake.minimized && wake.visible);
   await click('#settingsButton');
   await click('#backgroundTab');
-  await page.uncheck('#retainTray');
+  assert.ok(await page.isHidden('#caption'));
+  await page.evaluate(()=>timeTrace.desktop.update({view,theme:'light',motion:document.documentElement.dataset.motion,skin:'auto',font:'normal',estimates:false,retain:false,memory:'low'}));
   await click('#closeSettings');
   await resize(930, 650);
   const normal = (await state()).bounds;
@@ -198,13 +203,18 @@ async function lifecycle() {
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close());
   await closed;
   app = null;
-  console.log('关闭后', readFileSync(join(dest, 'window.json'), 'utf8'));
+  const saved = JSON.parse(readFileSync(join(dest, 'window.json'), 'utf8'));
+  assert.deepEqual(saved.bounds, normal);
+  console.log('关闭后', saved);
   await launch();
   await wait(650);
   const restored = await state();
   console.log('重启恢复', restored);
   assert.ok(restored.max);
-  assert.deepEqual(restored.bounds, normal);
+  // As in check-displays, fractional DPI can round a physical edge by one DIP.
+  const tolerance = Number.isInteger(saved.scale) ? 0 : 1;
+  for (const key of Object.keys(normal))
+    assert.ok(Math.abs(restored.bounds[key] - normal[key]) <= tolerance, key);
   if (!process.argv.includes('--lifecycle'))
     assert.equal(await page.evaluate(() => document.documentElement.dataset.motion), 'reduce');
   assert.deepEqual(errors, []);

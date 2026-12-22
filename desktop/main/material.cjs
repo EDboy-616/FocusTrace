@@ -25,4 +25,16 @@ function applyMaterial(win, wanted, previous, dark) {
   }
   return wanted;
 }
-module.exports = { chooseMaterial, applyMaterial };
+// Clip the native background and hit area along with the CSS rim. Electron uses DIP.
+function quickShape({ width, height }) {
+  const radius = Math.min(14, Math.floor(Math.min(width, height) / 2));
+  const rects = [];
+  for (let y = 0; y < radius; y++) {
+    const x = Math.round(radius - Math.sqrt(radius ** 2 - (radius - y - 0.5) ** 2));
+    const strip = { x, y, width: width - 2*x, height: 1 };
+    rects.push(strip, { ...strip, y: height - 1 - y });
+  }
+  if (height > 2*radius) rects.push({ x:0, y:radius, width, height:height - 2*radius });
+  return rects;
+}
+module.exports = { chooseMaterial, applyMaterial, quickShape };

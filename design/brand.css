@@ -16,7 +16,7 @@ html:has(#ft-stage:not([hidden])) { scrollbar-gutter: auto; }
 /* 网页布局在 912 px 以下才换行；此前先收起字标，避免特大字号挤出标题栏。 */
 @media (max-width: 59rem) { #identity .word { display: none; } }
 
-/* 首次前台打开或点击标识重播时的完整开场。 */
+/* 主窗口打开或点击标识重播时的完整开场。 */
 #ft-stage {
   position: fixed; z-index: 1000; inset: 0; overflow: clip; display: grid; place-items: center;
   --trace: var(--stage-accent);

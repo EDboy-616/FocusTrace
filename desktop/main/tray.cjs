@@ -1,10 +1,9 @@
-const exit = require('./exit.cjs');
 const { app, dialog, BrowserWindow, Tray, Menu, ipcMain, screen, nativeImage, nativeTheme } = require('electron');
 const { join } = require('node:path');
 const { existsSync } = require('node:fs');
 const { ttl } = require('../workers/summary-cache.cjs');
 const { read, save } = require('./layout.cjs');
-const { chooseMaterial, applyMaterial } = require('./material.cjs');
+const { chooseMaterial, applyMaterial, quickShape } = require('./material.cjs');
 const position = require('./position.cjs');
 const url = 'timetrace://app/quick.html';
 
@@ -12,13 +11,13 @@ module.exports = function createTray({ root, profile, config, icon, quickSession
   const { example } = require(join(root, 'shared/contracts/summary.cjs'));
   const file = join(config, 'tray.json');
   const saved = read(file);
-  const prefs = { exitMode:exit.valid(saved?.exitMode), retain: saved?.retain !== false, memory: ['fast','low'].includes(saved?.memory) ? saved.memory : 'balanced',
+  const prefs = { retain: data && resident ? data.recording().mode !== 'background' : saved?.retain !== false, memory: ['fast','low'].includes(saved?.memory) ? saved.memory : 'balanced',
     notified: !!saved?.notified, paused: !!saved?.paused, saver };
   const flag = join(config,'paused.json');
   if (resident && existsSync(flag)) prefs.paused = read(flag) !== false;
   data?.pause(prefs.paused);
   const tray = resident ? null : new Tray(nativeImage.createFromPath(icon));
-  let sample = !data || saved?.sample === true || (!data.authorized() && !existsSync(join(profile,'data/events.db')));
+  const sample = !data;
   let style = { view: 'd', theme: 'light', skin: 'auto', motion: 'normal', font: 'normal', estimates: false };
   let followSystem = false, material = 'solid';
   function surface() {
@@ -106,25 +105,22 @@ module.exports = function createTray({ root, profile, config, icon, quickSession
     cache = null;
     if (quick) summary().then(update).catch(update);
   }
-  function settings(input, demo) {
+  function settings(input) {
     const allowed = { view: ['a','b','c','d'], skin: ['auto','jade','blue','amber','violet'],
       theme: ['light','dark'], motion: ['normal','reduce'], font: ['small','normal','large','xl'] };
     if (typeof input?.skin === 'string' && /^h(?:[0-9]|[1-9][0-9]|[12][0-9]{2}|3[0-5][0-9])$/.test(input.skin))
       allowed.skin.push(input.skin);
     if (!input || !Object.keys(allowed).every(k => allowed[k].includes(input[k])) ||
         typeof input.estimates !== 'boolean') return contract.error('INVALID_ARGUMENT');
-    const reset = sample !== (!data || demo) || style.estimates !== input.estimates;
-    sample = !data || demo;
-    data?.sample(sample);
+    const reset = style.estimates !== input.estimates;
     const previousTheme = style.theme;
     followSystem = input.system === true;
     style = Object.fromEntries(Object.keys(allowed).map(k => [k,input[k]]));
     style.estimates = input.estimates;
     if (followSystem) style.theme = nativeTheme.shouldUseDarkColors ? 'dark' : 'light';
     if (previousTheme !== style.theme && quick && !quick.isDestroyed()) surface();
-    if (typeof input.retain === 'boolean' && ['low','balanced','fast'].includes(input.memory)) {
+    if (!resident && typeof input.retain === 'boolean' && ['low','balanced','fast'].includes(input.memory)) {
       prefs.retain = input.retain;
-      if (input.exitMode !== undefined) prefs.exitMode = exit.valid(input.exitMode);
       prefs.memory = input.memory;
       if (typeof input.saver === 'boolean') prefs.saver = input.saver;
     }
@@ -138,11 +134,11 @@ module.exports = function createTray({ root, profile, config, icon, quickSession
     tip();
     if (reset) invalidate();
     else update();
-    return contract.ok({ linked:!!resident?.linked(), exitMode:prefs.exitMode, retain:prefs.retain, memory:prefs.memory, saver:prefs.saver, restart:prefs.saver!==saver });
+    return contract.ok({ linked:!!resident?.linked(), retain:prefs.retain, memory:prefs.memory, saver:prefs.saver, restart:prefs.saver!==saver });
   }
 
   // 静默启动只还原经过同样校验的外观，不用先加载主窗口。
-  if (saved?.appearance) settings(saved.appearance, sample || saved.sample === true);
+  if (saved?.appearance) settings(saved.appearance);
   data?.sample(sample);
   if (followSystem) systemChanged();
 
@@ -209,6 +205,7 @@ module.exports = function createTray({ root, profile, config, icon, quickSession
       // The fixed card is sized by its viewport. Correcting the rounded outer
       // bounds can shrink the content by two DIP at 175% scale.
       win.setBounds(target);
+      if (process.platform === 'win32') win.setShape(quickShape(target));
       painted = true;
       scheduleShow();
     });
@@ -273,23 +270,8 @@ module.exports = function createTray({ root, profile, config, icon, quickSession
     exiting = true;
     clearTimeout(single);
     destroyQuick();
-    const prompt = options => {
-      const box = { title:'退出 FocusTrace', ...options };
-      return visible() ? dialog.showMessageBox(current(),box) : dialog.showMessageBox(box);
-    };
     try {
       await data?.opening?.();
-      // 由 Rust 持有的实例与托盘同寿命，不能在退出后脱离托盘继续采集。
-      if (resident?.linked()) {
-        if (prefs.exitMode !== 'linked') data?.stoppedWatch();
-        resident.exit();
-        return;
-      }
-      const allowed = testing || !resident || await exit.decide(prefs.exitMode,prompt,mode=>{
-        prefs.exitMode = mode;
-        save(file,prefs);
-      },undefined,()=>data?.stoppedWatch());
-      if (!allowed || closing) return;
       if (resident) resident.exit(); else app.quit();
       return;
     } catch {
@@ -307,12 +289,21 @@ module.exports = function createTray({ root, profile, config, icon, quickSession
   tray?.on('right-click', () => { clearTimeout(single); destroyQuick(); tray.popUpContextMenu(menu()); });
   tray?.on('balloon-click', () => openMain());
   // 只在随机 QA 实例中提供主进程测试入口，页面不具备模拟托盘输入的权限。
-  if (testing) app.timeTraceQA = { tray, exitMode:()=>prefs.exitMode, toggle, menu, bounds: () => placement(), summary, sync, pause };
+  if (testing) app.timeTraceQA = { tray, toggle, menu, bounds: () => placement(), summary, sync, pause };
 
   return {
     actions: { click, sync, pause, requestExit, dismiss:destroyQuick, settings:()=>send({page:'settings'}), busy:()=>exiting || data?.busy() },
     appearance: () => ({ ...style, material }),
     demo: () => sample, settings, release,
+    async mode(action) {
+      if (!data) return contract.error('UNAVAILABLE');
+      const result = await data.changeMode(action);
+      if (action && result.ok && result.data.mode && resident) {
+        prefs.retain = result.data.mode !== 'background';
+        save(file,prefs);
+      }
+      return result;
+    },
     update,
     visibilityChanged: () => data?.visibilityChanged(),
     refreshDay(force = false) { if (!closing && (force || !fresh())) invalidate(); },
@@ -321,7 +312,7 @@ module.exports = function createTray({ root, profile, config, icon, quickSession
       invalidate();
       if (visible()) current().webContents.send('window.navigate',{page:'sync'});
       // 安装版的数据进程已在同步时写入速览缓存，窗口关闭时无需再次查库。
-      else if (!resident && !quick && result.ok) summary().catch(() => {});
+      else if (!resident && !quick && result?.ok) summary().catch(() => {});
     },
     waking() { data?.refreshOnOpen(); clearTimeout(single); clearTimeout(recycle); destroyQuick(); },
     released() {

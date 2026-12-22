@@ -4,9 +4,11 @@ param([Parameter(Mandatory)][ValidatePattern('^[a-f0-9]{32}$')][string]$Identity
 $ErrorActionPreference = 'Stop'
 $class = "TimeTrace.Resident.041.$Identity"
 $directory = Join-Path $env:LOCALAPPDATA "TimeTrace-QA-$Identity"
-$entry = if ($env:TIMETRACE_STAGE -eq '1') { '../dist/candidate/v0.8.6/TimeTrace.exe' } else { '../dist/v0.8.6/TimeTrace.exe' }
+$version = (Get-Content -Raw -LiteralPath "$PSScriptRoot/../package.json" | ConvertFrom-Json).version
+$output = if ($env:TIMETRACE_STAGE -eq '1') { '../dist/candidate' } else { '../dist' }
+$entry = "$output/v$version/FocusTrace.exe"
 $program = (Resolve-Path (Join-Path $PSScriptRoot $entry)).Path
-$ui = (Resolve-Path (Join-Path (Split-Path $program) 'win-unpacked/TimeTrace.exe')).Path
+$ui = (Resolve-Path (Join-Path (Split-Path $program) 'win-unpacked/FocusTrace.exe')).Path
 if ($Identity -cnotmatch '^[a-f0-9]{32}$' -or $env:TIMETRACE_QA -cne $Identity -or
     $env:TIMETRACE_QA_DATA -ne '1' -or $env:TIMETRACE_QA_HANDOFF -ne '1' -or
     $env:TIMETRACE_QA_AW -cnotmatch '^http://127\.0\.0\.1:[0-9]{1,5}$' -or

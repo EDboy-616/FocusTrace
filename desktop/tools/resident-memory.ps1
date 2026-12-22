@@ -1,7 +1,7 @@
 ﻿param([int]$RootId, [int]$Samples=8)
 $ErrorActionPreference = 'Stop'
 $result = foreach ($index in 1..$Samples) {
-    $list = Get-CimInstance -ClassName Win32_PerfRawData_PerfProc_Process -Filter "Name LIKE 'TimeTrace%' OR Name LIKE 'WindowsIcons%' OR Name LIKE 'aw-%'"
+    $list = Get-CimInstance -ClassName Win32_PerfRawData_PerfProc_Process -Filter "Name LIKE 'FocusTrace%' OR Name LIKE 'WindowsIcons%' OR Name LIKE 'aw-%'"
     if (-not ($list | Where-Object { $_.IDProcess -eq $RootId })) {
         if (-not (Get-Process -Id $RootId -ErrorAction SilentlyContinue)) { break }
         Start-Sleep -Milliseconds 200

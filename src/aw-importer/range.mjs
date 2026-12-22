@@ -53,7 +53,8 @@ function boundary({ date, startMs, offsets, dayMinutes }, wall, last) {
 
 // 和 design/day.js 的 appBase + records 保持一致。筛选用程序标识，返回仍保留原始 exe。
 function appKey(exe) {
-  return exe.split(/[\\/]/).at(-1).replace(/\.exe$/i, '').toLowerCase() || 'unknown';
+  const key = exe.split(/[\\/]/).at(-1).replace(/\.exe$/i, '').toLowerCase() || 'unknown';
+  return key === 'timetrace' || key === '时迹' ? 'focustrace' : key;
 }
 
 export function searchTitles(db, params) {
@@ -79,7 +80,7 @@ export function searchTitles(db, params) {
     // 完整时间线先消除重叠，再匹配标题。保留单日原始边界供客户端核对快照。
     const events = day.events.filter(
       ([s, e, exe, title]) =>
-        s < end && e > start && (!app || appKey(exe) === app) && title.toLowerCase().includes(needle),
+        s < end && e > start && (!app || appKey(exe) === appKey(app)) && title.toLowerCase().includes(needle),
     );
     if (events.length) return { date: day.date, events };
   });
