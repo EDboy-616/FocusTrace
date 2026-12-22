@@ -308,7 +308,7 @@ impl View {
         if self.busy() {
             let stage = [
                 "",
-                "安装应用程序",
+                "安装程序并创建快捷方式",
                 "核对本机档案",
                 "检查并准备活动记录组件",
                 "连接并验证窗口和空闲记录",
@@ -328,7 +328,7 @@ impl View {
             self.text(
                 dc,
                 [32, 222, 525, 30],
-                "完成后将自动打开总览。",
+                "完成后自动打开总览。下次可从桌面启动，或在开始菜单搜索 Focus。",
                 14,
                 false,
                 self.soft(),
@@ -340,7 +340,7 @@ impl View {
             self.text(
                 dc,
                 [32, 134, 526, 24],
-                "FocusTrace 0.9.1   ·   Windows x64",
+                "FocusTrace 0.9.3   ·   Windows x64",
                 15,
                 true,
                 self.ink(),
@@ -364,7 +364,7 @@ impl View {
             self.text(
                 dc,
                 [32, 245, 528, 44],
-                "默认仅后台记录，登录时由 Windows 直接启动采集。可在设置 → 启动中更改。",
+                "开始菜单和桌面均会创建 FocusTrace 快捷方式。\n可在设置 → 启动中更改后台记录和关窗行为。",
                 13,
                 false,
                 self.soft(),

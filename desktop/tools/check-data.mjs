@@ -282,6 +282,7 @@ try {
     await page.waitForSelector('.reviewTitle');
     assert.ok(await page.evaluate(() => !location.href.includes('SyntheticQA') &&
       !JSON.stringify(history.state).includes('SyntheticQA')));
+    await page.evaluate(()=>timeTrace.desktop.closeBehavior('tray'));
     await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].close());
     await page.waitForFunction(()=>!reviewPage.privateSearch && !document.querySelector('.reviewTitle'),null,{polling:100});
     await app.evaluate(({app})=>app.timeTraceQA.tray.emit('double-click'));
@@ -299,7 +300,7 @@ try {
     await page.waitForFunction(()=>!sample && !!data && !offline);
     await page.click('#settingsButton');
     await page.click('#backgroundTab');
-    await page.evaluate(()=>timeTrace.desktop.update({view:'d',theme:'light',motion:'normal',skin:'auto',font:'normal',estimates:false,retain:true,memory:'low'}));
+    await page.evaluate(()=>timeTrace.desktop.update({view:'d',theme:'light',motion:'normal',skin:'auto',font:'normal',estimates:false,memory:'low'}));
     await page.waitForTimeout(150);
     await page.click('#closeSettings');
     await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].close());

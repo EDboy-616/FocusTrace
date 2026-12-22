@@ -19,6 +19,7 @@ contextBridge.exposeInMainWorld('timeTrace', {
     intro: process.argv.includes('--timetrace-intro'),
     preferences: (action, arg) => ipcRenderer.invoke('window.preferences', action, arg),
     recording: action => ipcRenderer.invoke('window.recording',action),
+    closeBehavior: (action,remember) => ipcRenderer.invoke('window.closeBehavior',action,remember),
     caption: action => ipcRenderer.send('window.caption',action),
     update: invoke('window.desktop'),
     listen(callback) {

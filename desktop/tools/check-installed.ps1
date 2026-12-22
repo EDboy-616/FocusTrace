@@ -10,12 +10,26 @@ if ($root -notlike 'C:\*' -or (Get-Item -LiteralPath $exe).VersionInfo.ProductVe
     throw '安装位置或版本不匹配'
 }
 $shell = New-Object -ComObject WScript.Shell
+$explorer = New-Object -ComObject Shell.Application
 foreach ($folder in 'Programs','DesktopDirectory') {
     $link = Join-Path ([Environment]::GetFolderPath($folder)) 'FocusTrace.lnk'
-    if (!(Test-Path -LiteralPath $link) -or $shell.CreateShortcut($link).TargetPath -ne $exe) {
+    if (!(Test-Path -LiteralPath $link)) { throw "缺少快捷方式 $link" }
+    $entry = $shell.CreateShortcut($link)
+    $item = $explorer.NameSpace((Split-Path $link)).ParseName('FocusTrace.lnk')
+    if ($entry.TargetPath -ne $exe -or $entry.Arguments -or $entry.IconLocation.Split(',')[0] -ne $exe -or
+        $item.ExtendedProperty('System.AppUserModel.ID') -cne 'local.focustrace') {
         throw "快捷方式异常 $link"
     }
 }
+# 等待 Windows Shell 刷新刚创建的菜单项，检查应用目录中的名称和身份。
+for ($retry=0; $retry -lt 15; $retry++) {
+    $matchesFound = @($explorer.NameSpace('shell:AppsFolder').Items() | Where-Object {
+        $_.Name -like 'Focus*' -and $_.ExtendedProperty('System.AppUserModel.ID') -ceq 'local.focustrace'
+    })
+    if ($matchesFound.Count -eq 1 -and $matchesFound[0].Name -ceq 'FocusTrace') { break }
+    Start-Sleep -Milliseconds 500
+}
+if ($retry -eq 15) { throw 'Windows 应用目录中未找到唯一的 FocusTrace 入口' }
 $tray = Get-Content -Raw -LiteralPath "$config\tray.json" | ConvertFrom-Json
 $policy = Get-Content -Raw -LiteralPath "$config\recording.json" | ConvertFrom-Json
 if ($tray.sample -ne $false -or $policy.stopped) { throw '预期正在记录本机数据' }

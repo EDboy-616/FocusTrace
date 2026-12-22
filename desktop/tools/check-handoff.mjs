@@ -151,6 +151,7 @@ async function run() {
   const power = process.argv.length === 3 && process.argv[2]==='--power';
   check(power || restart || stalled || windowed || menu || process.argv.length === 2, '该测试不接受外部数据库或服务参数');
   mkdirSync(dir);
+  writeFileSync(join(dir,'tray.json'),JSON.stringify({closeAction:'tray'}));
   openDb(dbFile).close();
   const initial = {automatic:true, background:!windowed, battery:true, minutes:1};
   if (menu) initial.automatic = false;

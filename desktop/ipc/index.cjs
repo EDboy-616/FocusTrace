@@ -16,6 +16,12 @@ module.exports = function register(contract, current, openMain, data, tray, pref
   ipcMain.on('window.caption',(event,action)=>{
     const win=sender(event);
     if (!win) return;
+    if (action==='ready') {
+      win.captionReady=true;
+      win.webContents.send('window.navigate',{page:'caption',maximized:win.isMaximized()});
+      return;
+    }
+    if (action==='cancelClose') { win.closePrompt=false; return; }
     if (action==='settings' || action==='back') { win.settingsOpen=action==='settings'; return; }
     if (win.settingsOpen) return;
     if (action==='close') win.close();
@@ -39,6 +45,8 @@ module.exports = function register(contract, current, openMain, data, tray, pref
       }
     });
   }
+  handle('window.closeBehavior',(win,_sample,action,remember)=>
+    tray ? tray.closeBehavior(win,action,remember) : contract.error('UNAVAILABLE'));
   handle('window.recording',(_win,_sample,action)=>tray && [undefined,'background','linked','login','stop','resume','acknowledge'].includes(action)
     ? tray.mode(action) : contract.error('INVALID_ARGUMENT'));
   handle('window.preferences', (win, sample, action, arg) => tray

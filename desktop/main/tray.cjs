@@ -11,7 +11,10 @@ module.exports = function createTray({ root, profile, config, icon, quickSession
   const { example } = require(join(root, 'shared/contracts/summary.cjs'));
   const file = join(config, 'tray.json');
   const saved = read(file);
-  const prefs = { retain: data && resident ? data.recording().mode !== 'background' : saved?.retain !== false, memory: ['fast','low'].includes(saved?.memory) ? saved.memory : 'balanced',
+  const closeActions = ['ask','tray','exit'];
+  // Older releases derived retain from the recording mode. It was never a close preference.
+  const prefs = { closeAction: closeActions.includes(saved?.closeAction) ? saved.closeAction : 'ask',
+    memory: ['fast','low'].includes(saved?.memory) ? saved.memory : 'balanced',
     notified: !!saved?.notified, paused: !!saved?.paused, saver };
   const flag = join(config,'paused.json');
   if (resident && existsSync(flag)) prefs.paused = read(flag) !== false;
@@ -119,14 +122,13 @@ module.exports = function createTray({ root, profile, config, icon, quickSession
     style.estimates = input.estimates;
     if (followSystem) style.theme = nativeTheme.shouldUseDarkColors ? 'dark' : 'light';
     if (previousTheme !== style.theme && quick && !quick.isDestroyed()) surface();
-    if (!resident && typeof input.retain === 'boolean' && ['low','balanced','fast'].includes(input.memory)) {
-      prefs.retain = input.retain;
+    if (!resident && ['low','balanced','fast'].includes(input.memory)) {
       prefs.memory = input.memory;
       if (typeof input.saver === 'boolean') prefs.saver = input.saver;
     }
     const appearance = {...style,system:followSystem};
     if (prefs.sample !== sample || JSON.stringify(prefs.appearance) !== JSON.stringify(appearance) ||
-        typeof input.retain === 'boolean') {
+        typeof input.memory === 'string') {
       prefs.sample = sample;
       prefs.appearance = appearance;
       save(file,prefs);
@@ -134,7 +136,7 @@ module.exports = function createTray({ root, profile, config, icon, quickSession
     tip();
     if (reset) invalidate();
     else update();
-    return contract.ok({ linked:!!resident?.linked(), retain:prefs.retain, memory:prefs.memory, saver:prefs.saver, restart:prefs.saver!==saver });
+    return contract.ok({ linked:!!resident?.linked(), memory:prefs.memory, saver:prefs.saver, restart:prefs.saver!==saver });
   }
 
   // 静默启动只还原经过同样校验的外观，不用先加载主窗口。
@@ -295,14 +297,23 @@ module.exports = function createTray({ root, profile, config, icon, quickSession
     actions: { click, sync, pause, requestExit, dismiss:destroyQuick, settings:()=>send({page:'settings'}), busy:()=>exiting || data?.busy() },
     appearance: () => ({ ...style, material }),
     demo: () => sample, settings, release,
-    async mode(action) {
-      if (!data) return contract.error('UNAVAILABLE');
-      const result = await data.changeMode(action);
-      if (action && result.ok && result.data.mode && resident) {
-        prefs.retain = result.data.mode !== 'background';
-        save(file,prefs);
+    mode:action => data ? data.changeMode(action) : contract.error('UNAVAILABLE'),
+    closeBehavior(win, action, remember) {
+      if (action === undefined) return contract.ok(prefs.closeAction);
+      const answering = remember !== undefined;
+      if (!closeActions.includes(action) ||
+          (answering && (!win.closePrompt || typeof remember !== 'boolean' || action === 'ask')))
+        return contract.error('INVALID_ARGUMENT');
+      if (!answering || remember) {
+        require('../workers/access.cjs').store(config,'tray.json',{...prefs,closeAction:action});
+        prefs.closeAction = action;
       }
-      return result;
+      if (answering) {
+        win.closePrompt = false;
+        win.closeDecision = action;
+        setImmediate(()=>{ if (!win.isDestroyed()) win.close(); });
+      }
+      return contract.ok(prefs.closeAction);
     },
     update,
     visibilityChanged: () => data?.visibilityChanged(),
@@ -315,14 +326,17 @@ module.exports = function createTray({ root, profile, config, icon, quickSession
       else if (!resident && !quick && result?.ok) summary().catch(() => {});
     },
     waking() { data?.refreshOnOpen(); clearTimeout(single); clearTimeout(recycle); destroyQuick(); },
-    released() {
-      if (!closing && !prefs.retain) { if (resident) resident.exit(); else app.quit(); }
-      else release();
-    },
+    released: release,
     park(win) {
       if (closing || tray?.isDestroyed()) return false;
-      if (!prefs.retain) {
-        if (!resident || testing) return false;
+      const action = win.closeDecision || prefs.closeAction;
+      win.closeDecision = null;
+      if (action === 'ask' && win.captionReady && !win.webContents.isCrashed()) {
+        win.closePrompt = true;
+        win.webContents.send('window.navigate',{page:'closePrompt',recording:data?.recording()});
+        return true;
+      }
+      if (action !== 'tray') {
         requestExit();
         return true;
       }
