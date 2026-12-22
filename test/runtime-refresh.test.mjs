@@ -56,6 +56,21 @@ function fixture(initial, ready = Promise.resolve()) {
   return { ui, $, requests, delay, tick, changes: () => changes };
 }
 
+test('空库授权发生变化时刷新连接入口，无需等待第一条记录',async()=>{
+  const initial = state({at:null,ok:null,authorized:false});
+  const f = fixture(initial);
+  await flush();
+  assert.equal(f.changes(),0);
+  const allowed = state({at:null,ok:null,authorized:true});
+  await f.tick(allowed);
+  assert.equal(f.changes(),1);
+  f.ui.workspace.syncStatus = allowed.sync;
+  await f.tick(allowed);
+  assert.equal(f.changes(),1);
+  await f.tick(initial);
+  assert.equal(f.changes(),2);
+});
+
 test('网页启动项未知时隐藏开关，失败后重试读取，写入失败保留已确认状态', async () => {
   const f = fixture(state());
   await flush();

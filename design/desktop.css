@@ -9,6 +9,7 @@
 #caption svg { display:block; width:16px; height:16px; fill:none; stroke:currentColor;
   stroke-width:1.25; stroke-linecap:round; stroke-linejoin:round; pointer-events:none; }
 #caption button:focus-visible { outline-offset:-3px; }
+html[data-macos] .bar { --caption-space: 0px; }
 #caption button:hover { background:var(--wash); }
 #caption [data-action=close]:hover { background:#c42b1c; color:white; }
 body:has(#closePrompt[open]) > header { app-region:no-drag; }

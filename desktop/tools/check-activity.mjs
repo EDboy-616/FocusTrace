@@ -8,7 +8,7 @@ import {fileURLToPath} from 'node:url';
 import { join } from 'node:path';
 import { mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { previewUi } from './preview.mjs';
+import { previewLaunch } from './preview.mjs';
 import { hostName } from '../../src/aw-importer/source.mjs';
 import { openDb } from '../../src/aw-importer/sync.mjs';
 
@@ -42,7 +42,7 @@ const env={...process.env,TIMETRACE_QA:id,TIMETRACE_QA_DATA:'1',TIMETRACE_QA_AW:
 let app;
 const errors=[];
 async function open(){
-  app=await _electron.launch({executablePath:previewUi,env,cwd:tmpdir()});
+  app=await _electron.launch({...previewLaunch(),env,cwd:tmpdir()});
   app.context().on('weberror',e=>errors.push(e.error().message));
   const p=await app.firstWindow({timeout:8000});
   p.setDefaultTimeout(7000);
@@ -102,7 +102,7 @@ try {
   const before=await snap();
   await p.waitForTimeout(350);
   assert.notEqual(await snap(),before);
-  await p.locator('#settings').screenshot({path:fileURLToPath(new URL('../dist/activity-live.png',import.meta.url)),scale:'css'});
+  if (!process.argv.includes('--source')) await p.locator('#settings').screenshot({path:fileURLToPath(new URL('../dist/activity-live.png',import.meta.url)),scale:'css'});
   await p.click('#syncNow');
   await reply('已是最新');
   assert.equal(reads,2);
@@ -124,7 +124,7 @@ try {
   await p.click('#syncNow');
   await status('记录正常','live');
   assert.equal((await p.evaluate(()=>timeTrace.sync.getStatus())).data.automatic,false);
-  await p.locator('#settings').screenshot({path:fileURLToPath(new URL('../dist/activity-options.png',import.meta.url)),scale:'css'});
+  if (!process.argv.includes('--source')) await p.locator('#settings').screenshot({path:fileURLToPath(new URL('../dist/activity-options.png',import.meta.url)),scale:'css'});
   assert.ok(await p.isVisible('#awAccess'));
   for (let i=0;i<3;i++) {
     offline=true;
@@ -191,7 +191,7 @@ try {
   await p.click('#replayGuide');
   await p.waitForSelector('#ftGuide:popover-open');
   await p.waitForTimeout(240);
-  await p.screenshot({path:fileURLToPath(new URL('../dist/guide.png',import.meta.url)),scale:'css'});
+  if (!process.argv.includes('--source')) await p.screenshot({path:fileURLToPath(new URL('../dist/guide.png',import.meta.url)),scale:'css'});
   await p.click('#ftGuide button:first-child');
   assert.equal(await p.locator('#ftGuide').count(),0);
   assert.deepEqual(errors,[]);

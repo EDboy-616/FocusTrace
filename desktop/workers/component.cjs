@@ -97,7 +97,10 @@ async function onboard(profile, action, file, deps = defaults) {
     if (!existsSync(join(config,'sync.json')))
       store(config,'sync.json',{automatic:true,background:true,battery:false,minutes:5});
     setAccess(config,true);
-  } else if (!hasAccess) access(config,profile);
+  } else if (!hasAccess) {
+    // 只有 Windows 安装入口走这里。旧档案按 Windows 规则迁移，与运行测试的系统无关。
+    access(config,profile,true);
+  }
   const command = deps.command || (async()=> 'linked');
   const login = await command('query');
   const saved = recording.load(config);

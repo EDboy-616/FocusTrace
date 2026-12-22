@@ -7,7 +7,9 @@ window.addEventListener('DOMContentLoaded', () => {
   notify();
 });
 const local = process.argv.includes('--timetrace-local');
+const managedRecording = process.argv.includes('--timetrace-managed-recording');
 const invoke = method => (input = {}) => ipcRenderer.invoke(method, input);
+const control = invoke('sync.control');
 contextBridge.exposeInMainWorld('timeTrace', {
   mode: local ? 'local' : 'sample',
   version: 1,
@@ -18,7 +20,10 @@ contextBridge.exposeInMainWorld('timeTrace', {
     guide: process.argv.includes('--timetrace-guide'),
     intro: process.argv.includes('--timetrace-intro'),
     preferences: (action, arg) => ipcRenderer.invoke('window.preferences', action, arg),
-    recording: action => ipcRenderer.invoke('window.recording',action),
+    managedRecording,
+    macOS: process.argv.includes('--timetrace-macos'),
+    ...(managedRecording && { recording: action => ipcRenderer.invoke('window.recording',action) }),
+    acknowledgeGap: () => ipcRenderer.invoke('window.recording','acknowledge'),
     closeBehavior: (action,remember) => ipcRenderer.invoke('window.closeBehavior',action,remember),
     caption: action => ipcRenderer.send('window.caption',action),
     update: invoke('window.desktop'),
@@ -37,7 +42,9 @@ contextBridge.exposeInMainWorld('timeTrace', {
   }),
   sync: {
     getStatus: invoke('sync.getStatus'),
-    ...(local && { control: invoke('sync.control'), run: invoke('sync.run'), visible: invoke('sync.visible'),
+    ...(local && { control: input => !managedRecording && ['start','install'].includes(input?.action)
+      ? Promise.resolve({ok:false,error:{code:'FORBIDDEN'}}) : control(input),
+      run: invoke('sync.run'), visible: invoke('sync.visible'),
       setPreferences: invoke('sync.setPreferences') }),
   },
   window: { openMain: invoke('window.openMain') },

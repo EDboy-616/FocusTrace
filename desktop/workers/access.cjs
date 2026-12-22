@@ -16,12 +16,12 @@ function setAccess(config, allow) {
 }
 
 // 老版本在没有授权文件时只沿用既有的本机模式。新档案必须在创建首个空库之前落盘。
-function access(config, profile) {
+function access(config, profile, migrateWindows = process.platform === 'win32') {
   const path = join(config, 'access.json');
   try {
     if (!existsSync(path)) {
       const tray = join(config, 'tray.json');
-      const local = existsSync(join(profile, 'data/events.db')) &&
+      const local = migrateWindows && existsSync(join(profile, 'data/events.db')) &&
         (!existsSync(tray) || JSON.parse(readFileSync(tray, 'utf8')).sample === false);
       return setAccess(config, local);
     }

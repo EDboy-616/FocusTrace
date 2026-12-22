@@ -47,6 +47,7 @@ function createPlan(saved, save, sync, now = Date.now, lastStart) {
   return {
     set, run,
     start: check,
+    drain: () => running,
     lastStart: () => started,
     // 暂停、休眠与电池限制只改变当前运行策略，不覆盖用户偏好。
     gate(stop, visibleOnly = false) {

@@ -1,9 +1,9 @@
 const { join } = require('node:path');
 const { pathToFileURL } = require('node:url');
-const component = require('../workers/component.cjs');
 
 // 主窗口和速览只共用一份最新检查。调度由可见窗口驱动，不常驻计时器。
-module.exports = function monitor({root, testing, enabled, changed, recover, automatic, follow}) {
+module.exports = function monitor({root, testing, enabled, changed, recover, automatic, follow, component,
+  loadSource = () => import(pathToFileURL(join(root,'src/aw-importer/source.mjs')).href)}) {
   const address = testing ? process.env.TIMETRACE_QA_AW || 'http://127.0.0.1:0' : undefined;
   let waiting = false, found, detected = 0;
   let job, controller, starting, state, lost = 0, warm = Date.now(), retryAt = 0;
@@ -17,12 +17,12 @@ module.exports = function monitor({root, testing, enabled, changed, recover, aut
     changed();
   }
   async function inspect(signal, details) {
-    const source = await import(pathToFileURL(join(root,'src/aw-importer/source.mjs')).href);
+    const source = await loadSource();
     signal.throwIfAborted();
     try { return await source.inspectService(address, signal, details && automatic()); }
     catch (e) {
       const reason = e.reason || 'unavailable';
-      if (reason !== 'offline' || testing || signal.aborted) return {state:reason};
+      if (reason !== 'offline' || !component || testing || signal.aborted) return {state:reason};
       if (!found || Date.now()-detected > 8000) {
         found = await component.detect();
         detected = Date.now();
@@ -60,7 +60,7 @@ module.exports = function monitor({root, testing, enabled, changed, recover, aut
     return job;
   }
   async function start(action, valid = enabled) {
-    if (testing || !valid()) throw Error('unavailable');
+    if (!component || testing || !valid()) throw Error('unavailable');
     if (starting) return starting;
     if (Date.now() < retryAt) return;
     const expected = action === 'start' ? 'stopped' : 'absent';

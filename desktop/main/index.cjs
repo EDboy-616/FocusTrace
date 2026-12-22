@@ -1,51 +1,45 @@
 const { app, BrowserWindow, Menu, protocol, screen, session, powerMonitor } = require('electron');
 const { existsSync, mkdirSync, promises: fs } = require('node:fs');
 const { join, extname } = require('node:path');
-const { entry, asset } = require('./assets.cjs');
+const { entry, resolver, filesFor, pageIcon, desktopHead } = require('./assets.cjs');
 const { layout, read, place, trackWindow } = require('./layout.cjs');
 
-const qa = process.env.TIMETRACE_QA;
-const testing = /^[a-f0-9]{32}$/.test(qa || '');
-const benchmark = testing && process.env.TIMETRACE_BENCH === '1';
-const sampleOnly = testing && (benchmark || process.env.TIMETRACE_QA_DATA !== '1') &&
-  existsSync(join(app.isPackaged ? app.getAppPath() : join(__dirname,'../..'),'design/sample.js'));
-const pipe = process.env.TIMETRACE_RESIDENT_PIPE;
+const { desktopLaunch } = require('./platform.cjs');
+const { platform, launcher, root, profile, config, icon, helper, testing, pipe, managedRecording, macOS } =
+  desktopLaunch({ platform:process.platform, app, env:process.env, resourcesPath:process.resourcesPath });
 const first = process.env.TIMETRACE_INITIAL;
 delete process.env.TIMETRACE_RESIDENT_PIPE;
 delete process.env.TIMETRACE_INITIAL;
 
 // 双击内部界面程序也只启动最外层入口，不额外创建托盘，也不在迁移前写入数据目录。
-if (!pipe && app.isPackaged && !testing) {
-  const exe = join(process.resourcesPath, '../../FocusTrace.exe');
-  require('node:child_process').spawn(exe, [], { stdio: 'ignore', detached: true }).unref();
+if (launcher) {
+  require('node:child_process').spawn(launcher, [], { stdio: 'ignore', detached: true }).unref();
   app.exit();
   return;
 }
 
-const channel = testing ? 'QA-' + qa : app.isPackaged ? 'Prototype041' : 'Dev041';
-// v0.7 安装后数据目录与程序分离：%LOCALAPPDATA%\FocusTrace 下的 data、config、backups、logs、cache、updates。
-const profileName = testing ? 'TimeTrace-QA-' + qa : app.isPackaged ? 'FocusTrace' : 'FocusTrace-Dev041';
-const profile = join(process.env.LOCALAPPDATA, profileName);
-const config = testing ? profile : join(profile, 'config');
+const benchmark = testing && process.env.TIMETRACE_BENCH === '1';
+const hasSample = existsSync(join(root,'design/sample.js'));
+const sampleOnly = testing && (benchmark || process.env.TIMETRACE_QA_DATA !== '1') && hasSample;
 mkdirSync(profile, { recursive: true });
 if (!testing) for (const dir of [config, join(profile, 'data'), join(profile, 'backups'), join(profile, 'logs'), join(profile, 'cache'), join(profile, 'updates')])
   mkdirSync(dir, { recursive: true });
 app.setPath('userData', profile);
 app.setPath('sessionData', profile);
 app.setAppLogsPath(join(profile, 'logs'));
-app.setAppUserModelId(testing ? 'local.focustrace.'+channel : 'local.focustrace');
+if (process.platform === 'win32')
+  app.setAppUserModelId(testing ? 'local.focustrace.QA-' + process.env.TIMETRACE_QA : 'local.focustrace');
 app.enableSandbox();
 // 仅旧版对照测试和非打包开发入口保留原开关。Rust 原型始终保留完整绘制。
 const saver = !pipe && (testing || !app.isPackaged) && read(join(config,'tray.json'))?.saver === true;
 if (saver) app.disableHardwareAcceleration();
 
-const root = app.isPackaged ? app.getAppPath() : join(__dirname, '../..');
 const design = join(root, 'design');
-const icon = app.isPackaged ? join(process.resourcesPath, 'FocusTrace.ico') : join(__dirname, '../icons/focustrace.ico');
+const asset = resolver(filesFor({platform,purpose:hasSample ? 'qa' : 'release'}));
 const stateFile = join(config, 'window.json');
 const firstUse = !existsSync(stateFile) && !existsSync(join(profile,'data/events.db')) &&
   (!testing || process.env.TIMETRACE_QA_GUIDE === '1');
-const types = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.ico': 'image/x-icon' };
+const types = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.ico': 'image/x-icon', '.png':'image/png' };
 const policy = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 protocol.registerSchemesAsPrivileged([{ scheme: 'timetrace', privileges: { standard: true, secure: true } }]);
 
@@ -65,8 +59,8 @@ function localOnly(ses = session.defaultSession) {
         body = body.toString().replace('<html lang="zh-CN">', '<html lang="zh-CN" ' +
           Object.entries({view,theme,skin,font,motion,material,frame:nativeFrame?'native':'custom'}).map(([k,v]) => 'data-'+k+'="'+v+'"').join(' ') + '>');
       }
-      if (file === 'today-v4.html') body = body.toString().replace('</head>',
-        '<link rel="stylesheet" href="desktop.css"><link rel="stylesheet" href="sync-pulse.css"><script defer src="desktop.js"></script><script defer src="desktop-settings.js"></script><script defer src="sync-stardust.js"></script><script defer src="activity.js"></script><script defer src="guide.js"></script></head>');
+      if (file === 'today-v4.html')
+        body = pageIcon(body.toString(),platform).replace('</head>',desktopHead+'</head>');
       return new Response(body, { headers: {
         'Content-Type': types[extname(file)],
         'Content-Security-Policy': policy,
@@ -103,11 +97,13 @@ function openMain(blank = false) {
   const dark = tray?.appearance().theme === 'dark';
   const win = main = new BrowserWindow({
     ...initial.bounds, minWidth: initial.minWidth, minHeight: initial.minHeight,
-    show: false, title: 'FocusTrace', icon, frame: false,
+    show: false, title: 'FocusTrace', icon, frame: macOS,
     backgroundColor: dark ? '#101318' : '#f7f9f7',
     webPreferences: {
       preload: join(__dirname, '../preload/index.cjs'),
       additionalArguments: [...(sampleOnly ? [] : ['--timetrace-local']), ...(pipe ? ['--timetrace-prototype'] : []),
+        ...(managedRecording ? ['--timetrace-managed-recording'] : []),
+        ...(macOS ? ['--timetrace-macos'] : []),
         ...(firstUse ? ['--timetrace-guide'] : []),
         ...(app.isPackaged && !testing ? ['--timetrace-installed'] : []),
         ...(testing ? ['--timetrace-qa', ...(process.env.TIMETRACE_QA_INTRO === '1' ? ['--timetrace-intro'] : [])] : [])],
@@ -169,10 +165,8 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(async () => {
     Menu.setApplicationMenu(null);
     const contract = require(join(root, 'shared/contracts/v1.cjs'));
-    const helper = app.isPackaged ? join(process.resourcesPath, 'WindowsIcons.exe') :
-      join(root, 'node_modules/.cache/timetrace/WindowsIcons.exe');
     const data = sampleOnly ? null : require('./data.cjs')({
-      root, profile, config, helper, contract, testing, visible, powerMonitor, resident,
+      root, profile, config, helper, contract, testing, visible, powerMonitor, resident, managedRecording,
       completed: result => tray?.completed(result), changed: () => tray?.update(),
     });
     const listeners = [];
@@ -188,7 +182,7 @@ if (!app.requestSingleInstanceLock()) {
         return quick;
       }
       tray = require('./tray.cjs')({ root, profile, config, icon, quickSession, data, openMain,
-        current: () => main, visible, testing, contract, saver, resident });
+        current: () => main, visible, testing, contract, saver, resident, macOS });
       // One source of power events per mode. The resident also receives time changes.
       if (!resident) for (const event of ['suspend','resume','on-ac','on-battery']) {
         const handler = () => system(event === 'resume' ? 'wake' : event);
@@ -197,8 +191,8 @@ if (!app.requestSingleInstanceLock()) {
       }
     }
     const preferences = require('./preferences.cjs')({profile, data, contract, testing,
-      restored: () => tray?.refreshDay(true) });
-    require('../ipc/index.cjs')(contract, () => main, openMain, data, tray, preferences);
+      restored: () => managedRecording ? tray?.refreshDay(true) : tray?.completed() });
+    require('../ipc/index.cjs')(contract, () => main, openMain, data, tray, preferences, managedRecording);
     app.on('before-quit', event => {
       if (quitting) return;
       quitting = true;

@@ -5,7 +5,7 @@ const { layout, place } = require('./layout.cjs');
 const { databaseFile } = require('../workers/storage.cjs');
 const { isBackupName } = require('../workers/protect.cjs');
 
-module.exports = function preferences({ profile, data, contract, testing, restored }) {
+module.exports = function preferences({ profile, data, contract, testing, restored, loginItem }) {
   const { ok, error } = contract;
   const backups = join(profile,'backups');
   async function directory(path) {
@@ -27,11 +27,22 @@ module.exports = function preferences({ profile, data, contract, testing, restor
     const display = screen.getDisplayMatching(win.getBounds());
     const version = app.getVersion();
     const health = !demo && data?.health();
-    const diagnostics = ['FocusTrace '+version, 'Windows '+require('node:os').release()+' '+process.arch,
+    const platform = process.platform === 'darwin' ? 'macOS' : process.platform === 'win32' ? 'Windows' : process.platform;
+    const release = process.platform === 'darwin' ? process.getSystemVersion() : require('node:os').release();
+    const diagnostics = ['FocusTrace '+version, platform+' '+release+' '+process.arch,
       'Electron '+process.versions.electron, 'Chromium '+process.versions.chrome,
       '显示器 '+screen.getAllDisplays().length+' 台，当前缩放 '+Math.round(display.scaleFactor*100)+'%',
       ...(health ? ['ActivityWatch '+(health.version || '—')+' · '+health.state+' · '+new Date(health.checked).toISOString()] : [])].join('\n');
     switch (action) {
+      case 'login-item': {
+        // 仅供具备系统回读能力的平台适配器使用。W4 使用内存替身。
+        if (!loginItem || demo) return error('UNAVAILABLE');
+        if (arg !== undefined && typeof arg !== 'boolean') return error('INVALID_ARGUMENT');
+        if (arg !== undefined) {
+          try { await loginItem.set(arg); } catch { /* 被拒绝时也要重新读取 */ }
+        }
+        return ok({state:await loginItem.read()});
+      }
       case 'about': return ok({version, diagnostics});
       case 'copy':
         if (!testing) clipboard.writeText(diagnostics);

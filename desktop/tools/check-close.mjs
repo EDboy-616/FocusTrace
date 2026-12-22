@@ -6,18 +6,19 @@ import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { _electron } from 'playwright';
-import { previewUi } from './preview.mjs';
+import { previewLaunch, previewUi } from './preview.mjs';
 
 // Exercise the exact staged installer files without installing on the host.
-const executablePath = process.argv.includes('--installer-files')
-  ? join(dirname(dirname(previewUi)),'installer','win-unpacked','win-unpacked','FocusTrace.exe') : previewUi;
+const target = process.argv.includes('--installer-files')
+  ? { executablePath:join(dirname(dirname(previewUi)),'installer','win-unpacked','win-unpacked','FocusTrace.exe') }
+  : previewLaunch();
 const id = randomUUID().replaceAll('-','');
 execFileSync(process.execPath,[fileURLToPath(new URL('native-fixture.mjs',import.meta.url)),id],{windowsHide:true});
 const env = {...process.env,TIMETRACE_QA:id,TIMETRACE_QA_DATA:'1',TIMETRACE_QA_AW:'http://127.0.0.1:0'};
 let app, p;
 const errors=[];
 async function launch() {
-  app=await _electron.launch({executablePath,env,cwd:tmpdir()});
+  app=await _electron.launch({...target,env,cwd:tmpdir()});
   p=await app.firstWindow();
   p.setDefaultTimeout(5500);
   p.on('pageerror',err=>errors.push(err.message));

@@ -26,7 +26,8 @@
       $('#guideTitle').textContent = second ? '随时查看同步状态' : sample ? '先用示例逛一逛' : '从今天的用时开始';
       card.querySelector('p').textContent = second ?
         (wide ? '点这里打开「数据与同步」。' : '打开设置，选择「数据与同步」。')+
-        (sample ? '切换到本机记录，授权后再同步。' : '可以立即同步，也可以暂停读取。') :
+        (api.macOS ? (sample ? '示例模式不会读取本机活动。' : '授权读取 ActivityWatch 后，可以同步或暂停导入。') :
+          sample ? '切换到本机记录，授权后再同步。' : '可以立即同步，也可以暂停读取。') :
         (sample ? '这里是示例数据，还没读取你的活动。' : '总览会显示今天各应用的使用时间。')+
         '想看哪天最忙，点「趋势」。';
       next.textContent = second ? '知道了' : '下一步';

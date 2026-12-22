@@ -6,6 +6,29 @@ import summary from '../shared/contracts/summary.cjs';
 import { dayBounds } from '../src/aw-importer/calendar.mjs';
 import { preview } from '../test-support/design.mjs';
 
+test('Mac 速览在所在屏菜单图标下居中，负坐标与缩放仍用 DIP，左右不越界',()=>{
+  const left={scaleFactor:2,bounds:{x:-1440,y:-200,width:1440,height:900},
+    workArea:{x:-1420,y:-176,width:1400,height:850}};
+  const screen={getDisplayMatching:()=>left,getDisplayNearestPoint:()=>assert.fail('图标有效')};
+  const place=x=>bounds.menuPlacement(screen,{x,y:-200,width:24,height:24},{x:102,y:30});
+  assert.deepEqual(place(-660),{x:-816,y:-166,width:336,height:296});
+  assert.equal(place(-1440).x,-1410);
+  assert.equal(place(-24).x,-366);
+  left.workArea.y=-200;
+  assert.equal(place(-660).y,-166);
+});
+
+test('Mac 菜单图标为空、无效或拔屏后已在屏外，回退到指针屏并裁剪工作区',()=>{
+  const primary={bounds:{x:0,y:0,width:1440,height:900},workArea:{x:0,y:28,width:1440,height:840}};
+  const cursor={x:680,y:55};
+  const screen={getDisplayMatching:()=>primary,getDisplayNearestPoint:p=>{assert.deepEqual(p,cursor);return primary;}};
+  for (const icon of [null,{x:2,y:2,width:0,height:22},{x:NaN,y:0,width:16,height:20},
+    {x:-640,y:0,width:16,height:20}])
+    assert.deepEqual(bounds.menuPlacement(screen,icon,cursor),{x:512,y:65,width:336,height:296});
+  primary.workArea={x:510,y:28,width:230,height:170};
+  assert.deepEqual(bounds.menuPlacement(screen,null,cursor),{x:520,y:38,width:210,height:150});
+});
+
 test('速览材质仅在受支持的 Windows 和透明偏好允许时启用，高对比度优先', () => {
   const theme = {prefersReducedTransparency:false};
   const choose = (prefs, system='10.0.26300', gpu=true) =>

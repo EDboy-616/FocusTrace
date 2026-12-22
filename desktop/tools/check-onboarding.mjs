@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { existsSync, readFileSync, rmSync } from 'node:fs';
 import Database from 'better-sqlite3';
-import { previewUi } from './preview.mjs';
+import { previewLaunch } from './preview.mjs';
 import { hostName } from '../../src/aw-importer/source.mjs';
 
 const id = randomUUID().replaceAll('-', '');
@@ -48,7 +48,7 @@ const socket = once(pipeServer, 'connection').then(([s]) => { s.on('error', () =
 const errors = [];
 let app;
 try {
-  app = await _electron.launch({ executablePath: previewUi, args: ['--tray'], env, cwd: tmpdir() });
+  app = await _electron.launch({ ...previewLaunch(['--tray']), env, cwd: tmpdir() });
   app.context().on('weberror', e => { errors.push(e.error().message); console.error(e.error()); });
   await app.evaluate(async ({ app }) => {
     await app.whenReady();

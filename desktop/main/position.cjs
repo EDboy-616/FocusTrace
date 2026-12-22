@@ -21,17 +21,32 @@ function quickBounds(area, icon, cursor, screen) {
   };
 }
 
-function placement(screen, icon, cursor) {
-  if (icon?.width > 0 && icon.height > 0) {
+// macOS 菜单栏在顶部。工作区可能已经扣除了菜单栏高度，不能重复计算。
+function menuBounds(area, icon, cursor) {
+  const gap = 10;
+  function fit(origin, size, preferred, anchor, center) {
+    const inset = Math.min(gap, Math.floor((size-1)/2));
+    const length = Math.min(preferred, size-2*inset);
+    const start = Math.round(anchor + (center ? -length/2 : gap));
+    return [Math.max(origin+inset, Math.min(start, origin+size-inset-length)), length];
+  }
+  const [x,width] = fit(area.x,area.width,336,icon ? icon.x+icon.width/2 : cursor.x,true);
+  const [y,height] = fit(area.y,area.height,296,icon ? icon.y+icon.height : cursor.y,false);
+  return {x,y,width,height};
+}
+
+function placement(screen, icon, cursor, calculate = quickBounds) {
+  if (icon?.width > 0 && icon.height > 0 && [icon.x,icon.y,icon.width,icon.height].every(Number.isFinite)) {
     const display = screen.getDisplayMatching(icon);
     const b = display.bounds;
     const x = icon.x + icon.width/2, y = icon.y + icon.height/2;
     if (x >= b.x && x < b.x+b.width && y >= b.y && y < b.y+b.height)
-      return quickBounds(display.workArea, icon, cursor, b);
+      return calculate(display.workArea, icon, cursor, b);
   }
   const display = screen.getDisplayNearestPoint(cursor);
-  return quickBounds(display.workArea, null, cursor, display.bounds);
+  return calculate(display.workArea, null, cursor, display.bounds);
 }
 
 module.exports = quickBounds;
 module.exports.placement = placement;
+module.exports.menuPlacement = (screen,icon,cursor) => placement(screen,icon,cursor,menuBounds);

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { _electron as electron } from 'playwright';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { previewUi } from './preview.mjs';
+import { previewLaunch } from './preview.mjs';
 import { setTimeout as wait } from 'node:timers/promises';
 import { tmpdir } from 'node:os';
 
@@ -27,9 +27,8 @@ async function measure(label) {
   `], {windowsHide:true, encoding:'utf8'});
   console.log(label, pids.length, '个进程，FocusTrace 私有工作集平均 / 最高 / AW 平均 MiB',result.trim().split(/\s+/).map(n=>Number(n).toFixed(2)));
 }
-const executablePath = previewUi;
 const env = { ...process.env, TIMETRACE_QA: randomUUID().replaceAll('-',''), TIMETRACE_BENCH:'0' };
-const a = await electron.launch({executablePath, env, cwd: tmpdir(), timeout:12000 });
+const a = await electron.launch({...previewLaunch(), env, cwd: tmpdir(), timeout:12000 });
 const errors = [];
 a.on('window',p => {
   p.on('pageerror', e => errors.push(e.message));
@@ -87,7 +86,8 @@ try {
     assert.deepEqual(info.slice(0,4),[16560000,-2160000,'undefined','undefined']);
     await wait(550);
     assert.ok(await q.evaluate(()=>document.body.offsetHeight<=innerHeight+1 && document.documentElement.scrollWidth<=innerWidth+1));
-    await q.screenshot({path:fileURLToPath(new URL('../dist/quick-'+v+'.png',import.meta.url)),scale:'css'});
+    if (!process.argv.includes('--source'))
+      await q.screenshot({path:fileURLToPath(new URL('../dist/quick-'+v+'.png',import.meta.url)),scale:'css'});
     if (v==='d') await q.keyboard.press('Escape');
     else if (v==='a') await q.locator('#apps button').nth(1).click();
     else if (v==='b') await q.click('#total');

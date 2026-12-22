@@ -42,6 +42,8 @@ async function card(d) {
     x:a.x+Math.floor(a.width*.75),y:a.y+a.height-22,width:20,height:20});
   const q=await fresh;
   await q.waitForSelector('#amount',{timeout:5000});
+  // 内容会在显示窗口之前绘制，等速览真正显示后再读取 Windows 置顶状态和边界。
+  await q.waitForFunction(()=>!document.hidden,undefined,{timeout:5000});
   await q.waitForFunction(scale=>devicePixelRatio===scale,d.scaleFactor,{timeout:3000});
   assert.deepEqual(await q.evaluate(()=>[innerWidth,innerHeight]),[336,296]);
   const [r,content]=await invoke(({BrowserWindow})=>{
