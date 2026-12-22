@@ -61,7 +61,7 @@
     status = observed = result;
     // 采集器补回较早的记录时，确认截止可能不变。下次计划和运行状态也能标识完成。
     const completed = previous && !result.syncing && (previous.syncing || previous.next !== result.next);
-    const differs = (before) => ['at', 'ok', 'missing', 'stale', 'pending', 'automatic', 'background', 'minutes']
+    const differs = (before) => ['at', 'ok', 'missing', 'stale', 'pending', 'automatic', 'background', 'minutes', 'authorized']
       .some((k) => before?.[k] !== result.sync?.[k]);
     // 窗口恢复和分钟兜底也会读数据，已经显示新状态时不再重复请求。
     const changed = !previous || differs(previous.sync);

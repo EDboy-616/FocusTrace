@@ -1,7 +1,7 @@
-const { ipcMain } = require('electron');
 const { entry, asset } = require('../main/assets.cjs');
 
-module.exports = function register(contract, current, openMain, data, tray, preferences) {
+module.exports = function register(contract, current, openMain, data, tray, preferences,
+  managedRecording, ipcMain = require('electron').ipcMain) {
   const page = asset(entry);
   function sender({ sender, senderFrame: frame }) {
     const win = current();
@@ -47,13 +47,18 @@ module.exports = function register(contract, current, openMain, data, tray, pref
   }
   handle('window.closeBehavior',(win,_sample,action,remember)=>
     tray ? tray.closeBehavior(win,action,remember) : contract.error('UNAVAILABLE'));
-  handle('window.recording',(_win,_sample,action)=>tray && [undefined,'background','linked','login','stop','resume','acknowledge'].includes(action)
-    ? tray.mode(action) : contract.error('INVALID_ARGUMENT'));
+  handle('window.recording',(_win,sample,action)=>{
+    if (!managedRecording && (action !== 'acknowledge' || sample || !data)) return contract.error('FORBIDDEN');
+    return tray && [undefined,'background','linked','login','stop','resume','acknowledge'].includes(action)
+      ? tray.mode(action) : contract.error('INVALID_ARGUMENT');
+  });
   handle('window.preferences', (win, sample, action, arg) => tray
     ? preferences(win, action, arg, sample || tray.demo()) : contract.error('FORBIDDEN'));
   for (const method of contract.methods) {
     handle(method, (win, sample, input) => {
       if (!contract.valid(method, input)) return contract.error('INVALID_ARGUMENT');
+      if (!managedRecording && method === 'sync.control' && ['start','install'].includes(input.action))
+        return contract.error('FORBIDDEN');
       if (!data || method === 'window.openMain') return contract.dispatch(method, input, openMain);
       if (sample) return contract.error('FORBIDDEN');
       if (method === 'sync.control' && ['pause','resume'].includes(input.action)) {

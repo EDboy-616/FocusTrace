@@ -7,7 +7,7 @@ const { chooseMaterial, applyMaterial, quickFrame, quickShape } = require('./mat
 const position = require('./position.cjs');
 const url = 'timetrace://app/quick.html';
 
-module.exports = function createTray({ root, profile, config, icon, quickSession, data, openMain, current, visible, testing, contract, saver, resident }) {
+module.exports = function createTray({ root, profile, config, icon, quickSession, data, openMain, current, visible, testing, contract, saver, resident, macOS }) {
   const { example } = require(join(root, 'shared/contracts/summary.cjs'));
   const file = join(config, 'tray.json');
   const saved = read(file);
@@ -41,7 +41,7 @@ module.exports = function createTray({ root, profile, config, icon, quickSession
   let quick, closing, dismissing, recycle, single, interval, blurredAt = 0, syncing;
   let revision = 0, cache, inFlight;
   const tip = text => tray?.setToolTip('FocusTrace · ' + (text || (sample ? '示例数据' :
-    prefs.paused ? '同步已暂停' : '单击看速览，双击打开')));
+    prefs.paused ? '同步已暂停' : macOS ? '点按查看速览' : '单击看速览，双击打开')));
   tip();
 
   function release() {
@@ -76,7 +76,7 @@ module.exports = function createTray({ root, profile, config, icon, quickSession
   }
   function payload() {
     return { ...style, material, sample, health:data?.health(), quality:data?.quality(), authorized:data?.authorized(), paused: !sample && prefs.paused,
-      summary: fresh() ? cache.value : null };
+      macOS, summary: fresh() ? cache.value : null };
   }
   function update() {
     if (quick && !quick.isDestroyed()) quick.webContents.send('quick.change', payload());
@@ -119,11 +119,12 @@ module.exports = function createTray({ root, profile, config, icon, quickSession
       allowed.skin.push(input.skin);
     if (!input || !Object.keys(allowed).every(k => allowed[k].includes(input[k])) ||
         typeof input.estimates !== 'boolean') return contract.error('INVALID_ARGUMENT');
-    const reset = style.estimates !== input.estimates;
+    const estimates = !macOS && input.estimates;
+    const reset = style.estimates !== estimates;
     const previousTheme = style.theme;
     followSystem = input.system === true;
     style = Object.fromEntries(Object.keys(allowed).map(k => [k,input[k]]));
-    style.estimates = input.estimates;
+    style.estimates = estimates;
     if (followSystem) style.theme = nativeTheme.shouldUseDarkColors ? 'dark' : 'light';
     if (previousTheme !== style.theme && quick && !quick.isDestroyed()) surface();
     if (!resident && ['low','balanced','fast'].includes(input.memory)) {
@@ -151,7 +152,8 @@ module.exports = function createTray({ root, profile, config, icon, quickSession
   const bounds = () => resident ? (resident.bounds() || {}) : tray.getBounds();
   function placement(icon) {
     const rect = icon?.width && icon.height ? icon : bounds();
-    return position.placement(screen, rect, screen.getCursorScreenPoint());
+    const place = macOS ? position.menuPlacement : position.placement;
+    return place(screen, rect, screen.getCursorScreenPoint());
   }
   function toggle(guard = 0, trayBounds) {
     clearTimeout(single);
@@ -251,7 +253,7 @@ module.exports = function createTray({ root, profile, config, icon, quickSession
     tip();
     update();
     current()?.webContents.send('window.navigate',{ page:'sync' });
-    if (!testing) tray?.displayBalloon({ title:'FocusTrace', content: prefs.paused ?
+    if (!macOS && !testing && process.platform === 'win32') tray?.displayBalloon({ title:'FocusTrace', content: prefs.paused ?
       '同步已暂停。ActivityWatch 仍可记录，恢复后会尝试补上这段时间。' : '已按之前的设置恢复同步。' });
   }
   async function sync() {
@@ -338,6 +340,12 @@ module.exports = function createTray({ root, profile, config, icon, quickSession
     released: release,
     park(win) {
       if (closing || tray?.isDestroyed()) return false;
+      if (macOS) {
+        // 关闭主窗口不退出、不暂停，保留筛选供菜单栏再次唤起。
+        win.webContents.send('window.navigate',{page:'park'});
+        win.hide();
+        return true;
+      }
       const action = win.closeDecision || prefs.closeAction;
       win.closeDecision = null;
       if (action === 'ask' && win.captionReady && !win.webContents.isCrashed()) {
@@ -355,7 +363,7 @@ module.exports = function createTray({ root, profile, config, icon, quickSession
       if (!prefs.notified) {
         prefs.notified = true;
         save(file,prefs);
-        if (!testing) tray?.displayBalloon({ title:'FocusTrace 仍在右下角运行',
+        if (!testing && process.platform === 'win32') tray?.displayBalloon({ title:'FocusTrace 仍在右下角运行',
           content:'单击图标看速览，双击打开 FocusTrace，右键可以退出。' });
       }
       clearTimeout(recycle);

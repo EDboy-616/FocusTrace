@@ -75,7 +75,12 @@ const periods = [
 const partNames = ['全天', '上午', '下午', '晚上'];
 const sampleDate = '2026-12-19';
 const estimateSwitch = $('#includeEstimates');
-estimateSwitch.checked = read('includeEstimates') === 'yes';
+const allowEstimates = !window.timeTrace?.desktop?.macOS;
+estimateSwitch.checked = allowEstimates && read('includeEstimates') === 'yes';
+if (!allowEstimates) {
+  estimateSwitch.disabled = true;
+  estimateSwitch.closest('.option').hidden = true;
+}
 let coverage = null;
 // 沿用用户原来的启动视图，此后记住最后选定的界面主题。
 const savedStart = read('startup');
@@ -280,7 +285,7 @@ function records(list, estimated = false) {
 function dayRows(dayData) {
   const original = records(dayData?.events);
   const measured = dayCompare.timeline(original);
-  const estimates = records(dayData?.sampling?.estimates, true);
+  const estimates = allowEstimates ? records(dayData?.sampling?.estimates, true) : [];
   const combined =
     estimateSwitch.checked && estimates.length ? measured.concat(estimates).sort((a, b) => a.s - b.s) : measured;
   return { measured, estimates, combined, overlap: dayData?.overlapMs || measured !== original };
@@ -307,7 +312,7 @@ function prepare() {
   all = confirmed(current.combined);
   events = fullDay() ? all : byRange(all, ranges);
   coverage = null;
-  if (data.sampling && !sample) {
+  if (allowEstimates && data.sampling && !sample) {
     const selected = (rows) => fullDay() ? confirmed(rows) : byRange(confirmed(rows), ranges);
     coverage = dayCompare.coverage(
       selected(data.sampling.active.map(([s, e]) => ({ s, e }))),
@@ -537,6 +542,9 @@ function emptyRange(model) {
 }
 function emptyDay() {
   const todayEmpty = currentDate === today() && !sample;
+  if (todayEmpty && fullDay() && data.sync?.authorized === false && window.timeTrace?.desktop?.macOS)
+    return blankState('尚未连接 ActivityWatch','允许读取后，这里会显示本机记录。已保存的历史仍可按日期查看。',
+      '<button class="link forward" data-connect>打开数据与同步</button>');
   const headline = !fullDay() ? '这个时段没有记录' : todayEmpty ? '今天还没有使用记录' : '这一天没有使用记录';
   const note = !fullDay()
     ? ''
@@ -957,6 +965,7 @@ $('#details').onclose = () => {
   });
 };
 estimateSwitch.onchange = () => {
+  if (!allowEstimates) { estimateSwitch.checked = false; return; }
   save('includeEstimates', estimateSwitch.checked ? 'yes' : 'no');
   offset = null;
   render('estimates');
@@ -984,6 +993,7 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b || b.disabled) return;
   const d = b.dataset;
+  if ('connect' in d) return $('#sourceLabel').click();
   if ('analysis' in d) return openAnalysis();
   if ('total' in d) return openDetails(events, '使用明细');
   if (d.view) return workspace.changeTheme(d.view);

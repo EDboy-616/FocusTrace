@@ -1,12 +1,15 @@
-const { utilityProcess } = require('electron');
 const { join } = require('node:path');
 const { writeFileSync, renameSync } = require('node:fs');
 const { readSummary } = require('../workers/summary-cache.cjs');
 const { read } = require('./layout.cjs');
-const component = require('../workers/component.cjs');
 
-module.exports = function createDesktopData({ profile, config, root, helper, contract, testing, visible, completed, changed, powerMonitor, resident }) {
+module.exports = function createDesktopData({ profile, config, root, helper, contract, testing, visible,
+  completed, changed, powerMonitor, resident, managedRecording, loadSource,
+  utilityProcess = require('electron').utilityProcess }) {
   const { ok, error } = contract;
+  // Windows 开发/QA 也可能没有 Rust 宿主，不能仅按 resident 判断平台。
+  const independent = managedRecording === false && !resident;
+  let maintenance, onIdle;
   let draining, opening, paused = false;
   let child, serial = 0, closing = false;
   const requests = new Map();
@@ -22,6 +25,8 @@ module.exports = function createDesktopData({ profile, config, root, helper, con
     });
     worker.once('exit', () => {
       child = null;
+      // 异常退出可能发生在事务提交后、回复之前。下一次读取以重新打开的库为准。
+      if (independent && !draining && !closing) last = undefined;
       for (const resolve of requests.values()) resolve(error('DATA_UNAVAILABLE'));
       requests.clear();
     });
@@ -36,6 +41,7 @@ module.exports = function createDesktopData({ profile, config, root, helper, con
       const finish = result => {
         clearTimeout(timer);
         requests.delete(id);
+        if (!requests.size && onIdle) { onIdle(); onIdle = null; }
         resolve(result);
       };
       const slow = ['sync.run', 'storage.backup', 'storage.verifyBackup', 'storage.restore'].includes(method);
@@ -51,18 +57,21 @@ module.exports = function createDesktopData({ profile, config, root, helper, con
   let battery = prefs?.battery === true, onBattery = powerMonitor.isOnBatteryPower();
   let demo = true, sleeping = false, notifying = false;
   let last = resident ? prefs?.lastSync : undefined;
+  let savedStart = independent ? prefs?.lastStart : undefined;
   const {access,setAccess} = require('../workers/access.cjs');
-  let token = access(config, profile);
-  const enabled = () => !!token && !recording.status().stopped && !paused && !sleeping && !demo && !closing;
-  const recording = require('../workers/recording.cjs').create({config,resident,testing,
+  let token = access(config, profile, managedRecording);
+  // 读取许可独立于 Windows 采集策略。只读平台不加载组件管理器，也不读取 recording.json。
+  const component = managedRecording ? require('../workers/component.cjs') : null;
+  const recording = component && require('../workers/recording.cjs').create({config,resident,testing,
     authorized:()=>!!token, detect:component.detect, available:component.available});
+  const enabled = () => !!token && !recording?.status().stopped && !paused && !sleeping && !demo && !closing && !maintenance;
   let acknowledged = read(join(config,'acknowledged-gap.json'))?.id;
   function display(sync) {
     if (!sync?.missing || sync.stale || sync.failure || !acknowledged || sync.channels?.gapId !== acknowledged) return sync;
     return {...sync,ok:true,missing:0,acknowledged:sync.missing};
   }
   async function catchUp() {
-    if (testing || !resident || closing || !token) return;
+    if (testing || !recording || !resident || closing || !token) return;
     await recording.open();
     if (!enabled()) return;
     const generation = token;
@@ -96,7 +105,7 @@ module.exports = function createDesktopData({ profile, config, root, helper, con
     if (opening || testing || !resident) return;
     opening = catchUp().catch(()=>{}).finally(()=>{ opening = null; });
   }
-  const monitor = require('./monitor.cjs')({root,testing,enabled,changed,
+  const monitor = require('./monitor.cjs')({root,testing,enabled,changed,component,loadSource,
     follow: () => recording.open().then(()=>!recording.status().stopped),
     automatic: () => plan.status().automatic,
     recover() {
@@ -104,13 +113,15 @@ module.exports = function createDesktopData({ profile, config, root, helper, con
     },
   });
   function persist({automatic, background, minutes} = plan.status(), allow = battery) {
-    const lastStart = resident ? plan.lastStart() : undefined;
+    // 独立入口只保存成功一轮的排期，重启时从 SQLite 读取实际截止点。
+    const lastStart = resident ? plan.lastStart() : savedStart;
     writeFileSync(path + '.tmp', JSON.stringify({automatic,background,minutes,battery:allow,lastStart,lastSync:resident ? last : undefined}));
     renameSync(path + '.tmp', path);
   }
   function remember(value) {
     last = value;
-    if (resident) {
+    if (independent) savedStart = value?.ok ? plan.lastStart() : undefined;
+    if (resident || independent) {
       try { persist(); } catch { /* 本轮写库已完成 */ }
     }
   }
@@ -136,12 +147,18 @@ module.exports = function createDesktopData({ profile, config, root, helper, con
     ? resident.createPlan({prefs, persist, sync, visible, battery:()=>battery, error})
     : require(join(root, 'src/schedule.cjs')).createPlan({
       automatic: prefs?.automatic === true, minutes: prefs?.minutes, background: prefs?.background === true,
-    }, persist, sync);
+    }, persist, sync, Date.now, savedStart);
   function applyPolicy() {
     if (!enabled()) monitor.reset();
     plan.gate(!enabled(), onBattery && !battery);
   }
   applyPolicy();
+  // 后台与仅前台两种策略互斥。复用同一个调度器的到期判断和在途任务。
+  function checkDue() {
+    if (!enabled()) return;
+    plan.start();
+    if (visible()) plan.foreground();
+  }
   function power(event, source) {
     if (event === 'suspend') sleeping = true;
     if (event === 'resume') { sleeping = false; monitor.reset(); }
@@ -149,16 +166,35 @@ module.exports = function createDesktopData({ profile, config, root, helper, con
     else if (event === 'resume') onBattery = powerMonitor.isOnBatteryPower();
     if (event === 'on-ac' || event === 'on-battery') onBattery = event === 'on-battery';
     applyPolicy();
-    if (!resident && !sleeping) plan.start();
+    if (independent) checkDue();
+    else if (!resident && !sleeping) plan.start();
   }
   function status(sync) {
     sync = display(sync);
     const { syncing, next, ...preferences } = plan.status();
-    return { mode:'local', authorized:!!token, recording:recording.status(), linked:!!resident?.linked(), health:monitor.health(), ...preferences, battery, onBattery, syncing, paused, next,
-      confirmedThroughMs: sync.at ? Date.parse(sync.at) : null, sync: { ...sync, ...preferences, paused } };
+    return { mode:'local', authorized:!!token, recording:recording?.status(), linked:!!resident?.linked(), health:monitor.health(), ...preferences, battery, onBattery, syncing, paused, next,
+      confirmedThroughMs: sync.at ? Date.parse(sync.at) : null,
+      sync: { ...sync, ...preferences, paused, ...(independent && {authorized:!!token}) } };
   }
   function release() {
-    if (!notifying && !visible() && !requests.size && !plan.status().syncing) return retire();
+    if (!maintenance && !notifying && !visible() && !requests.size && !plan.status().syncing) return retire();
+  }
+  // 备份/换库前先关掉调度入口，等已提交的请求排空。写锁和文件校验仍由 worker 负责。
+  function protect(method, input) {
+    maintenance = Promise.resolve().then(async () => {
+      await plan.drain();
+      if (draining) await draining;
+      if (requests.size) await new Promise(resolve => { onIdle = resolve; });
+      const result = await call(method, input);
+      if (result.ok && method === 'storage.restore') remember(undefined);
+      return result;
+    }).finally(() => {
+      maintenance = null;
+      applyPolicy();
+      release();
+    });
+    applyPolicy();
+    return maintenance;
   }
   // 等待 worker 将已接收的请求、数据库事务和助手收尾。此时新请求等待旧进程退出。
   function retire() {
@@ -175,7 +211,7 @@ module.exports = function createDesktopData({ profile, config, root, helper, con
   return {
     power, release, check:monitor.check, health:monitor.health, authorized:()=>!!token,
     quality:()=>last?.failure ? 'failure' : last?.stale ? 'stale' : display(last)?.missing ? 'gap' : null,
-    recording:recording.status, opening:()=>recording.idle(),
+    recording:()=>recording?.status(), opening:()=>recording?.idle(),
     async changeMode(action) {
       if (action==='acknowledge') {
         if (!last?.missing || !last.channels?.gapId || last.stale || last.failure) return error('UNAVAILABLE');
@@ -184,6 +220,7 @@ module.exports = function createDesktopData({ profile, config, root, helper, con
         completed();
         return ok(status(last));
       }
+      if (!recording) return error('FORBIDDEN');
       const stopped = recording.status().stopped;
       const result = await recording.change(action);
       if (stopped !== result.stopped) applyPolicy();
@@ -195,11 +232,15 @@ module.exports = function createDesktopData({ profile, config, root, helper, con
       return ok(result);
     },
     refreshOnOpen() {
-      if (testing) plan.opened?.();
+      if (independent) checkDue();
+      else if (testing) plan.opened?.();
       else refresh();
     },
-    visibilityChanged() { if (resident) plan.publish(); },
-    busy: () => !!(opening || notifying || requests.size || draining || plan.status().syncing),
+    visibilityChanged() {
+      if (resident) plan.publish();
+      else if (independent && visible()) checkDue();
+    },
+    busy: () => !!(maintenance || opening || notifying || requests.size || draining || plan.status().syncing),
     pause(value) { const resume = paused && !value; paused = value; applyPolicy(); if (resume) refresh(); },
     sample(value) {
       if (demo === value) return;
@@ -210,7 +251,14 @@ module.exports = function createDesktopData({ profile, config, root, helper, con
     async request(method, input) {
       if (closing) return error('UNAVAILABLE');
       if (demo && method.startsWith('storage.')) return error('FORBIDDEN');
+      if (independent && (method === 'storage.backup' || method === 'storage.restore'))
+        return maintenance ? error('UNAVAILABLE') : protect(method, input);
       if (method === 'sync.run' && !enabled()) return error('PAUSED');
+      // 撤权必须立即生效；普通读请求在换库完成后再读取新快照。
+      if (maintenance && !(method === 'sync.control' && input.action === 'revoke')) {
+        await maintenance;
+        if (closing) return error('UNAVAILABLE');
+      }
       if (method.startsWith('sync.')) {
         if (method === 'sync.control') {
           const {action} = input;
@@ -227,14 +275,16 @@ module.exports = function createDesktopData({ profile, config, root, helper, con
                 plan.set('automatic',true);
               }
               applyPolicy();
-              await recording.change('permission');
+              if (recording) await recording.change('permission');
               if (allow) refresh();
               changed();
             }
           } else if (action === 'official') {
             if (!testing) await require('electron').shell.openExternal('https://activitywatch.net/downloads/');
-          } else if (action === 'start' || action === 'install') await monitor.start(action);
-          else if (action === 'check' || action === 'details') {
+          } else if (action === 'start' || action === 'install') {
+            if (!recording) return error('FORBIDDEN');
+            await monitor.start(action);
+          } else if (action === 'check' || action === 'details') {
             const waiting = last?.failure || last?.stale;
             await monitor.check(action === 'details' || !!waiting && plan.status().automatic && !plan.status().syncing);
           }
@@ -247,8 +297,9 @@ module.exports = function createDesktopData({ profile, config, root, helper, con
             applyPolicy();
           } else plan.set(input.key, input.value);
         }
+        if (maintenance) await maintenance;
         const job = method === 'sync.run' ? plan.run() :
-          method === 'sync.visible' && !resident ? plan.foreground() : null;
+          method === 'sync.visible' && !resident && (!independent || visible()) ? plan.foreground() : null;
         const response = await (job ?? (last ? ok(last) : call('sync.getStatus')));
         if (!response.ok) return response;
         return ok(status(last?.at === response.data.at ? last : response.data));
@@ -275,6 +326,7 @@ module.exports = function createDesktopData({ profile, config, root, helper, con
       closing = true;
       monitor.reset();
       await plan.close();
+      if (maintenance) await maintenance;
       await retire();
     },
   };

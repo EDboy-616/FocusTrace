@@ -2,6 +2,7 @@
 (() => {
   const runtime = window.activityRuntime;
   if (!runtime) return;
+  const managedRecording = window.timeTrace.desktop.managedRecording;
   const panel = $('#runtimeSettings'), sheet = $('#settings'), head = panel.querySelector('.serviceHead');
   const button = $('#syncNow'), label = button.querySelector('span'), message = $('#serviceMessage');
   const meter = $('#serviceState'), time = $('#serviceTime'), source = $('#sourceLabel');
@@ -69,7 +70,7 @@
   acknowledge.hidden=true;
   $('#awState').after(acknowledge);
   acknowledge.onclick = async()=>{
-    const response=await window.timeTrace.desktop.recording('acknowledge');
+    const response=await window.timeTrace.desktop.acknowledgeGap();
     if (response.ok) runtime.update(response.data);
     else message.textContent='状态已变化，请重新同步后查看。';
   };
@@ -121,7 +122,7 @@
     if (sample) return ['示例模式','idle','sample','切换记录'];
     if (!s) return ['正在检查','idle','check','重试'];
     if (!s.authorized) return ['未授权','idle','grant','授权连接'];
-    if (s.recording?.stopped && !s.recording.external) return ['已停止记录','idle','record','恢复记录'];
+    if (managedRecording && s.recording?.stopped && !s.recording.external) return ['已停止记录','idle','record','恢复记录'];
     if (s.paused) return ['同步已暂停','idle','resume','恢复同步'];
     const h = s.health, sync = s.sync, now = Date.now();
     if (!h || now-h.checked > 45000) return ['正在检查','idle','sync','立即同步'];
@@ -129,13 +130,13 @@
       if (h.state === 'denied') return ['访问受限','down','help','查看原因'];
       if (h.state === 'unknown') return ['端口冲突','down','help','查看原因'];
       if (now < h.retryAt || now-h.since < 1900) return ['正在重连','down','wait','重连中'];
-      if (h.installation === 'stopped') return ['未启动','down','start','启动'];
-      if (h.installation === 'absent') return ['记录组件缺失','down','help','修复组件'];
+      if (managedRecording && h.installation === 'stopped') return ['未启动','down','start','启动'];
+      if (managedRecording && h.installation === 'absent') return ['记录组件缺失','down','help','修复组件'];
       return ['连接失败','down','check','重试'];
     }
     if (now-h.restored < 1400) return ['已恢复','join','sync','立即同步'];
     if (sync.failure === 'storage') return ['写入失败','idle','sync','重试同步'];
-    if (!s.automatic && !sync.at && !sync.failure) return ['已连接','idle','sync','立即同步'];
+    if (managedRecording && !s.automatic && !sync.at && !sync.failure) return ['已连接','idle','sync','立即同步'];
     for (const [key,name] of [['window','窗口'],['afk','空闲']]) {
       const t = h[key];
       if (t === 'empty' || t === 'missing') return now-h.since < 60000 ?
@@ -185,11 +186,12 @@
     button.setAttribute('aria-label',label.textContent);
     $('#pauseRow').hidden = sample || !s?.authorized || s.paused;
     $('#awCheck').disabled = !!s?.paused;
-    $('#awInstall').hidden = h?.installation !== 'absent';
+    $('#awInstall').hidden = !managedRecording || h?.installation !== 'absent';
     advanced.hidden = sample || !s?.authorized;
     acknowledge.hidden = text!=='历史有缺口' || !sync?.channels?.gapId;
     const stopHint = $('#awStopHint');
-    stopHint.title = '暂停同步不影响采集。要停止或恢复记录，请前往「启动」。';
+    stopHint.title = managedRecording ? '暂停同步不影响采集。要停止或恢复记录，请前往「启动」。' :
+      '暂停同步只暂停导入，ActivityWatch 独立运行。';
     stopHint.setAttribute('aria-label',stopHint.title);
     if (!advanced.hidden) {
       const server = $('#awServer'), latest = $('#awLatest');
@@ -201,6 +203,8 @@
     }
     $('#awState').textContent = h?.state === 'unknown' ? '本机 5600 端口未识别为 ActivityWatch，请检查占用。' :
       h?.state === 'denied' ? '本机服务拒绝访问，请检查访问权限。' :
+      !managedRecording && mode === 'down' ? '请确认本机 ActivityWatch 正在运行，再重新检测。已保存的历史仍可查看。' :
+      !managedRecording && text.includes('缺失') ? '请检查 ActivityWatch 的窗口和空闲数据来源，再重新检测。' :
       h?.installation === 'absent' ? '如有便携版，请先启动它，再重新检测。' :
       s?.linked && (mode === 'down' || text.includes('缺失')) ? '请先重新检测。若仍未恢复，从托盘退出 FocusTrace 后再打开。' :
       mode === 'down' ? '请检查本机连接，或重新启动 ActivityWatch。' :
@@ -227,7 +231,8 @@
       if (!response.ok) throw Error();
       runtime.update(response.data);
       if (key === 'revoke') message.textContent = '已停止读取，已存记录保留。';
-    } catch { message.textContent = '操作未完成。请重新检测或重新运行 FocusTrace 安装包。'; }
+    } catch { message.textContent = managedRecording ? '操作未完成。请重新检测或重新运行 FocusTrace 安装包。' :
+      '操作未完成。请检查本机 ActivityWatch 连接后重试。'; }
     finally {
       busy = false;
       render(runtime.current());

@@ -45,11 +45,41 @@
     <div class="option"><span>窗口位置与大小<small id="windowHint" role="status"></small></span>
     <button class="settingAction" id="resetWindow">重置窗口</button></div>`);
   const background = $('#backgroundSettings');
-  background.innerHTML = `<div class="serviceGroup"><h3>启动模式</h3></div>
+  background.innerHTML = `${api.managedRecording ? '<div class="serviceGroup"><h3>启动模式</h3></div>' : ''}
     <div id="powerSection"><div class="serviceGroup"><h3>同步策略</h3></div>
     <p class="settingNote" id="powerHint"></p><div id="backgroundOptions" hidden></div>
     <div class="serviceMessage" role="status" id="powerMessage"></div></div>`;
-  $('#powerSection').before($('.traySettings'));
+  if (!api.macOS) $('#powerSection').before($('.traySettings'));
+  else {
+    background.insertAdjacentHTML('afterbegin',`
+      <div class="serviceGroup"><h3>窗口与登录</h3></div>
+      <p class="settingNote">关闭窗口后可从菜单栏打开速览。暂停同步只会暂停导入，退出 FocusTrace 不会关闭 ActivityWatch。</p>
+      <label class="option" hidden><span>登录时打开 FocusTrace<small role="status" id="loginHint"></small></span>
+        <input type="checkbox" role="switch" id="loginItem" disabled></label>`);
+    const login = $('#loginItem'), note = $('#loginHint');
+    // 仅显示系统能回读的状态。失焦后返回时再次核对，不能用本地偏好推断。
+    let reading = 0, writing = false;
+    async function refreshLogin(change) {
+      if (writing) return;
+      const id = ++reading;
+      writing = typeof change === 'boolean';
+      login.disabled = true;
+      const result = await request('login-item',change);
+      if (id !== reading) return;
+      writing = false;
+      const state = result.ok && result.data?.state;
+      const known = ['enabled','disabled','pending','denied'].includes(state);
+      login.closest('label').hidden = !known;
+      login.checked = state === 'enabled';
+      login.disabled = !known || state === 'pending' || state === 'denied';
+      note.textContent = state === 'pending' ? '等待系统批准，请在系统设置中查看登录项。' :
+        state === 'denied' ? '系统未允许启动，请检查登录项设置。' :
+        typeof change === 'boolean' && login.checked !== change ? '设置未生效，已显示系统当前状态。' : '';
+    }
+    login.onchange = () => refreshLogin(login.checked);
+    $('#backgroundTab').addEventListener('click',()=>refreshLogin());
+    window.addEventListener('focus',()=>{ if (sheet.open && !background.hidden) refreshLogin(); });
+  }
   for (const id of ['#background','#desktopBattery']) if ($(id)) $('#backgroundOptions').append($(id).closest('label'));
   $('#privacySettings').innerHTML = `
     <div class="serviceGroup"><h3>本机存储</h3><span id="dbSize"></span></div>
@@ -245,11 +275,12 @@
   const shortcuts = [$('#settingsButton'),...document.querySelectorAll('#pages button')];
   shortcuts.forEach((el,i) => {
     const key = i || ',';
-    el.setAttribute('aria-keyshortcuts','Control+'+key);
-    el.title = el.textContent.trim()+'  Ctrl+'+key;
+    el.setAttribute('aria-keyshortcuts',(api.macOS ? 'Meta+' : 'Control+')+key);
+    el.title = el.textContent.trim()+(api.macOS ? '  ⌘' : '  Ctrl+')+key;
   });
   document.addEventListener('keydown', e => {
-    if (!e.ctrlKey || e.altKey || e.shiftKey || e.metaKey || e.defaultPrevented || e.isComposing ||
+    const modifier = api.macOS ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
+    if (!modifier || e.altKey || e.shiftKey || e.defaultPrevented || e.isComposing ||
         document.querySelector('dialog:modal') || e.target.closest('input,textarea,select,[contenteditable]')) return;
     const target = e.code === 'Comma' ? shortcuts[0] : /^[1-4]$/.test(e.key) && shortcuts[Number(e.key)];
     if (!target) return;
