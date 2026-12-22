@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f9fcff">
+<meta name="description" content="用 FocusTrace 回看电脑上每一段时间。四种视图，自动扣除空闲，记录保存在本机。">
+<title>FocusTrace · 看见时间的去向</title>
+<link rel="canonical" href="https://edboy-616.github.io/FocusTrace/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:title" content="FocusTrace · 看见时间的去向">
+<meta property="og:description" content="用 FocusTrace 回看电脑上每一段时间。四种视图，自动扣除空闲，记录保存在本机。">
+<meta property="og:url" content="https://edboy-616.github.io/FocusTrace/">
+<meta property="og:image" content="https://edboy-616.github.io/FocusTrace/assets/cover.png">
+<meta property="og:image:alt" content="FocusTrace 首页与日轮视图示例">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/sign-blue.svg">
+<script src="site.js" defer></script>
+<style>
+:root{--ft:#125cf4;--ink:#0b1c36;--grey:#4c607b;--edge:#dce6f4;--pad:max(5.55vw,24px);scroll-behavior:smooth;scroll-padding-top:31px;-webkit-text-size-adjust:100%}
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:var(--ink);font-family:Inter,"Segoe UI","PingFang SC","Noto Sans SC","Microsoft YaHei UI",sans-serif;line-height:1.55;-webkit-font-smoothing:antialiased}
+body,main{min-width:0}
+a,button{color:inherit;text-decoration:none;cursor:pointer;font-family:inherit;font-size:inherit;line-height:inherit;background:none;padding:0;border:0;-webkit-tap-highlight-color:transparent}
+button,a,summary{touch-action:manipulation}
+:focus-visible{outline:3px solid #6290f5;outline-offset:5px}
+svg{display:block;flex:none}p,h1,h2,h3,figure{margin:0}
+.bound{max-width:1216px;width:calc(100% - 2 * var(--pad));margin-inline:auto}
+.a-top{position:absolute;left:0;top:0;right:0;z-index:4}
+.a-top .bound{display:flex;align-items:center;justify-content:space-between;height:88px}
+.a-logo{display:block;line-height:0}.a-logo img{display:block;width:176px}
+.a-top nav{display:flex;gap:clamp(24px,3.25vw,52px);padding:0 36px 0 0}
+.a-top nav a{color:#344561;font-size:15px;font-weight:525;letter-spacing:.1px}
+.a-top nav a:hover,.a-top nav .selected{color:var(--ft)}
+.a-top .try,.sub-try{display:inline-flex;align-items:center;justify-content:center;gap:9px;font-size:15px;font-weight:620;color:#183c7e}
+.a-top .try{border-radius:999px;min-height:42px;background:#ffffffab;box-shadow:0 1px 3px #0b398310,inset 0 0 0 1px #1b4a9b32;padding:0 21px}
+.a-top .try:hover{box-shadow:0 3px 15px #293d751c,inset 0 0 0 1px #1b4a9b66}
+.burger{display:none}
+.a-hero{position:relative;isolation:isolate;text-align:center;overflow:hidden;padding:clamp(137px,15.55vh,184px) 0 118px;background:linear-gradient(180deg,#f6faff 0%,#fdfefe 10%,#f7fbff 34%,#bfdcff 63%,#fff 100%)}
+.a-hero:before{position:absolute;inset:0;content:'';z-index:-4;background:radial-gradient(ellipse at 50% 23%,#ffffffed 0%,#ffffff83 27%,transparent 63%),radial-gradient(ellipse at 94% 44%,#bbccff80,transparent 42%),radial-gradient(ellipse at 9% 46%,#aed4ffb0,transparent 51%)}
+.a-hero:after{position:absolute;bottom:0;left:0;right:0;height:28%;content:'';z-index:-1;background:linear-gradient(transparent,#fff 97%)}
+#silk{pointer-events:none;position:absolute;z-index:-3;width:105%;height:min(88vw,1100px);top:4%;left:-2.5%;opacity:.97;transform:translate3d(var(--sx,0),var(--sy,0),0);transition:transform 1.4s cubic-bezier(.19,1,.22,1)}
+.a-hero h1{font-size:clamp(58px,5.7vw,92px);font-weight:790;letter-spacing:-.046em;line-height:1.24;white-space:nowrap;color:#0b1d39}
+.a-hero h1 span{background:linear-gradient(117deg,#0e47eb,#2777ff 52%,#4067f9);background-clip:text;-webkit-background-clip:text;color:transparent}
+.a-hero .desc{font-size:clamp(17px,1.41vw,22px);line-height:1.68;font-weight:450;color:#435776;letter-spacing:.018em;margin:18px auto 0}
+.a-hero .desc span{white-space:nowrap}
+.actions{display:flex;align-items:center;justify-content:center;gap:14px;margin:29px auto 0}
+.prime,.movie{display:inline-flex;align-items:center;justify-content:center;gap:11px;border-radius:999px;height:55px;transition:.22s;font-size:17px;font-weight:595}
+.prime{color:white;padding:0 29px;background:linear-gradient(180deg,#2f75ff,#0e54f5);box-shadow:inset 0 1px 1px #7dbeff,inset 0 -1px 0 #023dcf,0 6px 10px -6px #1848e169,0 15px 35px -16px #1161ff85}
+.movie{color:#152d54;background:#ffffffbc;padding:0 24px 0 22px;box-shadow:0 3px 5px #123e7610,inset 0 0 0 1px #9caed457;backdrop-filter:blur(6px)}
+.movie small{font-size:14px;font-weight:490;letter-spacing:.3px;opacity:.64}
+.prime:hover,.movie:hover{transform:translateY(-2px);filter:brightness(1.05)}
+.prime:active,.movie:active{transform:scale(.976)}
+.hero-stage{width:min(71vw,1010px);margin:clamp(50px,6.2vh,75px) auto 0;position:relative;text-align:left}
+.shell{position:relative;padding:9px;background:linear-gradient(153deg,#ffffffd6,#d2e7ff90 24%,#fff9 76%,#8baff7a8);box-shadow:inset 0 0 0 1px #ffffffeb,0 2px 3px #0f469524,0 19px 30px -17px #2259a448,0 45px 94px -38px #073b935e;backdrop-filter:blur(11px);border-radius:26px}
+.light-edge{position:absolute;pointer-events:none;left:11%;right:11%;top:-1px;height:2px;overflow:hidden}
+.light-edge:before{position:absolute;content:'';top:0;width:33%;height:100%;background:linear-gradient(90deg,transparent,#ffffff,transparent);animation:shine 7s infinite ease-in-out}
+@keyframes shine{0%{left:-35%}55%,100%{left:115%}}
+.shell-frame{aspect-ratio:1200/732;position:relative;background:#f5f9ff url('assets/d.png') center/cover;overflow:hidden;border-radius:18px;box-shadow:0 0 0 1px #4574a51f}
+.shell-frame iframe{width:1200px;height:732px;border:0;position:absolute;top:0;left:0;transform-origin:0 0}
+.demo-link{margin:26px auto 0;display:inline-flex;gap:7px;color:#2a5cba;align-items:center;font-size:15px;font-weight:550}
+.demo-link svg{transition:transform .18s}.demo-link:hover svg{transform:translateX(3px)}
+.mobile-overlay{display:none}
+.a-views{width:min(1152px,90vw);margin:4px auto 123px;scroll-margin-top:34px}
+.a-section{text-align:center;margin:0 auto 58px}
+.a-section h2,.trust h2,#faq h2,.get-last h2{font-size:clamp(36px,3.55vw,56px);line-height:1.22;font-weight:720;letter-spacing:-.045em}
+.a-section p{font-size:18px;color:var(--grey);margin-top:16px}
+.theater{display:grid;grid-template-columns:265px 1fr;gap:46px;align-items:center;--ink2:#08765b;--veil:#d0f9ea}
+.theater-list{display:flex;flex-direction:column}
+.theater-list button{display:grid;grid-template-columns:48px 1fr 16px;gap:13px;align-items:center;text-align:left;transition:.18s;margin:0;padding:23px 0;border-bottom:1px solid var(--edge);color:#44536b}
+.theater-list button:first-child{border-top:1px solid var(--edge)}
+.theater-list button svg{width:44px}
+.theater-list button:hover,.theater-list button[aria-pressed=true]{color:var(--color)}
+.theater-list button strong{font-size:23px;letter-spacing:1px}
+.theater-list button small{display:block;color:#526881;font-size:14px;margin-top:4px}
+.theater-list button:after{content:"";width:10px;height:10px;border:solid currentColor;border-width:2px 2px 0 0;transform:rotate(45deg);opacity:0}
+.theater-list button[aria-pressed=true]:after{opacity:1}
+.theater-v{padding:clamp(24px,3.5vw,59px);border-radius:34px;display:grid;position:relative;gap:32px;transition:background-color .4s;background-color:var(--veil);overflow:hidden;isolation:isolate}
+.theater-v:before{content:"";position:absolute;z-index:-1;inset:0;background:radial-gradient(ellipse at 75% 13%,#ffffffb2,transparent 64%),linear-gradient(123deg,#ffffff5c,transparent 60%)}
+.theater-v img{display:block;width:100%;border-radius:15px;box-shadow:0 20px 36px -18px #11293980,0 0 0 1px #0002}
+.sub-try{justify-self:center;color:var(--ink2);font-weight:640;font-size:16px}
+.trust{background:linear-gradient(145deg,#eff5ff,#f6f9ff);padding:104px 0;overflow:hidden}
+.trust .bound{max-width:1050px;display:grid;grid-template-columns:47% 1fr;align-items:center;gap:6%}
+.trust h2{margin-bottom:24px}.trust p{font-size:17px;line-height:1.95;color:var(--grey);max-width:485px}
+.trust .act{display:inline-flex;gap:9px;align-items:center;margin-top:25px;color:#1352d7;font-weight:600}
+.privacy-art{position:relative;display:grid;place-items:center;isolation:isolate}
+.privacy-art img{width:74%;display:block;filter:drop-shadow(0 22px 20px #0a363234);transform:rotate(-4deg);border-radius:5%}
+.privacy-art:before{content:"";position:absolute;width:118%;aspect-ratio:1;z-index:-1;background:repeating-radial-gradient(circle at center,transparent 0 31px,#366cd636 32px,transparent 33px);mask-image:radial-gradient(ellipse,#000 25%,transparent 73%)}
+.privacy-art .badge{position:absolute;background:linear-gradient(150deg,#4086ff,#1348ea);width:22%;aspect-ratio:1;border-radius:30%;box-shadow:inset 1px 2px 3px #adcfffce,0 10px 35px #124ae945;color:white;display:grid;place-items:center;right:6%;bottom:5%;transform:rotate(8deg)}
+.privacy-art svg{width:65%}
+#faq{max-width:1024px;margin:118px auto;display:grid;grid-template-columns:33% 1fr;gap:6%;padding-top:20px}
+#faq details{border-bottom:1px solid var(--edge)}
+#faq summary{display:flex;justify-content:space-between;align-items:center;padding:22px 0;cursor:pointer;font-weight:600;font-size:19px;list-style:none}
+#faq details:first-child summary{padding-top:4px}
+summary::-webkit-details-marker{display:none}summary:after{content:'+';color:#205fed;font-size:23px;font-weight:400}details[open] summary:after{content:'−'}
+#faq p{padding:0 37px 23px 0;color:var(--grey);line-height:1.94}
+.get-last{text-align:center;padding:90px 0;background:radial-gradient(ellipse at center,#fff,#e4edff);border-radius:33px}
+.get-last p{margin:14px 0 29px;color:var(--grey)}
+footer.bound{display:flex;justify-content:space-between;padding:47px 0 40px;align-items:center;color:#566a88;font-size:14px}
+footer a:first-child img{width:130px;display:block}
+@media(max-width:980px){.a-top nav{gap:20px;padding:0}.a-top .bound{height:76px}.a-logo img{width:148px}.hero-stage{width:84vw}.a-hero{padding-bottom:98px}.theater{grid-template-columns:207px 1fr;gap:28px}.theater-list button{padding:15px 0}.theater-list button strong{font-size:20px}.trust .bound{gap:2%;grid-template-columns:45% 1fr}.trust p{font-size:16px}}
+@media(max-width:760px){
+ :root{--pad:max(17px,5.2vw)}
+ .a-top .bound{height:69px}.a-logo img{width:131px}.a-top .try{margin-left:auto;font-size:13px;min-height:34px;padding:0 13px;gap:5px}.try svg{width:15px}
+ .burger{display:flex;margin-left:17px;align-items:center;justify-content:center;width:27px;height:36px}
+ .a-top nav{display:none;position:absolute;top:calc(100% - 2px);background:white;border:1px solid #dce7fb;box-shadow:0 14px 28px #0c35691f;right:5%;left:5%;padding:12px;border-radius:16px}
+ .a-top nav.open{display:grid;gap:0}.a-top nav a{padding:12px 10px}
+ .a-hero{padding-top:117px;padding-bottom:76px}.a-hero h1{font-size:clamp(34px,10.4vw,65px);letter-spacing:-.045em}
+ .a-hero .desc{max-width:91vw;font-size:16px;line-height:1.72;margin-top:15px}
+ .a-hero .desc span{display:block}.actions{margin-top:24px;gap:9px}
+ .prime,.movie{font-size:14px;gap:8px;height:47px;padding:0 18px}.movie small{display:none}.prime svg,.movie svg{width:17px}
+ .hero-stage{margin-top:45px;width:90vw}.shell{padding:5px;border-radius:15px}.shell-frame{border-radius:10px}
+ .demo-link{font-size:14px;margin-top:20px}
+ #silk{width:168%;left:-34%;height:84%;top:16%}
+ .mobile-overlay{display:block;position:absolute;inset:0;opacity:0;width:100%;z-index:2}
+ .a-views{margin-bottom:75px}.a-section{margin-bottom:30px}.a-section h2,.trust h2,#faq h2,.get-last h2{font-size:clamp(28px,7vw,37px)}
+ .a-section p{font-size:15px;margin-top:10px}.theater{display:flex;flex-direction:column;gap:13px}.theater-list{display:flex;flex-direction:row;gap:8px;width:100%;justify-content:space-around}
+ .theater-list button,.theater-list button:first-child{flex:1;display:flex;flex-direction:column;align-items:center;padding:10px 5px;gap:5px;border:0;border-radius:14px}
+ .theater-list button svg{width:31px;height:27px}.theater-list button[aria-pressed=true]{background:var(--veil)}
+ .theater-list button strong{font-size:16px}.theater-list button:after,.theater-list small{display:none!important}
+ .theater-v{gap:22px;padding:20px 14px;border-radius:20px}.theater-v img{border-radius:10px}.sub-try{font-size:14px}
+ .trust{padding:65px 0}.trust .bound{grid-template-columns:1fr;gap:60px}.privacy-art{order:2;max-width:405px;margin:auto}.trust h2{margin-bottom:16px}
+ .trust p{font-size:15px}.trust .act{font-size:15px;margin-top:16px}
+ #faq{display:block;margin:53px auto 72px}#faq h2{margin-bottom:24px}#faq summary{font-size:16px;padding:18px 0}#faq p{font-size:15px;padding-right:0}
+ .get-last{padding:52px 18px;border-radius:21px}.get-last p{font-size:14px;margin:12px 0 21px}footer.bound{padding:33px 0}footer a:first-child img{width:107px}
+}
+@media(max-width:375px){.a-logo img{width:116px}.a-top .try{padding:0 9px}.a-hero .desc{font-size:14px}.prime,.movie{padding:0 13px}}
+@media(prefers-reduced-motion:reduce){*,html{animation:none!important;scroll-behavior:auto!important;transition:none!important}}
+</style><link rel="stylesheet" href="assets/plus.css"></head><body id="top">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
+<symbol id="a-arr" viewBox="0 0 24 24"><path d="M6 18 18 6M6.5 6H18v11.5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.1"/></symbol>
+<symbol id="a-win" viewBox="0 0 20 20"><path fill="currentColor" d="M0 0h9v9H0zm11 0h9v9h-9zM0 11h9v9H0zm11 0h9v9h-9z"/></symbol></defs></svg>
+<header class="a-top"><div class="bound">
+ <a class="a-logo" href="#top"><img src="assets/logo-blue.svg" alt="FocusTrace"></a>
+ <nav aria-label="网站导航"><a class="selected" href="#top">概览</a><a href="#views">四种视图</a><a href="#local">隐私</a><a href="#faq">常见问题</a></nav>
+ <button class="try" data-try="d">在线体验 <svg width="17" height="17"><use href="#a-arr"/></svg></button>
+ <button class="burger" aria-label="导航菜单" aria-expanded="false"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M3 8h18M3 16h18"/></svg></button>
+</div></header>
+<main><section class="a-hero">
+ <canvas id="silk" width="2400" height="1650" aria-hidden="true"></canvas>
+ <div class="celestial" aria-hidden="true"><canvas id="dial" aria-hidden="true"></canvas><canvas id="flight" aria-hidden="true"></canvas></div>
+ <div class="planets" aria-label="示例时间点" role="group"></div>
+ <h1>看见<span>时间</span>的去向</h1>
+ <p class="desc"><span>自动统计每个应用的用时，</span><span>扣除空闲时段，记录只留在本机。</span></p>
+ <div class="actions">
+ <button class="prime" data-get><svg width="19" height="19"><use href="#a-win"/></svg>下载 Windows 版</button>
+ <button class="movie" data-watch><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65"><circle cx="12" cy="12" r="10.3"/><path d="M10 7.8 16.7 12 10 16.2Z" stroke-linejoin="round" fill="currentColor" stroke-width="1"/></svg>观看短片 <small>0:28</small></button>
+ </div>
+ <div class="hero-stage">
+  <div class="shell"><div class="shell-frame"><iframe title="FocusTrace 可操作的示例界面" src="demo/index.html?demo&amp;v=d"></iframe><button data-try="d" class="mobile-overlay" aria-label="打开演示"></button></div><div class="light-edge"></div></div>
+ </div>
+ <div class="motion-settings"><button class="motion" aria-label="暂停动效" title="暂停动效"><svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor"><path class="pause" d="M5 4h3v12H5zm7 0h3v12h-3z"/><path class="play" d="m5 3 12 7-12 7z"/></svg></button></div><button class="demo-link" data-try="d">放大体验示例 <svg width="16" height="16"><use href="#a-arr"/></svg></button>
+</section>
+<section id="views" class="a-views">
+ <div class="a-section"><h2>同一天，四种视图</h2><p>想看哪个应用用得久，还是下午忙了什么？</p></div>
+ <div class="theater">
+  <div class="theater-list" aria-label="切换示例视图">
+   <button data-mode="d" aria-pressed="false" style="--color:#165af5"><svg viewBox="0 0 48 38" fill="var(--color)"><rect x="3" y="2" width="19" height="34" rx="4"/><rect opacity=".6" x="25" y="2" width="20" height="19" rx="4"/><rect opacity=".34" x="25" y="24" width="20" height="12" rx="3"/></svg><span><strong>日轮</strong><small>看每个应用的用时占比</small></span></button>
+   <button data-mode="a" aria-pressed="true" style="--color:#008367"><svg viewBox="0 0 48 38" fill="var(--color)"><path d="M1 34C9 -9 13 13 20 18S30 10 34 4Q40 -3 47 34Z"/><path d="M2 34Q14 -9 26 22T46 34" fill="#72eac3" opacity=".6"/></svg><span><strong>潮汐</strong><small>定位一天中的用时高峰</small></span></button>
+   <button data-mode="b" aria-pressed="false" style="--color:#ae4c27"><svg viewBox="0 0 48 38" fill="var(--color)"><path d="M4 4h6v6H4zm0 12h6v6H4zm0 12h6v6H4z" opacity=".45"/><path d="M16 4h29v6H16zm0 12h20v6H16zm0 12h25v6H16z"/></svg><span><strong>手札</strong><small>按上午、下午和晚上回顾</small></span></button>
+   <button data-mode="c" aria-pressed="false" style="--color:#7945bf"><svg viewBox="0 0 48 38" fill="var(--color)"><g fill="none" stroke="var(--color)" stroke-width="4" stroke-linecap="round"><path d="M19 3a16.5 16.5 0 1 0 15 2"/><path d="M24 10a9 9 0 1 0 9 10"/></g><path d="m31 2 2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></svg><span><strong>星轨</strong><small>对照单个应用和全天记录</small></span></button>
+  </div>
+  <div class="theater-v"><button aria-label="打开潮汐示例" data-try="a"><img src="assets/a.png" alt="潮汐视图"></button><button data-try="a" class="sub-try"><span>体验潮汐</span> <svg width="17" height="17"><use href="#a-arr"/></svg></button></div>
+ </div>
+</section>
+<section class="trust" id="local"><div class="bound">
+ <div class="privacy-art"><img src="assets/tray.png" loading="lazy" alt="托盘速览示例"><span class="badge"><svg viewBox="0 0 64 64" stroke="currentColor" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M32 5Q19 13 10 14v15q0 19 22 30 22-11 22-30V14Q45 13 32 5Z"/><path d="m21 32 8 8 15-16"/></svg></span></div>
+ <div><h2>你的记录，留在本机</h2><p>无需注册。授权后，FocusTrace 从本机的 ActivityWatch 读取记录，整理成时间线。单击托盘图标，就能查看今日用时和最常用的三个应用。</p><a class="act" href="#faq">了解记录方式 <svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none"><path d="M12 4v15m-7-7 7 7 7-7"/></svg></a></div>
+</div></section>
+<section class="bound" id="faq"><h2>常见问题</h2><div>
+ <details open><summary>哪些时间会被计入？</summary><p>FocusTrace 依据 ActivityWatch 的前台窗口和空闲记录统计用时。离开电脑后的空闲时段会被扣除，后台挂着的应用也不会重复计时。</p></details>
+ <details><summary>需要单独安装 ActivityWatch 吗？</summary><p>Windows 安装包会准备官方 ActivityWatch。首次同意读取后，FocusTrace 会同步最近 48 小时的本机活动，包括窗口标题。</p></details>
+ <details><summary>怎样暂停记录？</summary><p>在「设置 → 启动」中选择「停止记录」。如果只暂停同步，ActivityWatch 仍可继续记录，恢复同步后 FocusTrace 会补读这段时间。</p></details>
+ <details><summary>可以在手机上使用吗？</summary><p>手机上可以观看短片、试用示例。目前桌面应用提供 Windows x64 版本。</p></details>
+</div></section>
+<section class="bound get-last"><h2>回看今天，从现在开始</h2><p>免费开源 · Windows x64</p><button class="prime" data-get><svg width="19" height="19"><use href="#a-win"/></svg>下载 Windows 版</button></section>
+</main>
+<footer class="bound"><a href="#top"><img src="assets/logo-blue.svg" alt="FocusTrace"></a><a href="#top">返回顶部 ↑</a></footer>
+<script src="assets/plus-shell.js"></script>
+<script src="assets/plus-motion.js"></script>
+<script src="assets/plus-views.js"></script>
+</body></html>
+

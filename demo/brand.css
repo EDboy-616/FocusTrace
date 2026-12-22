@@ -1,0 +1,53 @@
+/* FocusTrace 品牌标识：C2 符号与 D3 字标，开场与轻量反馈。 */
+:root { --trace: var(--accent); }
+html:has(#ft-stage:not([hidden])) { scrollbar-gutter: auto; }
+#identity {
+  position: relative; display: inline-flex; align-items: center; gap: 10px;
+  min-height: 38px; padding: 0 4px 0 0; border-radius: 10px; flex: none;
+  color: var(--ink);
+}
+#identity:hover:not(:disabled) { background: none; }
+#identity .sign, #ft-figure .sign {
+  width: 34px; height: auto; display: block; overflow: visible; color: var(--trace); flex: none;
+}
+#identity .word { width: 130px; height: auto; display: block; flex: none; }
+#identity .sign path { transform-box: fill-box; transform-origin: center; }
+@media (max-width: 1260px) { #identity .word { width: 112px; } }
+/* 网页布局在 912 px 以下才换行；此前先收起字标，避免特大字号挤出标题栏。 */
+@media (max-width: 59rem) { #identity .word { display: none; } }
+
+/* 主窗口打开或点击标识重播时的完整开场。 */
+#ft-stage {
+  position: fixed; z-index: 1000; inset: 0; overflow: clip; display: grid; place-items: center;
+  --trace: var(--stage-accent);
+  background: radial-gradient(ellipse at 36% 51%, color-mix(in srgb, var(--trace) 21%, #060f1e), #060f1e 85%);
+  color: #f4faff; cursor: pointer;
+}
+#ft-stage #fg1 stop { stop-color: var(--trace); }
+#paths { position: absolute; width: 100%; height: 100%; inset: 0; }
+#ft-center { text-align: center; position: relative; transform: translateY(1vh); }
+#ft-lockup { display: flex; align-items: center; justify-content: center; gap: clamp(12px, 2vw, 36px); }
+#ft-figure .sign { width: min(14vw, 168px); }
+#ft-name { overflow: visible; }
+#ft-name .word { width: min(54vw, 635px); height: auto; display: block; }
+#ft-motto {
+  font: 400 clamp(15px, 2.05vw, 28px)/1.4 'Segoe UI', sans-serif; letter-spacing: .018em;
+  color: #cee0f2; margin: clamp(16px, 3.7vh, 44px) 0 0;
+}
+#ft-skip {
+  position: absolute; bottom: 24px; right: 30px; font-size: 14px; color: #b8cada;
+  padding: 8px 14px; border-radius: 100px; border: 1px solid #ffffff30;
+}
+#ft-skip:hover:not(:disabled) { background: #ffffff1c; }
+#ft-path {
+  position: fixed; inset: 0; width: 100%; height: 100%; z-index: 85; pointer-events: none;
+  overflow: visible; visibility: hidden;
+}
+#ft-notice {
+  position: fixed; z-index: 65; bottom: 88px; left: 50%; transform: translateX(-50%);
+  display: flex; align-items: center; white-space: nowrap; color: #f5fbff; background: #0c1d30;
+  border-radius: 50px; box-shadow: 0 7px 28px #081c372b, 0 0 0 1px #9db5ce44;
+  font: 500 14px/1.2 'Segoe UI', 'Microsoft YaHei UI', sans-serif; padding: 11px 22px; opacity: 0;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) { #ft-stage { display: none; } }

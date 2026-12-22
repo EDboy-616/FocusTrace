@@ -1,0 +1,118 @@
+/* 锁定页面时把原生滚动条占位留给底层内容，使遮罩与设置侧栏延伸到窗口边缘。 */
+html:has(dialog:modal) { scrollbar-gutter: auto; }
+body:has(dialog:modal) { overflow: hidden; scrollbar-gutter: stable; }
+
+/* 列表和明细共享同一个遮罩。 */
+dialog::backdrop {
+  background: rgb(23 38 57 / 18%);
+  -webkit-backdrop-filter: blur(5px);
+  backdrop-filter: blur(5px);
+}
+:root[data-theme='dark'] dialog::backdrop { background: rgb(2 6 14 / 40%); }
+dialog:modal { overscroll-behavior: contain; box-shadow: 0 18px 64px rgb(5 15 28 / 16%); }
+
+@keyframes softenBackdrop {
+  from { opacity: 0; }
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  :root:not([data-motion='reduce']) dialog[open]::backdrop { animation: softenBackdrop 220ms ease-out; }
+  /* 关闭时用离散过渡保留顶层与布局，淡出并轻微回落后再真正移除；打开沿用各自的入场。
+     设置侧栏使用单独的水平过渡。 */
+  :root:not([data-motion='reduce']) dialog:is(#analysis, #applications, #details) {
+    opacity: 0; translate: 0 6px;
+    transition:
+      opacity 160ms var(--ease),
+      translate 160ms var(--ease),
+      display 160ms allow-discrete,
+      overlay 160ms allow-discrete;
+  }
+  :root:not([data-motion='reduce']) dialog:is(#analysis, #applications, #details)[open] {
+    opacity: 1; translate: 0 0; transition: none;
+  }
+  /* 淡出期间不再拦截点击，避免关闭后短暂挡住下层控件。 */
+  :root:not([data-motion='reduce']) dialog:is(#analysis, #applications, #details):not([open]) { pointer-events: none; }
+  :root:not([data-motion='reduce']) dialog:is(#analysis, #applications, #details)::backdrop {
+    opacity: 0;
+    transition:
+      opacity 160ms ease-out,
+      display 160ms allow-discrete,
+      overlay 160ms allow-discrete;
+  }
+  :root:not([data-motion='reduce']) dialog:is(#analysis, #applications, #details)[open]::backdrop { opacity: 1; transition: none; }
+}
+
+/* 继续由浏览器处理滚动、拖拽与键盘。触边时只轻推正文内容，不改真实滚动位置。 */
+@property --scroll-pulse {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+@property --scroll-alpha {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 0%;
+}
+@media (forced-colors: none) {
+  * { --scroll-alpha: 0%; --scroll-pulse: 0px; }
+  /* 滚动条默认完全隐藏；滚动时出现，停下后淡出。靠近滑块边缘时单独显露，方便拖动。 */
+  [data-scroll='hover'] { --scroll-alpha: 36%; }
+  [data-scroll='active'] { --scroll-alpha: 64%; }
+  @media (prefers-reduced-motion: no-preference) {
+    /* 网页由文档滚动，桌面由 main 滚动。两条路径都只把位移传给正文。 */
+    body, main { --scroll-pulse: inherit; }
+    :root:not([data-motion='reduce']) main > .page {
+      --scroll-pulse: inherit;
+      translate: 0 var(--scroll-pulse);
+    }
+    :root:not([data-motion='reduce'])[data-scroll='active'],
+    :root:not([data-motion='reduce']) [data-scroll='active'] {
+      transition: --scroll-alpha 110ms ease-out;
+    }
+    :root:not([data-motion='reduce'])[data-scroll='hover'],
+    :root:not([data-motion='reduce']) [data-scroll='hover'] {
+      transition: --scroll-alpha 150ms ease-out;
+    }
+    :root:not([data-motion='reduce'])[data-scroll='idle'],
+    :root:not([data-motion='reduce']) [data-scroll='idle'] {
+      transition: --scroll-alpha 320ms ease-out;
+    }
+  }
+  @supports selector(::-webkit-scrollbar) {
+    /* 各视图的 thin 值会让 Chromium 恢复系统箭头，统一使用透明轨道。 */
+    * { scrollbar-width: auto !important; scrollbar-color: auto !important; --scroll-side: 3px; }
+    :root, body { --scroll-side: 5px; }
+    /* Chromium 用 body 的样式绘制视口滑块。 */
+    body { --scroll-alpha: inherit; }
+    ::-webkit-scrollbar { width: 10px; height: 10px; background: transparent; }
+    :root::-webkit-scrollbar, body::-webkit-scrollbar { width: 15px; }
+    ::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+    ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+    ::-webkit-scrollbar-thumb {
+      min-width: 28px; min-height: 28px;
+      border: 3px solid transparent; border-radius: 8px;
+      background-clip: padding-box;
+      --thumb-ink: color-mix(in srgb, var(--muted) 64%, var(--accent));
+      background-color: color-mix(in srgb, var(--thumb-ink) var(--scroll-alpha), transparent);
+    }
+    ::-webkit-scrollbar-thumb:vertical {
+      border-width: 3px var(--scroll-side);
+      border-radius: 8px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background-color: color-mix(in srgb, var(--accent) 64%, transparent);
+    }
+    ::-webkit-scrollbar-thumb:active {
+      background-color: color-mix(in srgb, var(--accent) 78%, transparent);
+    }
+    ::-webkit-scrollbar-thumb:vertical:hover { border-inline-width: calc(var(--scroll-side) - 1px); }
+    ::-webkit-scrollbar-thumb:horizontal:hover { border-block-width: 2px; }
+  }
+  @supports not selector(::-webkit-scrollbar) {
+    * { scrollbar-color: color-mix(in srgb, var(--muted) var(--scroll-alpha), transparent) transparent; }
+  }
+}
+@media (forced-colors: active) {
+  #analysis, .sheetBody { scrollbar-width: auto; }
+  dialog:modal { border: 1px solid CanvasText; }
+  dialog::backdrop { -webkit-backdrop-filter: none; backdrop-filter: none; }
+}

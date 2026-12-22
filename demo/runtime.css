@@ -1,0 +1,182 @@
+/* 模态侧栏保留原页面和滚动位置，只有当前分类的内容区参与滚动。 */
+#settings {
+  --drawer-top:0px; --panel-pad:clamp(18px, 3vw, 34px);
+  position:fixed; inset:var(--drawer-top) 0 0 auto; margin:0;
+  padding:0; overflow:hidden; max-width:none; max-height:none;
+  height:calc(100dvh - var(--drawer-top)); width:min(758px, 87vw);
+  border:0; border-radius:22px 0 0 22px;
+  grid-template-columns:clamp(124px, 16vw, 164px) minmax(0,1fr);
+  grid-template-rows:clamp(60px, 9dvh, 82px) minmax(0,1fr);
+}
+#settings[open] { display:grid; }
+#settings::backdrop { backdrop-filter:blur(6px) saturate(.9); }
+#settings:not([open]), #settings:not([open])::backdrop { pointer-events:none; }
+@media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
+  :root:not([data-motion=reduce]) #settings {
+    translate:100% 0;
+    transition:translate 190ms ease-in, display 190ms allow-discrete, overlay 190ms allow-discrete;
+  }
+  :root:not([data-motion=reduce]) #settings[open] { translate:0; transition:translate 300ms var(--ease); }
+  :root:not([data-motion=reduce]) #settings::backdrop {
+    opacity:0; transition:opacity 190ms, display 190ms allow-discrete, overlay 190ms allow-discrete;
+  }
+  :root:not([data-motion=reduce]) #settings[open]::backdrop { opacity:1; animation:none; transition:opacity 230ms; }
+  @starting-style {
+    :root:not([data-motion=reduce]) #settings[open] { translate:100% 0; }
+    :root:not([data-motion=reduce]) #settings[open]::backdrop { opacity:0; }
+  }
+}
+#settings .settingsBrand, #settings .settingsPages {
+  grid-column:1; background:color-mix(in srgb, var(--canvas) 80%, var(--bg));
+  padding-inline:clamp(9px, 1.4vw, 15px); border-right:1px solid var(--line); scrollbar-gutter:auto;
+}
+#settings .settingsBrand {
+  display:flex; align-items:center; justify-content:center; gap:.65rem;
+  font-weight:650; font-size:1.15rem; letter-spacing:.06em;
+}
+.settingsBrand .sign { color:var(--accent); width:1.6rem; height:auto; }
+#settings .sheetHead, #settings .sheetBody { grid-column:2; padding-inline:var(--panel-pad) var(--panel-end); }
+#settings .sheetHead { gap:.45rem; border-bottom:1px solid var(--line); }
+#settingsTitle { font-size:1.2rem; font-weight:650; margin:0 auto 0 0; outline:none; }
+#settings .settingsPages {
+  display:flex; flex-direction:column; gap:.35rem;
+  padding-block:.6rem 1rem; overflow:auto;
+}
+#settings .settingsPages button {
+  display:flex; align-items:center; justify-content:center; flex:none; gap:.72rem;
+  min-height:2.85rem; white-space:nowrap; font-size:.95rem; font-weight:550; color:var(--muted);
+  border-radius:var(--field-radius);
+}
+#settings .settingsPages button:hover { background:var(--hover); }
+#settings .settingsPages button[aria-pressed=true] { color:var(--accent); background:var(--wash); font-weight:650; }
+#settings .settingsPages svg, .schemeSettings svg { width:1.12rem; height:1.12rem; }
+#settings .sheetBody { padding-block:1.25rem; min-height:0; }
+#settings .sheetBody .serviceGroup { margin:1.15rem 0 .5rem; }
+#settings .sheetBody > :first-child { margin-top:0; }
+#settings .sheetBody .serviceGroup + .option, #settings .sheetBody > .option:first-child { border-top:none; }
+#settings .option { min-height:3.5rem; padding-block:.55rem; }
+#settings .option:has(input:disabled) { cursor:default; color:var(--muted); }
+#settings .sheetBody fieldset { margin:0 0 1.25rem; }
+#settings .sheetBody legend { margin-bottom:.5rem; }
+#settings .colorSettings { display:flex; flex-direction:column; }
+#settings .schemeSettings { order:-1; }
+#settings .schemeSettings > div {
+  display:flex; border-radius:var(--field-radius); padding:4px; background:var(--soft);
+}
+.schemeSettings button {
+  display:flex; align-items:center; justify-content:center; flex:1 1 auto; gap:.4rem;
+  color:var(--muted); font-size:var(--small); border-radius:var(--item-radius); min-height:var(--control);
+  white-space:nowrap;
+}
+.schemeSettings [aria-pressed=true] {
+  color:var(--accent); background:var(--bg); font-weight:600; box-shadow:0 1px 4px #10192312;
+}
+#syncMinutes button { text-align:center; color:var(--muted); font-weight:550; }
+@container settings (min-width:26rem) {
+  #settings :is(.schemeSettings,.sizes) legend { float:left; margin:0; line-height:calc(var(--control) + 8px); }
+  #settings :is(.schemeSettings,.sizes) > div { margin-left:auto; width:73%; }
+}
+@container settings (max-width:21rem) {
+  .schemeSettings button { font-size:var(--caption); }
+  .schemeSettings svg { display:none; }
+}
+@container settings (min-width:21rem) {
+  #displaySettings .viewChoices { grid-template-columns:repeat(4,minmax(0,1fr)); }
+}
+@media (max-width:760px) {
+  #settings { width:calc(100vw - 44px); --panel-pad:16px; }
+}
+@media (max-width:610px) {
+  #settings { width:calc(100vw - 24px); grid-template-columns:66px minmax(0,1fr); --panel-pad:12px; }
+  .settingsBrand .sign { display:none; }
+  #settings .settingsPages { padding-inline:5px; }
+  #settings .settingsPages button { flex-direction:column; gap:3px; padding:.4rem 0; font-size:var(--caption); }
+  #settingsTitle { font-size:1rem; }
+  #settings .sheetHead { gap:0; }
+  #settings :is(#resetSettings,#reloadService) { padding-inline:.2rem; font-size:var(--caption); }
+}
+@media (max-height:820px) {
+  #settings .sheetBody { padding-block:.9rem; }
+  #settings .sheetBody fieldset { margin-bottom:.85rem; }
+  #settings .sheetBody legend { margin-bottom:.35rem; }
+  #settings .sheetBody .serviceGroup { margin-block:.8rem .4rem; }
+  #settings .option { min-height:3.12rem; padding-block:.35rem; }
+  #displaySettings .viewChoices button { padding-block:.52rem; }
+}
+@media (max-height:690px) {
+  #settings .sheetBody { padding-block:.65rem; }
+  #settings .sheetBody fieldset { margin-bottom:.65rem; }
+  #settings .option { min-height:2.85rem; }
+}
+#runtimeSettings small { line-height: 1.5; margin-top: 0.22rem; }
+.serviceHead, .serviceGroup {
+  display: flex; align-items: center;
+  justify-content: space-between; gap: 0.65rem;
+}
+.serviceHead { padding: 0.8rem; background: var(--wash); border-radius: var(--menu-radius); }
+#serviceState { font-size: var(--size); color: var(--accent); }
+#serviceState::before {
+  content: '';
+  display: inline-block;
+  width: 0.46rem; height: 0.46rem;
+  vertical-align: 0.14rem;
+  background: currentColor;
+  border-radius: 50%;
+  margin-right: 0.45rem;
+}
+#serviceState[data-offline] { color: var(--muted); }
+.serviceHead button {
+  flex: none; display: inline-flex; align-items: center; gap: 0.38rem;
+  font-size: var(--small);
+  padding: 0.62rem 0.8rem;
+  border-radius: var(--field-radius);
+  background: var(--bg); color: var(--accent);
+  font-weight: 600;
+  border: 1px solid color-mix(in srgb, var(--accent) 25%, var(--line));
+}
+.serviceHead button svg { width: 1.05rem; height: 1.05rem; flex: none; }
+.serviceHead button:hover:enabled { border-color: var(--accent); }
+#serviceMessage {
+  display: flex; align-items: center;
+  color: var(--accent);
+  font-size: var(--caption);
+  min-height: 1.65rem;
+}
+#serviceOptions > :first-child { margin-top: 0; }
+.serviceGroup { margin: 0.9rem 0 0.36rem; }
+.serviceGroup h3 { margin: 0; font-size: var(--size); font-weight: 600; }
+.serviceGroup span { font-size: var(--caption); color: var(--muted); text-align: right; }
+#syncMinutes {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-radius: var(--field-radius);
+  padding: 0.22rem; margin-bottom: 0.55rem;
+  background: var(--soft);
+  gap: 0.18rem;
+}
+#syncMinutes button {
+  min-height: 2.12rem;
+  border-radius: var(--item-radius);
+  white-space: nowrap;
+  font-size: var(--small);
+}
+#syncMinutes button[aria-pressed='true'] {
+  background: var(--bg); color: var(--accent);
+  box-shadow: 0 1px 4px #10192312;
+}
+#runtimeSettings .option:has(:disabled) { cursor: default; }
+#runtimeSettings:not(:has(#awOptions)) .option:has(#automatic) { min-height: 0; }
+@container settings (max-width: 18.25rem) {
+  .serviceHead, .serviceGroup { flex-wrap: wrap; }
+  .serviceHead { gap: 0.5rem; padding: 0.65rem; }
+  .serviceHead button { flex: auto; padding-block: 0.4rem; justify-content: center; }
+  #syncMinutes button { font-size: var(--caption); }
+}
+@container settings (max-width: 14rem) {
+  #syncMinutes { grid-template-columns: 1fr 1fr; }
+}
+@media (max-height: 820px) {
+  #runtimeSettings { padding-top: 0.7rem; }
+  .serviceHead { padding-block: 0.65rem; }
+  .serviceGroup { margin-block: 0.65rem 0.26rem; }
+  #runtimeSettings .option { padding-block: 0.43rem; }
+}

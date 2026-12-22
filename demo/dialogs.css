@@ -1,0 +1,232 @@
+/* 标题、搜索栏和滚动区预留相同的原生滚动条宽度。筛选前后各列边界不变。 */
+dialog {
+  --panel-pad: clamp(0.85rem, 3vw, 1.5rem);
+  --panel-end: calc(var(--panel-pad) - 0.4rem);
+  --icon: 1.75rem;
+  --item-gap: 0.7rem;
+  background: var(--bg);
+  border: 1px solid var(--line); border-radius: 14px;
+  color: inherit;
+  font-variant-numeric: tabular-nums;
+}
+dialog > :is(.row, .reportHead, .searchField, .sheetHead, .sheetFoot, #appMatches) { overflow: hidden; }
+dialog > * { min-width: 0; scrollbar-gutter: stable; scrollbar-width: thin; }
+#analysisBody, .reportHead, #settings > :not(.pickerPanel) {
+  padding-inline: var(--panel-pad) var(--panel-end);
+}
+#close, #closeAnalysis, #closeApps, #closeSettings {
+  flex: none; display: grid;
+  place-items: center;
+  width: 2.2rem; height: 2.2rem;
+  min-height: 0;
+  color: var(--muted);
+  outline-offset: -2px;
+}
+
+/* 二级面板沿用各自总览的圆角、纸张与色块。 */
+[data-view='a'] :is(#applications, #details, #analysis) { border-radius: 1.45rem; }
+[data-view='a'] #analysis .reportHead { background: linear-gradient(115deg, var(--bg) 30%, var(--wash)); }
+[data-view='b'] :is(#applications, #details, #analysis) {
+  border-radius: 0.48rem;
+  background: var(--canvas);
+}
+[data-view='b'] :is(#appsTitle, #detailTitle, #analysisTitle, .reportTools strong, .reportSummary strong) {
+  font-family: Cambria, var(--serif); letter-spacing: 0.04em;
+}
+[data-view='b'] :is(#applications, #details) .searchField input {
+  background: transparent;
+  border: 0; border-bottom: 1px solid var(--line);
+  border-radius: 0;
+}
+[data-view='b'] #analysis .reportHead {
+  background: transparent;
+  border-bottom: 3px double color-mix(in srgb, var(--accent) 55%, var(--canvas));
+}
+[data-view='b'] #reportTable .tableHeader { background: var(--canvas); }
+[data-view='c'] :is(#applications, #details, #analysis) { border-radius: 1.15rem; }
+[data-view='c'] :is(#appSearch, #search, #reportSortTrigger, #closeApps, #closeAnalysis, #close) {
+  border-radius: 2rem;
+}
+[data-view='d'] :is(#applications, #details, #analysis) .meter { border-radius: 0.19rem; }
+
+/* 应用与使用明细共用搜索框、计数和滚动区，明细多一行跳转操作。
+   布局写在基础选择器上，关闭淡出期间仍保持原有网格，不会跳位。 */
+#details, #applications {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto auto minmax(0, 1fr);
+  overflow: hidden;
+  width: min(39rem, 94vw); max-height: 90dvh;
+  min-height: min(var(--initial-height, 0px), 90dvh);
+  padding: min(1.15rem, 3dvh) var(--panel-end) 0.6rem var(--panel-pad);
+}
+#details[open], #applications[open] { display: grid; }
+#details { width: min(44rem, 94vw); grid-template-rows: auto auto auto auto minmax(0, 1fr); }
+#details > #detailPane { display: contents; }
+#detailPane > * { min-width: 0; scrollbar-gutter: stable; scrollbar-width: thin; }
+dialog.withDetail > #detailPane {
+  display: grid; min-height: 0;
+  grid-template-columns: minmax(0,1fr); grid-template-rows: auto auto auto auto minmax(0,1fr);
+  grid-column: 1; grid-row: 1 / -1;
+}
+#analysis.withDetail > :is(.reportHead,#analysisBody) { display: none; }
+#analysis.withDetail > #detailPane { padding: 1.15rem var(--panel-pad); }
+#analysis.withDetail { width: min(44rem,94vw); }
+@media (width < 62rem), (height < 521px) {
+  #applications.withDetail > :not(#detailPane) { display: none; }
+}
+dialog.withDetail #close { width: auto; padding: 0 .45rem; color: var(--accent); }
+dialog.withDetail #close::before { content: '← 返回'; width: auto; height: auto; background: none; mask: none; }
+dialog.withDetail #close::after { display: none; }
+@media (min-width: 62rem) and (min-height: 521px) {
+  #applications { width: min(70rem,94vw); }
+  #applications:not(.withDetail) #appResults {
+    display: grid; grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: 0 1.6rem; align-content: start;
+  }
+  #applications:not(.withDetail) .appLine { --row: 3.15rem; }
+  #applications.withDetail {
+    grid-template-columns: minmax(0,.88fr) minmax(0,1fr);
+    column-gap: 1.35rem;
+    height: min(87dvh,47rem);
+  }
+  #applications.withDetail > #detailPane { grid-column: 2; border-left: 1px solid var(--line); padding-left: 1.25rem; }
+  #applications.withDetail .appLine {
+    --row: 2.8rem; --icon: 1.45rem;
+    padding-block: .28rem; font-size: var(--small);
+  }
+  #applications.withDetail .appLine[aria-current] { color: var(--accent); font-weight: 600; background: var(--wash); }
+}
+#detailTitle {
+  font-size: 1.18rem; line-height: 1.45;
+  max-height: 20dvh;
+  overflow: auto;
+  text-wrap: balance;
+}
+#detailTitle, #matches, #appMatches { word-break: keep-all; overflow-wrap: anywhere; }
+.searchField, #privacy { display: flex; align-items: center; }
+.searchField { position: relative; margin-top: 0.75rem; }
+.searchField svg {
+  position: absolute;
+  width: 1.2rem;
+  left: 0.8rem;
+  color: var(--muted);
+  pointer-events: none;
+}
+.searchField input {
+  width: 100%; min-width: 0;
+  cursor: text;
+  background: var(--soft);
+  padding-left: 2.5rem;
+  outline-offset: -2px;
+}
+.filters, #appMatches { min-height: 2.95rem; padding-block: 0.65rem; }
+.filters { grid-row: 4; flex-wrap: wrap; gap: 0.35rem; }
+.filters:has(#privacy[hidden]):has(#matches:empty) { display: none; }
+#matches, #appMatches { text-wrap: pretty; }
+#appMatches { align-content: center; color: var(--muted); font-size: var(--small); }
+#privacy {
+  margin-inline-start: auto; padding-right: 1px;
+  gap: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+#privacy:hover { color: var(--ink); }
+#titles {
+  width: 1rem; height: 1rem;
+  accent-color: var(--accent);
+  min-height: 0;
+  margin: 0;
+}
+#entries, #appResults {
+  min-height: 0;
+  overflow: auto;
+  position: relative;
+  overscroll-behavior: contain;
+  container: results / inline-size;
+}
+#appResults { grid-row: 4; }
+#entries { grid-row: 5; }
+#entries [data-chunk] { height: calc(var(--count) * var(--row)); }
+#entries.sameApp [data-chunk] { --row: 2.9rem; }
+#appResults .appLine:focus-visible { outline-offset: -2px; }
+#entries .empty, #appResults .empty { padding: 0.65rem 0; }
+#entries .line:last-child { border: 0; }
+#entries .line:first-child, #appResults .appLine:first-child { border-top: 1px solid var(--line); }
+#appResults .appLine {
+  grid-template-columns: var(--icon) minmax(0, 1fr) 23% 5.65em 3em;
+  grid-template-areas: 'icon name meter duration pct'; gap: var(--item-gap);
+}
+#appResults .icon, #entries .icon { grid-area: icon; }
+#appResults .name, #entries .recordInfo { grid-area: name; text-align: left; }
+#appResults .meter { height: 0.45em; grid-area: meter; }
+#appResults .duration, #entries .line > :last-child { grid-area: duration; }
+#appResults .pct { grid-area: pct; }
+#appResults :is(.duration, .pct) { white-space: nowrap; }
+/* 多行窗口标题只向下延伸。时刻、图标、应用名和时长以第一行的中心对齐。 */
+#entries .line {
+  grid-template-columns: 10em var(--icon) minmax(0, 1fr) auto;
+  grid-template-areas: 'time icon name duration'; align-items: start;
+  gap: var(--item-gap);
+  line-height: var(--icon);
+}
+#entries .line > :first-child { grid-area: time; }
+#entries .line small {
+  display: block;
+  font-size: var(--small); font-weight: 400;
+  text-align: left;
+  white-space: normal; overflow-wrap: anywhere;
+  line-height: 1.5;
+  margin-top: 0.12rem;
+}
+#entries.sameApp .line {
+  grid-template-columns: 10em minmax(0, 1fr) 7em; grid-template-areas: 'time name duration';
+  min-height: 2.9rem;
+  padding-block: 0.5rem;
+}
+#entries.sameApp .meter {
+  --tone: var(--accent);
+  height: 0.42rem;
+  margin-block: calc((var(--icon) - 0.42rem) / 2);
+}
+#entries.sameApp .meter i { min-width: 1px; }
+@container results (max-width: 29rem) {
+  #entries [data-chunk] { --row: 4.5rem; }
+  #entries.sameApp [data-chunk] { --row: 3.25rem; }
+  #appResults .appLine {
+    grid-template-columns: var(--icon) minmax(0, 1fr) 5.65em 3em;
+    grid-template-areas: 'icon name duration pct' 'icon meter meter meter'; gap: 0.32rem 0.55rem;
+  }
+  #appResults .meter { height: 0.3rem; }
+  #entries .line {
+    --icon: 1.5rem;
+    grid-template-columns: var(--icon) minmax(0, 1fr) auto;
+    grid-template-areas: 'time time duration' 'icon name name'; gap: 0.32rem 0.55rem;
+  }
+  #entries .line > :is(:first-child, :last-child) {
+    font-size: min(var(--small), 5.65cqi); line-height: 1.4;
+  }
+  #entries .line > :first-child { color: var(--muted); }
+  #entries.sameApp .line {
+    grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'time duration' 'name name';
+  }
+  #entries.sameApp .meter { margin-block: 0.16rem; height: 0.3rem; }
+}
+@container results (max-width: 22rem) {
+  #appResults .appLine {
+    grid-template-columns: var(--icon) minmax(0, 1fr) 2em 3em;
+    grid-template-areas: 'icon name duration duration' 'icon meter meter pct'; gap: 0.12rem 0.55rem;
+  }
+  #appResults :is(.duration, .pct) { font-size: var(--small); }
+}
+
+@media (max-height: 520px) {
+  /* 矮窗口仍让列表独立滚动，只有工具区和一行记录都放不下时才允许外层滚动。 */
+  #details, #applications, dialog.withDetail > #detailPane { overflow: auto; }
+  #entries, #appResults { min-height: min(4rem, 20dvh); }
+}
+@media (max-width: 420px) {
+  #matches, #privacy, #appMatches { font-size: var(--caption); }
+}
+@media (forced-colors: active) {
+  dialog > * { scrollbar-width: auto; }
+}

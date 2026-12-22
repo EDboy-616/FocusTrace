@@ -1,0 +1,241 @@
+/* 用时分析与图表提示 */
+.reportHead, .reportTools, .appName, .sampleCoverage summary, #chartTip div {
+  display: flex; align-items: center;
+}
+#chartTip {
+  position: fixed; left: 0; top: 0;
+  pointer-events: none;
+  z-index: 3;
+  padding: 0.8rem 1rem;
+  width: max-content; max-width: min(92vw, 20rem);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  border-radius: 0.8rem; box-shadow: 0 5px 24px #07182a21;
+  font-size: var(--small);
+}
+#chartTip div { gap: 0.6rem; }
+#chartTip .icon { --icon: 1.18rem; font-size: var(--caption); }
+#chartTip div + div { margin-top: 0.36rem; }
+#chartTip em { color: var(--accent); font-weight: 600; margin-left: auto; }
+#chartTip span, #chartTip strong, .appName span:last-child {
+  overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#chartTip b { font-weight: 400; margin-left: auto; white-space: nowrap; }
+#chartTip small { display: block; font-size: var(--caption); margin-top: 0.45rem; }
+
+/* 标题独占一行，表头吸附到滚动区顶部，不必推算日期换行后的偏移。
+   布局写在基础选择器上，关闭淡出期间保持原网格。 */
+#analysis {
+  grid-template-rows: auto minmax(0, 1fr);
+  overflow: hidden;
+  width: min(42rem, 94vw); max-height: 89dvh;
+  padding: 0;
+}
+#analysis[open] { display: grid; }
+#analysisBody {
+  overflow: auto; overscroll-behavior: contain;
+  container: report / inline-size;
+  padding-bottom: 1.25rem;
+  scroll-padding-top: 2.65rem;
+}
+.reportHead, .reportTools { justify-content: space-between; gap: 10px; }
+.reportHead {
+  z-index: 1;
+  background: var(--bg);
+  padding-block: 1.1rem;
+  border-bottom: 1px solid var(--line);
+}
+#closeAnalysis { align-self: start; }
+#analysisRange,
+.reportTools span,
+.reportSummary span,
+.sampleCoverage,
+.tableHeader span,
+.noUse,
+.peakBlock > button span,
+.peakBlock small {
+  font-size: var(--small);
+  color: var(--muted);
+}
+#analysisRange { display: block; margin-top: 0.25rem; }
+.reportSummary {
+  display: flex; flex-wrap: wrap;
+  align-items: baseline; gap: 0.35rem 1rem;
+  margin-block: 1rem 0.8rem;
+}
+.reportSummary strong { font-size: clamp(1rem, 4.4cqi, 1.5rem); font-weight: 650; text-wrap: balance; }
+.reportSummary button {
+  font-size: 1.65rem; font-weight: 650;
+  letter-spacing: -0.02em; text-align: left;
+  line-height: 1.35;
+}
+.reportSummary button.forward {
+  color: var(--accent);
+  font-size: var(--small);
+  margin-left: auto;
+  min-height: 2rem;
+  white-space: nowrap;
+}
+.compareBar {
+  display: grid; grid-template-columns: 4.7em minmax(0, 1fr) 5.75em;
+  gap: 0.8rem; align-items: center;
+  margin-top: 0.4rem;
+  font-size: var(--small);
+  white-space: nowrap;
+}
+.compareBar > span { color: var(--muted); }
+.compareBar button { width: 100%; min-height: 1.85rem; text-align: right; }
+.compareBar .meter { --tone: var(--accent); height: 0.72rem; }
+.compareBar + .compareBar .meter { --tone: color-mix(in srgb, var(--accent) 37%, var(--soft)); }
+.sampleCoverage { container-type: inline-size; margin-top: 0.65rem; }
+.sampleCoverage summary {
+  min-height: 2.25rem;
+  gap: 0.65rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.sampleCoverage summary::after { margin-inline-end: 0.45rem; }
+.sampleCoverage summary:hover, .sampleCoverage summary:focus-visible { color: var(--accent); }
+.sampleCoverage strong, .sampleCoverage dd { font-weight: 600; color: var(--ink); }
+.sampleCoverage > div {
+  margin-top: 0.3rem; padding: 0.7rem 0.9rem;
+  background: var(--soft);
+  border-radius: 0.45rem;
+}
+.sampleCoverage p, .sampleCoverage dd { margin: 0; }
+.sampleCoverage dl {
+  display: grid; grid-template-columns: minmax(0, 1fr) max-content;
+  align-items: baseline; gap: 0.35rem 0.8rem;
+  margin: 0.75rem 0;
+  text-align: right;
+}
+.sampleCoverage dt { text-wrap: balance; text-align: left; }
+.sampleCoverage + .reportTools { margin-top: 0.55rem; }
+@container (max-width: 22rem) {
+  .sampleCoverage summary span { display: none; }
+  .sampleCoverage summary { gap: 0.4rem; }
+  .sampleCoverage > div { padding: 0.55rem; }
+}
+.peakBlock {
+  display: flex; align-items: end;
+  gap: 0.8rem 1.25rem; flex-wrap: wrap;
+  padding-top: 0.35rem;
+}
+.peakBlock > button {
+  min-width: 0;
+  text-align: left;
+  display: grid; gap: 0.15rem;
+}
+.peakBlock > button strong { font-size: 1.13rem; }
+.hourSeries { min-width: 0; flex: 1 0 11rem; max-width: 100%; }
+.hourRange {
+  display: flex; justify-content: space-between;
+  color: var(--muted);
+  font-size: var(--caption);
+  margin-top: 0.24rem;
+}
+.hourPlot {
+  height: 3.4rem;
+  display: flex; align-items: end;
+  gap: clamp(2px, 0.6cqi, 4px);
+}
+.hourPlot button {
+  min-width: 0;
+  flex: 1 1 0; display: flex;
+  align-items: end;
+  height: 100%;
+  justify-content: center;
+  border-radius: 4px;
+}
+.hourPlot i {
+  display: block;
+  width: 85%;
+  border-radius: 4px 4px 0 0;
+  max-width: 3rem;
+  background: color-mix(in srgb, var(--accent) 35%, var(--soft));
+  transform-origin: bottom;
+}
+.hourPlot .peak, .hourPlot button:hover i { background: var(--accent); }
+.hourPlot button:disabled i { background: var(--muted); }
+
+.reportTools { border-top: 1px solid var(--line); margin-block-start: 1rem; padding-block: 0.95rem 0.4rem; }
+.reportTools strong { font-size: 1.125rem; color: var(--ink); font-weight: 600; }
+.reportRow {
+  display: grid; grid-template-columns: minmax(0, 1fr) 5.7em 5.7em 6.3em;
+  align-items: center; column-gap: 0.65rem;
+  min-height: var(--row);
+  border-bottom: 1px solid var(--line);
+  text-align: right; font-size: var(--size);
+  white-space: nowrap;
+}
+.reportRow:last-child { border: none; }
+.reportRow strong { font-weight: 600; color: var(--accent); }
+.reportRow button { text-align: right; min-height: var(--control); }
+#analysisBody button:not(.pickTrigger):hover {
+  color: var(--accent);
+  text-decoration: underline; text-underline-offset: 4px;
+  background: transparent;
+}
+.tableHeader {
+  position: sticky; top: 0;
+  z-index: 1;
+  min-height: 2.55rem;
+  background: var(--bg);
+}
+.appName, .tableHeader span:first-child { text-align: left; }
+.appName { gap: var(--item-gap); min-width: 0; }
+/* 较宽窗口把总量对比和应用表并排放，长列表才需要滚动。 */
+@media (min-width: 62rem) and (min-height: 560px) {
+  #analysis { width: min(71rem,94vw); max-height: 92dvh; }
+  #analysisBody {
+    display: grid; grid-template-columns: minmax(17rem, .66fr) minmax(29rem,1fr);
+    grid-template-rows: auto minmax(0,1fr); column-gap: 1.8rem;
+    padding-bottom: .8rem;
+  }
+  .reportOverview { grid-row: 1 / 3; align-self: start; padding-bottom: 1rem; }
+  .reportOverview .compareBar { gap: .5rem; }
+  .reportOverview .reportSummary { align-items: center; }
+  #analysis .reportTools { margin-top: 0; border-top: 0; padding-top: .6rem; }
+  #reportTable { min-height: 0; overflow-y: auto; scrollbar-width: thin; scroll-padding-top: 2.5rem; }
+  #reportTable .reportRow {
+    --row: clamp(2.25rem,4.85dvh,3.45rem); --icon: 1.45rem;
+    font-size: var(--small);
+  }
+  #reportTable .reportRow button { min-height: min(2.25rem,var(--row)); }
+}
+@media (max-width: 760px) {
+  .reportHead { padding-block: 0.9rem; }
+  #analysis { max-height: 94dvh; }
+}
+@media (max-width: 610px) {
+  .reportRow { padding-block: 0.55rem; }
+  .reportRow button { min-height: 1.65rem; }
+  .tableHeader { padding-block: 0.4rem; }
+  .reportSummary button { font-size: 1.34rem; }
+  .reportTools { flex-wrap: wrap; }
+}
+@container report (max-width: 31rem) {
+  .reportSummary button { font-size: 1.35rem; }
+  .compareBar { gap: 0.42rem; }
+  .reportTools { flex-wrap: wrap; gap: 0.5rem; }
+  .reportTools strong { font-size: var(--size); }
+  .peakBlock { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .reportRow {
+    --icon: 1.45rem;
+    grid-template-columns: 1fr 1fr 1.12fr; gap: 0.18rem 0.25rem;
+    padding-block: 0.55rem;
+    font-size: min(var(--small), 5.8cqi);
+  }
+  .appName {
+    grid-column: 1/-1;
+    font-size: var(--size); font-weight: 600;
+    gap: 0.55rem;
+  }
+  .tableHeader { padding-block: 0.42rem; min-height: 2rem; }
+  .tableHeader span:first-child { display: none; }
+  .reportRow > :nth-child(2) { text-align: left; }
+  .reportRow > :nth-child(3) { text-align: center; }
+  .reportRow button { min-height: 1.8rem; }
+}
