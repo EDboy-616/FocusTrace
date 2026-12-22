@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="118" height="42" viewBox="0 0 118 42" role="img" aria-label="官网体验">
+  <rect x=".5" y=".5" width="117" height="41" rx="21" fill="#f2f1ff" stroke="#cbc9eb"/>
+  <text fill="#302858" x="48" y="26.1" font-family="'PingFang SC', 'Microsoft YaHei', sans-serif" font-weight="600" font-size="14" text-anchor="middle">官网体验</text>
+  <path d="M85 26 95 16M85 16h10v10" fill="none" stroke="#514595" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
