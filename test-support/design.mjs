@@ -5,7 +5,7 @@ import { createContext, runInContext, Script } from 'node:vm';
 const scripts = [
   'appearance',
   'motion',
-  'sample', 'comparison',
+  'app-names', 'sample', 'comparison',
   'overview-deltas',
   'tide',
   'journal',

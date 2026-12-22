@@ -1,7 +1,7 @@
 // v0.7 首次启动准备：把旧版扁平数据迁移到安装布局，校验并切换旧的 TimeTrace-live 登录任务。
 // 只在没有 config/setup.json 时由外层 Rust 入口（或安装测试）调用。
 const { execFileSync } = require('node:child_process');
-const { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } = require('node:fs');
+const { existsSync, lstatSync, mkdirSync, readFileSync, renameSync, writeFileSync } = require('node:fs');
 const { dirname, isAbsolute, join, resolve } = require('node:path');
 const { migrateProfile } = require('./migrate.cjs');
 
@@ -166,9 +166,24 @@ async function setup({ profile, legacy, installExe, timeZone, deps = {} }) {
   const target = resolve(profile);
   const source = resolve(legacy);
   if (target.toLowerCase() === source.toLowerCase()) throw Error('新数据目录不能与旧数据目录相同');
+  const exe = resolve(installExe || join(dirname(process.execPath), '..', 'FocusTrace.exe'));
+  // v0.7–0.8 installed profiles already contain the full layout, including backups.
+  // Rename on the same volume after the old resident has stopped. Never merge two profiles.
+  const old = join(dirname(target),'TimeTrace');
+  if (target === join(dirname(target),'FocusTrace') && !existsSync(target) &&
+      ['config/setup.json','config/access.json','config/tray.json','data/events.db'].some(name=>existsSync(join(old,name)))) {
+    if (!lstatSync(old).isDirectory()) throw Error('旧档案位置不是本机目录');
+    renameSync(old,target);
+  }
   const marker = join(target, 'config', 'setup.json');
-  if (existsSync(marker)) return JSON.parse(readFileSync(marker, 'utf8'));
-  const exe = resolve(installExe || join(dirname(process.execPath), '..', 'TimeTrace.exe'));
+  if (existsSync(marker)) {
+    const record = JSON.parse(readFileSync(marker, 'utf8'));
+    if (record.installExe !== exe) {
+      record.installExe = exe;
+      writeRecord(marker,record);
+    }
+    return record;
+  }
   let migration = null;
   if (existsSync(join(source, 'data', 'events.db')) && !existsSync(join(target, 'data', 'events.db')))
     migration = await migrateProfile({ source, target, ...(timeZone ? { timeZone } : {}) });

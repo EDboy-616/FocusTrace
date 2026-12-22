@@ -18,7 +18,7 @@ mkdirSync(join(profile,'data'),{recursive:true});
 const file = join(profile,'data/events.db');
 openDb(file).close();
 writeFileSync(join(profile,'sync.json'),JSON.stringify({automatic:false,background:true,battery:false,minutes:15}));
-let end = Date.now()-2500, reads = 0, infos=0, offline=false, hold;
+let end = Date.now()-2500, reads = 0, infos=0, offline=false, hold, gap=0;
 const start = end-60000;
 const aw = createServer(async(req,res)=>{
   assert.equal(req.method,'GET');
@@ -32,7 +32,8 @@ const aw = createServer(async(req,res)=>{
   if (path.endsWith('/buckets/')) return res.end(JSON.stringify({[key('window')]:{},[key('afk')]:{}}));
   const window = path.includes('watcher-window');
   if (window) { reads++; if (hold) await hold.promise; }
-  res.end(JSON.stringify([{id:1,timestamp:new Date(start).toISOString(),duration:(end-start)/1000,
+  const begin = window ? start : start + gap;
+  res.end(JSON.stringify([{id:1,timestamp:new Date(begin).toISOString(),duration:(end-begin)/1000,
     data:window ? {app:'QA.exe',title:'Synthetic'}:{status:'not-afk'}}]));
 });
 aw.listen(0,'127.0.0.1');
@@ -142,13 +143,28 @@ try {
   }
   assert.equal(reads,2);
   console.log('手动模式、两种回执、减少动效、暂停恢复、三轮断线重连通过');
+  gap=5000;
+  await p.evaluate(()=>timeTrace.sync.run());
+  await status('历史有缺口','issue');
+  await p.click('#acknowledgeGap');
+  await status('记录正常','live');
+  await p.evaluate(()=>timeTrace.sync.run());
+  await status('记录正常','live');
+  assert.equal((await p.evaluate(()=>timeTrace.sync.getStatus())).data.sync.acknowledged,1);
+  end+=500;
+  await p.evaluate(()=>timeTrace.sync.run());
+  await status('历史有缺口','issue');
+  gap=0;
+  await p.evaluate(()=>timeTrace.sync.run());
+  const priorReads=reads;
+  console.log('历史缺口可确认，同一缺口重新同步保留对勾');
   const oldEnd=end;
   end+=1500;
   hold=Promise.withResolvers();
   await p.click('#syncNow');
   await reply('同步中');
-  for(let i=0;i<100 && reads<3;i++) await p.waitForTimeout(25);
-  assert.equal(reads,3);
+  for(let i=0;i<100 && reads<priorReads+1;i++) await p.waitForTimeout(25);
+  assert.equal(reads,priorReads+1);
   await p.click('#awAccess');
   await p.keyboard.press('Escape');
   assert.ok(await p.isVisible('#settings[open]') && await p.isHidden('.awConfirm'));
@@ -169,7 +185,7 @@ try {
   await status('未授权','locked');
   await p.waitForTimeout(1300);
   assert.equal(infos,count);
-  assert.equal(reads,3);
+  assert.equal(reads,priorReads+1);
   assert.equal(JSON.parse(readFileSync(join(profile,'access.json'),'utf8')).token,null);
   await p.click('#aboutTab');
   await p.click('#replayGuide');

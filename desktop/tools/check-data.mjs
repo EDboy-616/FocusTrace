@@ -167,7 +167,8 @@ try {
       if (path.endsWith('/info')) return res.end('{"version":"v0.14.4","hostname":"qa","testing":true}');
       if (path.endsWith('/buckets/')) return res.end(JSON.stringify({ [bucket('window')]: {}, [bucket('afk')]: {} }));
       const isWindow = path.includes('watcher-window');
-      if (isWindow) reads++;
+      // Single-event health probes do not import any rows.
+      if (isWindow && new URL(req.url,'http://localhost').searchParams.get('limit') !== '1') reads++;
       const result = (isWindow ? windows : states).map(({ s, e, data }, i) => ({
         id: i + 1, timestamp: new Date(s).toISOString(), duration: (e-s)/1000, data,
       })).reverse();
@@ -193,15 +194,13 @@ try {
   });
   await page.waitForLoadState();
   if (!copy) {
-    assert.equal(await page.evaluate(() => sample), true);
-    assert.equal((await api('sync.run')).error.code, 'FORBIDDEN');
-    assert.ok(!existsSync(file) && !reads);
+    await page.waitForFunction(() => !sample && !!data);
+    assert.equal((await api('sync.run')).error.code, 'PAUSED');
+    assert.equal(reads,0);
     await page.click('#settingsButton');
     await page.click('#runtimeTab');
     await page.waitForSelector('#awOptions');
-    await page.click('#sourceTrigger');
-    await page.locator('.pickList [role=option]').first().click();
-    await page.waitForFunction(() => !sample && !!data);
+    assert.equal(await page.locator('#sourceTrigger, #source').count(),0);
     await page.evaluate(async () => {
       await timeTrace.sync.setPreferences({key:'automatic',value:false});
       await timeTrace.sync.control({action:'grant'});
@@ -241,6 +240,7 @@ try {
     await page.waitForFunction(() => !document.querySelector('#automatic').disabled);
     assert.ok(await page.isVisible('#syncMinutes'));
     await page.click('#backgroundTab');
+    await page.click('[name=recordMode][value=linked]');
     await page.waitForSelector('#background:enabled');
     assert.ok(await page.isVisible('#background') && await page.isVisible('#desktopBattery') && await page.isDisabled('#desktopBattery'));
     await page.click('#runtimeTab');
@@ -291,18 +291,15 @@ try {
     await page.click('#settingsButton');
     await page.click('#runtimeTab');
     await page.waitForSelector('#awOptions');
-    await page.click('#sourceTrigger');
-    await page.locator('.pickList [role=option]').last().click();
+    assert.equal(await page.locator('#sourceTrigger, #source').count(),0);
     await page.click('#closeSettings');
-    await page.waitForFunction(() => sample && minutes === 276);
-    assert.equal((await api('sync.run')).error.code, 'FORBIDDEN');
-    assert.ok((await app.evaluate(({app})=>app.timeTraceQA.summary())).sample);
-    await page.evaluate(()=>workspace.source(false));
+    await page.evaluate(()=>workspace.source(true));
+    assert.equal(await page.evaluate(()=>sample),false);
+    assert.equal((await app.evaluate(({app})=>app.timeTraceQA.summary())).sample,false);
     await page.waitForFunction(()=>!sample && !!data && !offline);
     await page.click('#settingsButton');
     await page.click('#backgroundTab');
-    await page.click('#trayMemoryTrigger');
-    await page.locator('#trayMemoryTriggerPanel [role=option]').nth(0).click();
+    await page.evaluate(()=>timeTrace.desktop.update({view:'d',theme:'light',motion:'normal',skin:'auto',font:'normal',estimates:false,retain:true,memory:'low'}));
     await page.waitForTimeout(150);
     await page.click('#closeSettings');
     await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].close());
@@ -318,8 +315,8 @@ try {
     await q.click('#close');
     await new Promise(resolve=>setTimeout(resolve,850));
     assert.equal(await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().length),0);
-    assert.ok(await app.evaluate(({app})=>!app.getAppMetrics().some(p=>p.name==='TimeTrace Data')));
-    console.log('标题检索、关窗清理、数据源切换、无主窗口速览和数据进程回收通过');
+    assert.ok(await app.evaluate(({app})=>!app.getAppMetrics().some(p=>p.name==='FocusTrace Data')));
+    console.log('标题检索、关窗清理、仅本机记录、无主窗口速览和数据进程回收通过');
   }
   if (copy) await page.evaluate(() => {
     const {view,theme,font,skin,motion} = document.documentElement.dataset;

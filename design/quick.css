@@ -3,6 +3,7 @@ html, body { height:100%; margin:0; overflow:clip; overscroll-behavior:none; }
 html { scrollbar-gutter:auto; background:var(--canvas); }
 body {
   display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr);
+  border-radius:14px; /* desktop/main/material.cjs · quickShape */
   padding:10px 16px 12px; gap:3px; user-select:none;
   font:13px/1.25 'Segoe UI','Microsoft YaHei UI',sans-serif;
   font-variant-numeric:tabular-nums;

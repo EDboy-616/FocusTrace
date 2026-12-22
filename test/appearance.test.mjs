@@ -5,7 +5,6 @@ import { runInNewContext } from 'node:vm';
 
 const script = name => readFileSync(new URL('../design/' + name + '.js', import.meta.url), 'utf8');
 const colors = ['jade', 'blue', 'amber', 'violet'];
-const flush = () => new Promise(resolve => setImmediate(resolve));
 
 // 只模拟页面表单和存储。所有偏好与启动项回执都留在内存中。
 function elements() {
@@ -124,52 +123,4 @@ test('随机为四个主题分配不同颜色，手选后重开再随机也避�
     if (previous) assert.ok(angles.every((a,j) => gap(a, previous[j]) >= 30));
     previous = angles;
   }
-});
-
-function desktop(installed = true) {
-  const { $, document } = elements();
-  const calls = [], results = [];
-  const api = {
-    installed, prototype:true, update:async () => ({ ok:false }), listen() {},
-    async startup(value) { calls.push(value); return results.shift(); },
-  };
-  runInNewContext(script('desktop'), {
-    $, document, window:{ timeTrace:{ desktop:api }, addEventListener() {} },
-    pickers:{ sync() {} }, estimateSwitch:$('#includeEstimates'), MutationObserver:class { observe() {} },
-  });
-  const open = () => $('.settingsPages').onclick?.({ target:{ closest:() => true } });
-  return { open, calls, results, input:$('#desktopStartup'), hint:$('#loginHint'), retry:$('#retryLogin') };
-}
-
-test('登录启动查询失败时不显示假开关，可重试，未安装原型不会查询', async () => {
-  const prototype = desktop(false);
-  prototype.open();
-  assert.deepEqual(prototype.calls, []);
-  const { open, results, input, retry, hint } = desktop();
-  results.push({ ok:false }, { ok:true, data:{ enabled:true } });
-  open();
-  assert.match(hint.textContent, /正在读取/);
-  await flush();
-  assert.ok(input.hidden && input.disabled);
-  assert.equal(retry.hidden, false);
-  await retry.onclick();
-  assert.ok(!input.hidden && !input.disabled && input.checked && retry.hidden);
-});
-
-test('登录启动写入中防止重复提交，保存失败回读并回退，重试确认后才切换', async () => {
-  const { open, calls, results, input, retry, hint } = desktop();
-  const enabled = value => ({ ok:true, data:{ enabled:value } });
-  results.push(enabled(false), { ok:false }, enabled(false), enabled(true));
-  open();
-  await flush();
-  input.checked = true;
-  const saving = input.onchange();
-  assert.ok(!input.checked && input.disabled);
-  assert.match(hint.textContent, /正在保存/);
-  open();
-  await saving;
-  assert.ok(!input.checked && !retry.hidden);
-  await retry.onclick();
-  assert.ok(input.checked && !input.disabled && retry.hidden);
-  assert.deepEqual(calls, [undefined, true, undefined, true]);
 });

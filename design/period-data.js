@@ -50,28 +50,6 @@ const periodData = (() => {
     return lo;
   }
 
-  // 现有两天的基准示例保持原样。额外日期只用于离线演示，留出无记录日。
-  function example(date) {
-    if (date === demo.date) return demo;
-    if (date === demoPrior.date) return demoPrior;
-    const n = Math.round((utc(sampleDate) - utc(date)) / 86400000);
-    if (n < 0 || n > 25 || n === 10 || n === 17) return { date, events: [] };
-    const start = 475 + ((n * 37) % 120);
-    const first = n % 3 ? 'wps.exe' : 'msedge.exe';
-    const next = first === 'wps.exe' ? 'msedge.exe' : 'wps.exe';
-    const events = [
-      [start, start + 25 + (n % 28), first],
-      [start + 55, start + 83, next],
-      [start + 83, start + 107, 'Weixin.exe'],
-      [775 + n * 3, Math.min(875, 865 + n * 2), first],
-      [875, Math.min(970, 950 + (n % 21)), next],
-      [970, 981 + ((n * 11) % 48), 'Weixin.exe'],
-    ];
-    if (n % 2) events.push([1150, 1180 + n, 'PotPlayerMini64.exe']);
-    if (n % 5 === 0) events.splice(2, 3);
-    return { date, events };
-  }
-
   function span(clock, part, wall) {
     if (!part) return [[0, clock.dayMinutes]];
     if (part !== 4) return clock.period(wall);
@@ -143,5 +121,5 @@ const periodData = (() => {
     if (prior) return year + '/' + md(from) + ' – ' + md(to);
     return short(from) + ' – ' + (from.slice(5, 7) === to.slice(5, 7) ? +to.slice(8) + '日' : short(to));
   }
-  return { shift, month, limits, dates, example, span, model, short, weekday, dateCaption, parseTime, firstEndingAfter };
+  return { shift, month, limits, dates, example: typeof sampleDay === "function" ? sampleDay : undefined, span, model, short, weekday, dateCaption, parseTime, firstEndingAfter };
 })();

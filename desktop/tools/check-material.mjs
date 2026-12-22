@@ -25,27 +25,59 @@ try {
   console.log('当前环境',actual,await material());
   const supported=Number(actual.version.split('.')[2])>=22621 && actual.gpu && !actual.contrast;
   assert.equal(await material(),actual.contrast?'contrast':supported && !actual.reduced?'acrylic':'solid');
-  if (supported) {
+  await q.waitForFunction(()=>!document.hidden);
+  if (process.platform==='win32') {
     const handle=await a.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()
       .find(w=>w.webContents.getURL().endsWith('quick.html')).getNativeWindowHandle().readBigUInt64LE().toString());
     assert.match(handle,/^[0-9]+$/);
-    const backdrop=()=>Number(execFileSync('pwsh',['-NoProfile','-Command',`
+    const region=execFileSync('pwsh',['-NoProfile','-Command',`
       $ErrorActionPreference = 'Stop'
-      Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices;
-      public class Probe { [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr hwnd, int attribute, out int value, int size); }'
-      $value = 0
-      if ([Probe]::DwmGetWindowAttribute([IntPtr]${handle},38,[ref]$value,4) -ne 0) { throw '无法读取窗口材质' }
-      $value
-    `],{windowsHide:true,encoding:'utf8'}).trim());
-    for(const reduced of [false,true]) {
-      await a.evaluate(({nativeTheme:t},value)=>{
-        Object.defineProperty(t,'prefersReducedTransparency',{configurable:true,value});
-        t.emit('updated');
-      },reduced);
-      await q.waitForFunction(expected=>document.documentElement.dataset.material===expected,reduced?'solid':'acrylic');
-      const value=backdrop();
-      console.log('应用内模拟',await material(),'DWM',value);
-      assert.equal(value,reduced?1:3);
+      Add-Type -TypeDefinition 'using System;
+      using System.Runtime.InteropServices;
+      public class ShapeProbe {
+        [StructLayout(LayoutKind.Sequential)] public struct Box {public int l,t,r,b;}
+        [DllImport("user32.dll")] public static extern int GetWindowRgn(IntPtr h, IntPtr r);
+        [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out Box b);
+        [DllImport("user32.dll")] public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr c);
+        [DllImport("gdi32.dll")] public static extern IntPtr CreateRectRgn(int x,int y,int r,int b);
+        [DllImport("gdi32.dll")] public static extern bool PtInRegion(IntPtr r,int x,int y);
+        [DllImport("gdi32.dll")] public static extern bool DeleteObject(IntPtr r);
+        public static string Check(IntPtr h){
+          SetThreadDpiAwarenessContext((IntPtr)(-4));
+          var r=CreateRectRgn(0,0,0,0);
+          try{
+            Box b;
+            if(!GetWindowRect(h,out b) || GetWindowRgn(h,r)!=3) throw new Exception("Missing rounded region");
+            int w=b.r-b.l, ht=b.b-b.t;
+            foreach(int x in new[]{0,w-1}) foreach(int y in new[]{0,ht-1})
+              if(PtInRegion(r,x,y) || !PtInRegion(r,x,ht/2) || !PtInRegion(r,w/2,y))
+                throw new Exception("Square corner or missing edge: "+x+","+y+" of "+w+"x"+ht);
+            return w+"x"+ht;
+          }finally{DeleteObject(r);}
+        }
+      }'
+      [ShapeProbe]::Check([IntPtr]${handle})
+    `],{windowsHide:true,encoding:'utf8'}).trim();
+    console.log('窗口四角和边缘通过',region);
+    if (supported) {
+      const backdrop=()=>Number(execFileSync('pwsh',['-NoProfile','-Command',`
+        $ErrorActionPreference = 'Stop'
+        Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices;
+        public class Probe { [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr hwnd, int attribute, out int value, int size); }'
+        $value = 0
+        if ([Probe]::DwmGetWindowAttribute([IntPtr]${handle},38,[ref]$value,4) -ne 0) { throw '无法读取窗口材质' }
+        $value
+      `],{windowsHide:true,encoding:'utf8'}).trim());
+      for(const reduced of [false,true]) {
+        await a.evaluate(({nativeTheme:t},value)=>{
+          Object.defineProperty(t,'prefersReducedTransparency',{configurable:true,value});
+          t.emit('updated');
+        },reduced);
+        await q.waitForFunction(expected=>document.documentElement.dataset.material===expected,reduced?'solid':'acrylic');
+        const value=backdrop();
+        console.log('应用内模拟',await material(),'DWM',value);
+        assert.equal(value,reduced?1:3);
+      }
     }
   }
 } finally { await a.close(); }

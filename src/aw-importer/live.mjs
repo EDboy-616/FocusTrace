@@ -159,5 +159,5 @@ http
   .listen(PORT, '127.0.0.1', () => {
     // 先开放本机快照，避免 ActivityWatch 暂时离线时连页面也需要等待。
     void schedule.start();
-    console.log(`时迹 → http://localhost:${PORT}/design/today-v4.html`);
+    console.log(`FocusTrace → http://localhost:${PORT}/design/today-v4.html`);
   });

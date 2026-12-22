@@ -7,7 +7,7 @@ const { acquireWriter } = require('./storage.cjs');
 let start=Date.now();
 const id=process.env.TIMETRACE_QA;
 const qa=/^[a-f0-9]{32}$/.test(id || '');
-const profile=join(process.env.LOCALAPPDATA,qa ? 'TimeTrace-QA-'+id : 'TimeTrace');
+const profile=join(process.env.LOCALAPPDATA,qa ? 'TimeTrace-QA-'+id : 'FocusTrace');
 const config=qa ? profile : join(profile,'config');
 const settings=join(config,'sync.json');
 const log=event=>{
@@ -37,7 +37,7 @@ async function runLocked(dbFile) {
   const flag=join(config,'paused.json');
   const paused=existsSync(flag) ? JSON.parse(readFileSync(flag,'utf8')) !== false : tray.paused;
   if (paused || tray.sample) return;
-  const { access, guardedRead } = require('./access.cjs');
+  const { access, guardedRead, initialSince } = require('./access.cjs');
   const token = access(config, profile);
   if (!token) return;
   if (!manual && (prefs.automatic!==true || prefs.background!==true ||
@@ -57,7 +57,7 @@ async function runLocked(dbFile) {
     const source = await load('aw-importer/source.mjs');
     const valid = () => access(config, profile) === token;
     const channels = {};
-    const read = guardedRead(source, valid, AbortSignal.timeout(5000), channels);
+    const read = guardedRead(source, valid, AbortSignal.timeout(5000), channels,initialSince(config,db));
     const service=createDataService(db,{read});
     const lastSync=await service.sync({warmIcons:false});
     await service.drain();

@@ -52,8 +52,7 @@
         <button class="settingAction" id="awAccess" title="收回权限后保留已存记录，重新授权时可能补读期间的活动">收回读取权限</button>
       </div>
       <div class="settingActions">
-        <button class="settingAction" id="awInstall" hidden>安装 ActivityWatch</button>
-        <button class="settingAction" id="awOfficial">官方安装页 ↗</button>
+        <button class="settingAction" id="awInstall" hidden>修复记录组件</button>
       </div>
     </section>`;
   const interval = document.createElement('div');
@@ -63,7 +62,19 @@
   interval.append($('#syncMinutes'));
   const advanced = $('#awAdvanced');
   message.insertAdjacentHTML('beforebegin','<p class="settingNote" id="awState" role="status"></p>');
-  options.prepend($('#source').closest('.option'),$('#serviceOptions'));
+  const acknowledge = document.createElement('button');
+  acknowledge.className='settingAction';
+  acknowledge.id='acknowledgeGap';
+  acknowledge.textContent='清除本次缺口提示';
+  acknowledge.hidden=true;
+  $('#awState').after(acknowledge);
+  acknowledge.onclick = async()=>{
+    const response=await window.timeTrace.desktop.recording('acknowledge');
+    if (response.ok) runtime.update(response.data);
+    else message.textContent='状态已变化，请重新同步后查看。';
+  };
+  options.prepend($('#serviceOptions'));
+  $('#source')?.closest('.option').remove();
   advanced.before($('#includeEstimates').closest('.option'));
   const frequency = $('#automatic').closest('label').firstElementChild;
   frequency.append($('#nextSync'));
@@ -76,7 +87,7 @@
   let confirmAction, action, busy = false, serial = 0, timer;
   const prompts = {
     grant:['允许 FocusTrace 读取 ActivityWatch 的前台应用、窗口标题和空闲记录并保存在本机？首次读取最近 48 小时，恢复授权后可能补读更早的未同步记录。','允许读取并连接'],
-    install:['安装并启动官方 ActivityWatch 0.14.4？它会在本机记录前台应用、窗口标题和空闲状态，退出 FocusTrace 后仍可记录。下次登录不自动启动。','安装并开始记录'],
+    install:['使用安装包内的官方 ActivityWatch 0.14.5 恢复本机活动记录？','修复记录组件'],
     revoke:['收回读取权限？已保存的记录会保留，ActivityWatch 仍可继续记录。','确认收回']
   };
   function ask(key) {
@@ -110,6 +121,7 @@
     if (sample) return ['示例模式','idle','sample','切换记录'];
     if (!s) return ['正在检查','idle','check','重试'];
     if (!s.authorized) return ['未授权','idle','grant','授权连接'];
+    if (s.recording?.stopped && !s.recording.external) return ['已停止记录','idle','record','恢复记录'];
     if (s.paused) return ['同步已暂停','idle','resume','恢复同步'];
     const h = s.health, sync = s.sync, now = Date.now();
     if (!h || now-h.checked > 45000) return ['正在检查','idle','sync','立即同步'];
@@ -118,7 +130,7 @@
       if (h.state === 'unknown') return ['端口冲突','down','help','查看原因'];
       if (now < h.retryAt || now-h.since < 1900) return ['正在重连','down','wait','重连中'];
       if (h.installation === 'stopped') return ['未启动','down','start','启动'];
-      if (h.installation === 'absent') return ['未找到服务','down','help','安装选项'];
+      if (h.installation === 'absent') return ['记录组件缺失','down','help','修复组件'];
       return ['连接失败','down','check','重试'];
     }
     if (now-h.restored < 1400) return ['已恢复','join','sync','立即同步'];
@@ -142,7 +154,7 @@
   function pulseStatus(text,mode,key) {
     if (key === 'sample') return 'sample';
     if (key === 'grant') return 'locked';
-    if (key === 'resume') return 'pause';
+    if (key === 'resume' || key === 'record') return 'pause';
     if (mode === 'down') return 'down';
     if (text === '记录正常') return 'live';
     if (['正在检查','已恢复','已连接','等待首条记录','核对记录','记录待更新'].includes(text)) return 'ready';
@@ -152,7 +164,7 @@
     const [text,mode,key,title] = describe(s);
     const sync = s?.sync, h = s?.health;
     if (s && !pending && !sync.failure && !sync.pending && !sync.stale && !sync.missing &&
-        !busy && s.authorized) message.textContent = '';
+        !busy && s.authorized && message.textContent !== '同步设置已保存。') message.textContent = '';
     action = key;
     const state = pulseStatus(text,mode,key);
     stream.dataset.status = state;
@@ -174,12 +186,10 @@
     $('#pauseRow').hidden = sample || !s?.authorized || s.paused;
     $('#awCheck').disabled = !!s?.paused;
     $('#awInstall').hidden = h?.installation !== 'absent';
-    $('#awOfficial').hidden = mode !== 'down';
     advanced.hidden = sample || !s?.authorized;
+    acknowledge.hidden = text!=='历史有缺口' || !sync?.channels?.gapId;
     const stopHint = $('#awStopHint');
-    stopHint.title = s?.linked
-      ? '停止记录可在 FocusTrace 托盘菜单选择「退出并停止记录」。'
-      : '独立运行时，在 ActivityWatch 托盘菜单选择 Quit ActivityWatch 可停止记录。';
+    stopHint.title = '暂停同步不影响采集。要停止或恢复记录，请前往「启动」。';
     stopHint.setAttribute('aria-label',stopHint.title);
     if (!advanced.hidden) {
       const server = $('#awServer'), latest = $('#awLatest');
@@ -195,7 +205,8 @@
       s?.linked && (mode === 'down' || text.includes('缺失')) ? '请先重新检测。若仍未恢复，从托盘退出 FocusTrace 后再打开。' :
       mode === 'down' ? '请检查本机连接，或重新启动 ActivityWatch。' :
       text.includes('缺失') ? '右键 ActivityWatch 托盘图标，在 Modules 检查 aw-watcher-window 和 aw-watcher-afk 是否已启用。' :
-      sync?.missing ? '部分历史时段缺少记录。已保留可确认的时段，可尝试重新同步。' :
+      sync?.missing ? '部分历史时段缺少记录。清除提示后仍会尝试补齐，新缺口会再次提醒。' :
+      sync?.acknowledged ? '当前连接正常，已知历史缺口仍会重试。' :
       sync?.pending ? '最近几条记录还在核对。' :
       text.includes('延迟') ? '锁屏或休眠会影响更新时间，请稍后重新检测。' : '';
     $('#awCheck').textContent = key === 'help' && h?.state === 'online' ? '重新同步' : '重新检测';
@@ -216,7 +227,7 @@
       if (!response.ok) throw Error();
       runtime.update(response.data);
       if (key === 'revoke') message.textContent = '已停止读取，已存记录保留。';
-    } catch { message.textContent = '操作未完成。请重新检测或查看官方安装选项。'; }
+    } catch { message.textContent = '操作未完成。请重新检测或重新运行 FocusTrace 安装包。'; }
     finally {
       busy = false;
       render(runtime.current());
@@ -224,9 +235,11 @@
     }
   }
   function primary() {
+    if (action === 'record') { $('#backgroundTab').click(); return $('#toggleRecording').focus(); }
     if (action === 'sync') return runtime.run();
     if (action === 'sample') return $('#sourceTrigger').click();
     if (action === 'grant') return ask('grant');
+    if (action === 'help' && !$('#awInstall').hidden) return ask('install');
     if (action === 'help') { $('#awCheck').focus(); return; }
     if (action && action !== 'wait') control(action);
   }
@@ -235,7 +248,6 @@
   $('#awCheck').onclick = () => action === 'help' && runtime.current()?.health?.state === 'online' ?
     runtime.run() : control('details');
   $('#awInstall').onclick = () => ask('install');
-  $('#awOfficial').onclick = () => control('official');
   function schedule(now = false) {
     clearTimeout(timer);
     const id = ++serial;
@@ -263,7 +275,7 @@
   sheet.addEventListener('close',()=>{ confirm.hidden = true; stars(); schedule(); });
   document.addEventListener('visibilitychange',()=>{ stars(); schedule(true); });
   for (const event of ['focus','timetrace-sync']) window.addEventListener(event,()=>schedule(true));
-  $('#source').addEventListener('change',()=>{ confirm.hidden = true; schedule(true); });
+  $('#source')?.addEventListener('change',()=>{ confirm.hidden = true; schedule(true); });
   window.activityPanel = {render,primary};
   schedule(true);
 })();

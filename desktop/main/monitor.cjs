@@ -59,22 +59,18 @@ module.exports = function monitor({root, testing, enabled, changed, recover, aut
     }).finally(() => { if (controller === current) job = null; });
     return job;
   }
-  async function resume(valid) {
-    const status = await check();
-    if (status?.installation !== 'stopped' || !valid()) return;
-    // 仅接续已登记的当前用户经典版，不下载、不安装、不干预其他实例。
-    if (await require('./exit.cjs').watch(false) !== 0 || !valid()) return;
-    return start('start',valid);
-  }
   async function start(action, valid = enabled) {
     if (testing || !valid()) throw Error('unavailable');
     if (starting) return starting;
     if (Date.now() < retryAt) return;
     const expected = action === 'start' ? 'stopped' : 'absent';
     if (state?.installation !== expected) throw Error('状态已变更');
-    const linked = action === 'start' && follow?.();
-    const launch = linked ? linked.then(ok=>{ if (!ok) throw Error('无法联动启动'); }) :
-      component.activate(action,false,join(process.resourcesPath,component.name),undefined,valid);
+    const launch = (async () => {
+      const file = join(process.resourcesPath,component.name);
+      if (action === 'install') await component.ensure(file);
+      if (!valid()) return;
+      if (!await follow()) throw Error('无法启动记录');
+    })();
     starting = launch
       .then(() => {
         if (!valid()) return;
@@ -85,5 +81,5 @@ module.exports = function monitor({root, testing, enabled, changed, recover, aut
       }).finally(() => { starting = null; });
     return starting;
   }
-  return {check, reset, start, resume, health:()=>state};
+  return {check, reset, start, health:()=>state};
 };

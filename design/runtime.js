@@ -91,7 +91,7 @@
     const sync = status?.sync;
     const locked = !!pending || !available;
     $('#serviceOptions').hidden = !available || status.authorized === false;
-    if (window.timeTrace?.desktop && !sampleOnly) $('#sourceTrigger').disabled = !!pending;
+    if ($('#sourceTrigger') && window.timeTrace?.desktop && !sampleOnly) $('#sourceTrigger').disabled = !!pending;
     if (window.activityPanel) window.activityPanel.render(available || null,pending);
     else {
       $('#reloadService').disabled = !!pending;
@@ -297,7 +297,7 @@
   document.addEventListener('visibilitychange', visible);
   window.addEventListener('focus', visible);
   window.addEventListener('popstate', visible);
-  $('#source').addEventListener('change', () => {
+  $('#source')?.addEventListener('change', () => {
     if (sheet.open && !panel.hidden) {
       status = null;
       $('#reloadService').hidden = local || sample;

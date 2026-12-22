@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 const dest = fileURLToPath(new URL('../icons/', import.meta.url));
 mkdirSync(dest,{recursive:true});
 const marks = [
-  ['jade','时迹','翡翠绿 · 取自页首的三道刻度','#16866e','#013f39',`
+  ['jade','FocusTrace','翡翠绿 · 取自页首的三道刻度','#16866e','#013f39',`
     <g transform="translate(14 0) skewX(-12)" fill="url(#gold)">
       <rect x="23" y="49" width="13" height="28" rx="6.5"/>
       <rect x="43" y="35" width="13" height="42" rx="6.5"/>

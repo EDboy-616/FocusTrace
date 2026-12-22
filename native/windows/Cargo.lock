@@ -181,7 +181,7 @@ dependencies = [
 
 [[package]]
 name = "timetrace-resident"
-version = "0.8.6"
+version = "0.9.1"
 dependencies = [
  "embed-resource",
  "serde_json",

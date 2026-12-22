@@ -14,28 +14,13 @@ FocusTrace 是一款 Windows 本地时间追踪工具。它把 [ActivityWatch](h
 
 ## 快速开始
 
-### 先看示例
-
-从仓库的 **Code → Download ZIP** 下载源码，解压后用浏览器打开 [`design/today-v4.html`](design/today-v4.html)。示例使用内置数据，无需安装 Node.js 或 ActivityWatch。
-
-1. 在 **总览** 选择 12 月 19 日的「上午」，切到 **趋势**，对照 13 日至 19 日这七个上午。
-2. 打开 **应用**，选中 Microsoft Edge。七个上午合计 3 小时 33 分钟，其中 19 日上午有两段记录，合计 **22 分钟**。
-3. 点第一段旁的 **回看**。10:24 至 10:40 用的是 Edge，之后有 20 分钟没有应用记录。按浏览器后退键即可回到原来的筛选和位置。
-
 ### 在 Windows 上记录
 
-**[下载 FocusTrace v0.8.6 · Windows x64](https://github.com/EDboy-616/FocusTrace/releases/download/v0.8.6/FocusTrace-Setup-0.8.6-win-x64.exe)**　197 MiB · 未签名
+dev 分支的 **FocusTrace v0.9.1** 是未签名的 Windows x64 测试版。按[构建说明](desktop/README.md#构建说明)打包后，打开安装程序，点击「同意并开始记录」。程序安装在当前用户 C 盘，自动准备官方 ActivityWatch 0.14.5。首次允许读取后会同步最近 48 小时内的本机活动，包括窗口标题。默认仅在后台记录，登录时由 Windows 直接启动无界面的 ActivityWatch。
 
-[发行说明](https://github.com/EDboy-616/FocusTrace/releases/tag/v0.8.6) · [SHA-256 校验文件](https://github.com/EDboy-616/FocusTrace/releases/download/v0.8.6/FocusTrace-Setup-0.8.6-win-x64.exe.sha256) · [升级与校验步骤](docs/FocusTrace-v0.8.6-更新说明.md) · [本地构建](desktop/README.md#构建说明)
+安装版只显示本机数据。还没有活动时会显示空状态。FocusTrace 运行时，单击托盘图标打开速览，双击打开总览。升级与验收见[安装说明](docs/FocusTrace-v0.9.1-安装与验收.md)。
 
-已安装 v0.8.5 可直接覆盖升级。建议先同步，在旧版的 **设置 → 隐私与存储** 创建备份。使用「随应用启停」时，升级期间采集会短暂停止。升级后打开主窗口，点顶栏记录状态确认两路记录继续更新。
-
-运行安装包即可选择如何开始，无需另装 Node.js 或 PowerShell。
-
-| 选择 | 会发生什么 |
-| --- | --- |
-| **先看示例** | 不安装或启动 ActivityWatch，也不读取个人活动。随时可以在「数据与同步」切换到本机记录并授权。 |
-| **开始记录** | 确认授权后优先复用已有的 ActivityWatch，缺少时安装包会校验并调用内附的官方经典版 0.14.4。首次连接会读取最近 48 小时的活动，**包括窗口标题**。 |
+上一发布版 [v0.8.6](https://github.com/EDboy-616/FocusTrace/releases/tag/v0.8.6) 仍使用旧安装流程，详见[发行说明](docs/FocusTrace-v0.8.6-更新说明.md)。
 
 ## 四种视角
 
@@ -59,10 +44,10 @@ FocusTrace 是一款 Windows 本地时间追踪工具。它把 [ActivityWatch](h
 - **快捷键**　在主窗口按 <kbd>Ctrl</kbd> + <kbd>,</kbd> 打开设置，按 <kbd>Esc</kbd> 收起。<kbd>Ctrl</kbd> + <kbd>1</kbd> 至 <kbd>4</kbd> 依次切换总览、趋势、应用和回看。
 - **同步频率**　桌面版默认每 5 分钟同步，可选 1、5、15 或 30 分钟。电池供电时默认不在后台定时同步。关闭自动同步后仍可手动同步。
 - **[托盘速览](docs/images/quick-view.png)**　单击托盘图标查看今日用时和前三个应用。点速览顶部的「打开主窗口」，或双击托盘图标，可唤起主窗口。窗口仍在后台时会保留原来的页面和筛选。右键点击托盘图标可立即同步、暂停或恢复。
-- **退出与记录**　关闭窗口默认保留托盘。要停止采集，从托盘退出并选择「停止记录」。在 **设置 → 启动 → 退出 FocusTrace 时** 选择「随应用启停」后，托盘菜单会提供「退出并停止记录」。
+- **退出与记录**　默认「仅后台记录」下，关闭窗口会完全退出 FocusTrace，ActivityWatch 继续记录。重开时如已授权且未暂停，会立即检查并补同步。「随应用启停」和「开机启动 FocusTrace」关窗后保留托盘，完全退出时停止由应用管理的记录。独立实例保持原状。
 
 > [!IMPORTANT]
-> **暂停同步后，ActivityWatch 仍会继续记录。** 恢复同步时，FocusTrace 可能补读暂停期间的活动。
+> **暂停同步后，ActivityWatch 仍会继续记录。** 恢复同步后补读暂停期间的活动。要停用采集，请到「设置 → 启动」点「停止记录」。历史缺口可在「同步」页清除本次提示，新缺口和故障仍会提醒。
 
 ## 用时怎么算
 
@@ -80,7 +65,7 @@ FocusTrace 是一款 Windows 本地时间追踪工具。它把 [ActivityWatch](h
 
 系统采集由官方 ActivityWatch 完成。FocusTrace 仅读取它的本机 API，统计、分类和偏好写入自己的存储，不改动 ActivityWatch 的程序、配置或数据库。
 
-- **记录位置**　Windows 安装版保存在 `%LOCALAPPDATA%\TimeTrace\data\events.db`，本地网页版使用项目目录下的 `data/events.db`。
+- **记录位置**　Windows 安装版保存在 `%LOCALAPPDATA%\FocusTrace\data\events.db`，本地网页版使用项目目录下的 `data/events.db`。
 - **窗口标题**　记录库和备份可能包含文件名、网页标题等个人信息，请勿公开分享。界面默认隐藏标题，可在单日明细中主动显示。示例和估算片段没有标题。关闭标题搜索、改变范围、离开「回看」或刷新，会清空本次标题搜索词和结果，已保存的记录仍在本机。
 - **备份恢复**　桌面版可在 **设置 → 存储** 创建、校验和恢复备份。恢复前会自动备份当前记录。默认卸载时保留个人数据。
 - **应用图标**　从本机查找并缓存。找不到时先显示文字标识，稍后自动重试。
@@ -105,7 +90,7 @@ node src/aw-importer/live.mjs
 
 在「设置 → 启动与后台」调整自动同步。关闭后台同步后，只有可见的本机记录页面会触发自动同步。各浏览器共用这份本机偏好。
 
-Windows 用户可在此管理当前用户的 `TimeTrace-live` 登录任务、电池供电和连续运行时长。停用登录任务不会终止当前服务。运行 `pwsh -NoProfile -File .\scripts\make-shortcuts.ps1` 可创建或更新「时迹 · 今日」快捷方式。
+Windows 用户可在此管理网页版登录任务、电池供电和连续运行时长。停用登录任务不会终止当前服务。运行 `pwsh -NoProfile -File .\scripts\make-shortcuts.ps1` 可创建或更新「FocusTrace · 今日」快捷方式。
 
 </details>
 

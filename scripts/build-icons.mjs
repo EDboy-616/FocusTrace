@@ -17,6 +17,11 @@ if (process.platform === 'win32') {
       .find((filename) => existsSync(filename));
     if (!csc) throw Error();
     mkdirSync(path.dirname(helper), { recursive: true });
+    if (process.argv.includes('--desktop')) {
+      execFileSync(csc,['/nologo','/optimize+','/target:exe','/codepage:65001','/r:Microsoft.CSharp.dll','/r:System.Management.dll',
+        '/out:'+path.join(path.dirname(helper),'Recording.exe'),
+        fileURLToPath(new URL('../desktop/tools/Recording.cs',import.meta.url))], {windowsHide:true,stdio:'inherit'});
+    }
     execFileSync(
       csc,
       [

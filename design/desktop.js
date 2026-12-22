@@ -2,139 +2,90 @@
 (() => {
   const api = window.timeTrace?.desktop;
   if (!api) return;
+  const root = document.documentElement, sheet = $('#settings');
+  const caption = document.createElement('div');
+  caption.id = 'caption';
+  caption.innerHTML = `
+    <button aria-label="最小化" data-action="minimize">─</button>
+    <button aria-label="最大化或还原" data-action="maximize">□</button>
+    <button aria-label="关闭窗口" data-action="close">×</button>`;
+  document.querySelector('body > header').append(caption);
+  caption.onclick = e => {
+    if (!sheet.open && e.target.dataset.action) api.caption(e.target.dataset.action);
+  };
+  new MutationObserver(()=>api.caption(sheet.open?'settings':'back')).observe(sheet,{attributes:true,attributeFilter:['open']});
   const panel = document.createElement('div');
   panel.className = 'traySettings';
-  panel.innerHTML = `<div class="serviceGroup"><h3>窗口与内存</h3></div>
-    <label class="option"><span>关闭窗口后保留托盘图标</span>
-    <input id="retainTray" type="checkbox" role="switch" disabled></label>
-    <div class="option memoryChoice" id="exitOption">
-      <label for="exitModeTrigger">退出 FocusTrace 时</label>
-      <select id="exitMode" aria-label="退出 FocusTrace 时" hidden disabled>
-        <option value="ask">每次询问</option>
-        <option value="keep">继续记录</option>
-        <option value="stop">停止记录</option>
-        <option value="linked">随应用启停</option>
-      </select>
-      <small id="exitHint" hidden></small>
-    </div>
-    <div class="option memoryChoice">
-      <label for="trayMemoryTrigger">快速重开</label>
-      <select id="trayMemory" aria-label="快速重开" hidden disabled>
-        <option value="low">不保留</option><option value="balanced" selected>保留 1 分钟</option>
-        <option value="fast">保留 5 分钟</option>
-      </select>
-      <small id="memoryHint"></small>
-    </div>
-    <label class="option"><span>省内存模式<small id="saverHint"></small></span>
-      <input id="memorySaver" type="checkbox" role="switch" disabled></label>`;
+  panel.innerHTML = `
+    <fieldset class="recordModes" aria-label="启动模式">
+      <label><input type="radio" name="recordMode" value="background" disabled>
+        <span><strong>仅后台记录</strong><em>推荐</em><small>登录时只启动 ActivityWatch。关闭窗口即退出 FocusTrace，记录继续，下次打开自动补齐。</small></span></label>
+      <label><input type="radio" name="recordMode" value="linked" disabled>
+        <span><strong>随应用启停</strong><small>登录时不启动。打开 FocusTrace 开始记录，关闭窗口收至托盘，从托盘退出时停止。</small></span></label>
+      <label><input type="radio" name="recordMode" value="login" disabled>
+        <span><strong>开机启动 FocusTrace</strong><small>登录时静默启动并同步，仅显示 FocusTrace 托盘。可随时速览，退出即停止记录。</small></span></label>
+    </fieldset>
+    <div class="option recordAction"><div><span id="recordTitle">本机记录</span>
+      <small id="recordNote" role="status"></small></div>
+      <button type="button" class="settingAction" id="toggleRecording" disabled>停止记录</button></div>
+    <p class="settingNote" id="recordError" role="alert" hidden></p>`;
   $('#runtimeSettings').prepend(panel);
-  const retain = $('#retainTray'), memory = $('#trayMemory');
-  const saver = $('#memorySaver'), exitMode = $('#exitMode');
-  $('#exitOption').hidden = !api.prototype;
-  const login = document.createElement('div');
-  login.className = 'option';
-  login.innerHTML = `<div><label for="desktopStartup" title="登录后只显示托盘图标">登录 Windows 后启动 FocusTrace</label>
-    <small id="loginHint" role="status">正在读取启动项…</small></div>
-    <div class="loginControls">
-      <button type="button" class="settingAction" id="retryLogin" hidden>重试</button>
-      <input id="desktopStartup" type="checkbox" role="switch" aria-describedby="loginHint" hidden disabled>
-    </div>`;
-  panel.after(login);
-  const startup = $('#desktopStartup'), retry = $('#retryLogin'), hint = $('#loginHint');
-  let checkingLogin = false, knownLogin, retryValue;
-  async function inspect(value) {
-    const result = await api.startup(value);
-    if (!result.ok || typeof result.data?.enabled !== 'boolean') throw Error('startup');
-    return result.data.enabled;
+  const fields = panel.querySelector('fieldset'), toggle = $('#toggleRecording'), warning = $('#recordError');
+  let state, busy = false;
+  function show(p) {
+    if (!p) return;
+    state = p;
+    for (const radio of fields.elements) {
+      radio.checked = radio.value === p.mode;
+      radio.disabled = busy;
+    }
+    root.dataset.recording = p.mode;
+    toggle.textContent = p.stopped ? '恢复记录' : '停止记录';
+    toggle.disabled = busy || !p.authorized || p.external;
+    $('#recordTitle').textContent = p.external ? '独立采集正在运行' : p.stopped ? '记录已停止' : '本机记录';
+    $('#recordNote').textContent = busy ? '正在切换，请稍候…' : p.external ?
+      '当前使用独立运行的 ActivityWatch。请从它的菜单停止，再重新打开 FocusTrace。' :
+      !p.authorized ? '请先在「同步」中授予读取权限。' :
+      p.stopped ? '已停用自动启动，恢复后按所选模式记录。' : '暂停同步只暂停导入。停止记录会一并关闭自动启动。';
   }
-  async function setLogin(value) {
-    if (checkingLogin) return;
-    const writing = value !== undefined;
-    checkingLogin = true;
-    startup.disabled = retry.disabled = true;
-    startup.checked = !!knownLogin;
-    hint.textContent = writing ? '正在保存启动设置…' : '正在读取启动项…';
+  async function select(action) {
+    if (busy) return;
+    busy = true;
+    warning.hidden = true;
+    fields.disabled = toggle.disabled = true;
+    if (action) $('#recordNote').textContent='正在切换，请稍候…';
     try {
-      // 桌面端写入后回读系统启动项。回执丢失时再查询一次，不自动重复写入。
-      try { knownLogin = await inspect(value); }
-      catch (error) {
-        if (!writing) throw error;
-        knownLogin = await inspect();
-      }
-      if (writing && knownLogin !== value) throw Error('startup');
-      retry.hidden = true;
-      hint.textContent = '';
+      const result = await api.recording(action);
+      if (!result.ok) throw Error();
+      state = result.data;
+      if (action) window.dispatchEvent(new Event('timetrace-sync'));
     } catch {
-      retryValue = value;
-      retry.hidden = false;
-      hint.textContent = (writing ? '未能确认保存结果。' : '无法读取启动项。') +
-        (knownLogin === undefined ? '请重试。' : '上次确认' + (knownLogin ? '已开启。' : '已关闭。'));
+      warning.textContent = '操作未完成。请检查记录组件和 Windows 任务计划程序后重试。';
+      warning.hidden = false;
     } finally {
-      startup.checked = !!knownLogin;
-      startup.hidden = startup.disabled = knownLogin === undefined;
-      retry.disabled = false;
-      checkingLogin = false;
+      busy = fields.disabled = false;
+      show(state);
     }
   }
-  startup.onchange = () => setLogin(startup.checked);
-  retry.onclick = () => setLogin(retryValue);
-  if (api.prototype) {
-    // 独立原型不接管 Windows 启动项，所有界面沿用硬件加速；安装版只接管登录启动。
-    if (!api.installed) login.hidden = true;
-    saver.closest('label').hidden = memory.closest('.memoryChoice').hidden = true;
+  fields.onchange = e=>select(e.target.value);
+  toggle.onclick = ()=>select(state.stopped?'resume':'stop');
+  document.querySelector('.settingsPages').addEventListener('click',e=>{
+    if (e.target.closest('#backgroundTab')) select();
+  });
+  select();
+  function publish() {
+    const {view,theme,motion,skin,font} = root.dataset;
+    api.update({view,theme,motion,skin,font,system:root.dataset.scheme==='system',estimates:estimateSwitch.checked});
   }
-  if (!login.hidden) {
-    // 窗口可能长驻，用户也可以从 Windows 任务管理器调整启动项。
-    document.querySelector('.settingsPages').addEventListener('click', e => {
-      if (e.target.closest('#backgroundTab')) setLogin();
-    });
-  }
-  const root = document.documentElement;
-  let linked = false;
-  function reflect() {
-    retain.title = retain.checked ? '单击看速览，双击打开主窗口' : '关闭窗口即退出 FocusTrace';
-    memory.disabled = retain.disabled || !retain.checked;
-    pickers.sync(memory);
-    pickers.sync(exitMode);
-    const hint = $('#exitHint');
-    hint.textContent = linked && exitMode.value !== 'linked' ? '本次退出会停止记录，新选项下次打开时生效。' : '';
-    $('#exitModeTrigger').title = exitMode.value === 'linked'
-      ? 'ActivityWatch 随 FocusTrace 启停，退出即停止记录'
-      : exitMode.value === 'stop' ? '下次打开时自动恢复记录' : '';
-    hint.hidden = !hint.textContent;
-    $('#trayMemoryTrigger').setAttribute('aria-describedby','memoryHint');
-    $('#memoryHint').textContent = !retain.checked ? '保留图标后才能使用快速重开。'
-      : '';
-  }
-  reflect();
-  let seq = 0;
-  async function publish(write = false) {
-    const token = ++seq;
-    const { view, theme, motion, skin, font } = root.dataset;
-    const result = await api.update({ view, theme, motion, skin, font, system: root.dataset.scheme === 'system',
-      estimates: estimateSwitch.checked, ...(write ? { exitMode:exitMode.value, retain:retain.checked, memory:memory.value, saver:saver.checked } : {}) });
-    if (seq !== token || !result.ok) return;
-    retain.disabled = false;
-    retain.checked = result.data.retain;
-    linked = result.data.linked;
-    exitMode.disabled = false;
-    exitMode.value = result.data.exitMode || 'ask';
-    memory.value = result.data.memory;
-    saver.disabled = false;
-    saver.checked = result.data.saver;
-    $('#saverHint').textContent = result.data.restart
-      ? '从托盘退出再打开 FocusTrace，设置就会生效。'
-      : '';
-    reflect();
-  }
-  panel.onchange = () => { reflect(); publish(true); };
-  new MutationObserver(() => publish()).observe(root, { attributes:true,
+  new MutationObserver(publish).observe(root, { attributes:true,
     attributeFilter:['data-source','data-view','data-theme','data-scheme','data-skin','data-font','data-motion'] });
-  estimateSwitch.addEventListener('change', () => publish());
+  estimateSwitch.addEventListener('change',publish);
   const stop = api.listen(({page,key,...at}) => {
-    if (page === 'moving' || page === 'settled') {
+    if (page === 'back') { if (sheet.open) $('#closeSettings').click(); }
+    else if (page === 'moving' || page === 'settled') {
       setWindowMoving(page === 'moving');
     } else if (page === 'settings') {
+      window.focusBrand?.finish();
       for (const d of document.querySelectorAll('dialog[open]')) d.close();
       $('#settingsButton').click();
       $('#backgroundTab').click();

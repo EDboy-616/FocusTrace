@@ -15,7 +15,7 @@ async function measure(label) {
   const result = execFileSync('pwsh', ['-NoProfile','-Command',`
     $ids = @(${pids.join(',')})
     $samples = 1..8 | ForEach-Object {
-      $list = Get-CimInstance -ClassName Win32_PerfRawData_PerfProc_Process -Filter "Name LIKE 'aw-%' OR Name LIKE 'TimeTrace%'"
+      $list = Get-CimInstance -ClassName Win32_PerfRawData_PerfProc_Process -Filter "Name LIKE 'aw-%' OR Name LIKE 'FocusTrace%'"
       $ws = ($list | Where-Object { $_.IDProcess -in $ids } | Measure-Object -Property WorkingSetPrivate -Sum).Sum
       $aw = ($list | Where-Object { $_.Name -like 'aw-*' } | Measure-Object -Property WorkingSetPrivate -Sum).Sum
       [pscustomobject]@{ws=$ws / 1MB;aw=$aw / 1MB}
@@ -122,9 +122,8 @@ try {
   await fromQuick();
   assert.deepEqual(await windows(),[{id:mainId,visible:true,quick:false}]);
   await menu(5);
-  await page.waitForSelector('#retainTray');
-  await page.click('#trayMemoryTrigger');
-  await page.locator('#trayMemoryTriggerPanel [role=option]').nth(0).click();
+  await page.waitForSelector('#backgroundSettings');
+  await page.evaluate(()=>timeTrace.desktop.update({view:document.documentElement.dataset.view,theme:'light',motion:'normal',skin:'auto',font:'normal',estimates:false,retain:true,memory:'low'}));
   await wait(150);
   await page.click('#closeSettings');
   await a.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].close());
@@ -174,8 +173,7 @@ try {
   console.log('重建后应用定位通过');
   if(stress) {
     await menu(5);
-    await page.click('#trayMemoryTrigger');
-    await page.locator('#trayMemoryTriggerPanel [role=option]').nth(1).click();
+    await page.evaluate(()=>timeTrace.desktop.update({view:document.documentElement.dataset.view,theme:'light',motion:'normal',skin:'auto',font:'normal',estimates:false,retain:true,memory:'balanced'}));
     await wait(180);
     await page.click('#closeSettings');
     await a.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].close());

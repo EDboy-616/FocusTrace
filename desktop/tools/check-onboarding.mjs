@@ -1,4 +1,4 @@
-// 干净配置（尚无 events.db）首次打开：示例模式 → 切到本机记录 → 开启自动/后台同步 → 首次同步。
+// 净机默认使用本机记录，授权后同步；无示例入口。
 // 只用隔离 QA 目录和回环模拟 ActivityWatch，不接触正式数据、登录项或真实 AW。
 import assert from 'node:assert/strict';
 import { _electron } from 'playwright';
@@ -64,33 +64,27 @@ try {
   const p = await app.firstWindow({ timeout: 8000 });
   p.setDefaultTimeout(8000);
   p.on('pageerror', error => console.error(error));
-  await p.waitForSelector('#screen .big');
+  await p.waitForSelector('#screen');
   await p.waitForSelector('#aboutTab', { state: 'attached' });
   assert.equal(await p.evaluate(() => timeTrace.mode), 'local');
-  assert.equal(await p.evaluate(() => sample), true);
-  assert.equal(await p.textContent('#sourceLabel'), '示例数据');
-  assert.equal(JSON.parse(readFileSync(join(profile, 'tray.json'), 'utf8')).sample, true);
-  assert.equal(existsSync(join(profile, 'data', 'events.db')), false);
-
+  assert.equal(await p.evaluate(() => sample), false);
+  assert.equal(await p.locator('#sourceTrigger').count(),0);
+  await p.waitForSelector('#ft-stage:not([hidden])');
   await p.waitForSelector('#ftGuide:popover-open');
-  assert.match(await p.textContent('#guideTitle'),/示例/);
+  assert.match(await p.textContent('#guideTitle'),/今天/);
   await p.click('#ftGuide button:last-child');
   assert.match(await p.textContent('#guideTitle'),/同步/);
   await p.click('#ftGuide button:last-child');
   await p.reload();
-  await p.waitForSelector('#screen .big');
+  await p.waitForSelector('#screen');
   await p.waitForTimeout(250);
   assert.equal(await p.locator('#ftGuide').count(),0);
-  assert.equal(existsSync(join(profile,'data/events.db')),false);
+  assert.ok(await p.isHidden('#ft-stage'));
+  assert.equal(await p.evaluate(()=>sample),false);
   await p.click('#sourceLabel');
   await p.waitForSelector('#settings[open]');
   await p.waitForSelector('#runtimeSettings');
   await p.waitForSelector('#awOptions');
-  await p.click('#sourceTrigger');
-  await p.waitForSelector('#sourceTriggerPanel [role=option]');
-  assert.deepEqual(await p.locator('#sourceTriggerPanel [role=option]').allTextContents(), ['本机记录', '示例数据']);
-  await p.click('#sourceTriggerPanel [role=option]:first-child');
-  await p.waitForFunction(() => sample === false);
   await p.waitForFunction(()=>document.querySelector('#serviceState').textContent==='未授权');
   await p.click('#syncNow');
   await p.click('.awConfirm button:last-child');
@@ -107,6 +101,9 @@ try {
   if (!(await automatic.isChecked())) await automatic.click();
   await p.click('[data-minutes="1"]');
   await p.click('#backgroundTab');
+  await p.waitForSelector('[name=recordMode][value=background]:checked:enabled');
+  assert.ok(await p.isHidden('#powerSection'));
+  await p.click('[name=recordMode][value=login]');
   await p.waitForSelector('#background:enabled');
   const background = p.locator('#background');
   if (!(await background.isChecked())) await background.click();

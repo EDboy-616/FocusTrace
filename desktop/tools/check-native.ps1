@@ -11,9 +11,11 @@ $id = [guid]::NewGuid().ToString('N')
 $directory = Join-Path $env:LOCALAPPDATA "TimeTrace-QA-$id"
 $log = Join-Path $directory 'native.jsonl'
 $class = "TimeTrace.Resident.041.$id"
-$relative = if ($env:TIMETRACE_STAGE -eq '1') { '../dist/candidate/v0.8.6/TimeTrace.exe' } else { '../dist/v0.8.6/TimeTrace.exe' }
+$version = (Get-Content -Raw -LiteralPath "$PSScriptRoot/../package.json" | ConvertFrom-Json).version
+$output = if ($env:TIMETRACE_STAGE -eq '1') { '../dist/candidate' } else { '../dist' }
+$relative = "$output/v$version/FocusTrace.exe"
 $program = (Resolve-Path (Join-Path $PSScriptRoot $relative)).Path
-$ui = (Resolve-Path (Join-Path (Split-Path $program) 'win-unpacked/TimeTrace.exe')).Path
+$ui = (Resolve-Path (Join-Path (Split-Path $program) 'win-unpacked/FocusTrace.exe')).Path
 $events = [Collections.Generic.List[object]]::new()
 $hwnd = [IntPtr]::Zero
 $resident = $null
@@ -39,11 +41,11 @@ $launch = @{
     WindowStyle = 'Hidden'
     PassThru = $true
 }
-if (!('TimeTraceNativeTest' -as [type])) {
+if (!('FocusTraceNativeTest' -as [type])) {
     Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
-public static class TimeTraceNativeTest {
+public static class FocusTraceNativeTest {
     [DllImport("user32.dll", CharSet=CharSet.Unicode, ExactSpelling=true)]
     public static extern IntPtr FindWindowW(string name, string title);
     [DllImport("user32.dll")]
@@ -56,10 +58,10 @@ public static class TimeTraceNativeTest {
 
 function Test-ResidentWindow {
     if (!$resident -or $resident.HasExited) { return $false }
-    $window = [TimeTraceNativeTest]::FindWindowW($class, $class)
+    $window = [FocusTraceNativeTest]::FindWindowW($class, $class)
     if ($window -eq [IntPtr]::Zero) { return $false }
     [uint32]$owner = 0
-    [void][TimeTraceNativeTest]::GetWindowThreadProcessId($window, [ref]$owner)
+    [void][FocusTraceNativeTest]::GetWindowThreadProcessId($window, [ref]$owner)
     if ($owner -ne $resident.Id) { throw '无法确认 QA 窗口所属进程' }
     $script:hwnd = $window
     return $true
@@ -68,7 +70,7 @@ function Test-ResidentWindow {
 function Send-ResidentMessage([int]$Key, [int]$Mouse = 0) {
     if (!(Test-ResidentWindow)) { throw 'QA 托盘未运行' }
     $message = if ($Mouse) { 0x8000 + 39 } else { 0x8000 + 41 }
-    if (![TimeTraceNativeTest]::PostMessageW($hwnd, $message, [UIntPtr]$Key, [IntPtr]$Mouse)) {
+    if (![FocusTraceNativeTest]::PostMessageW($hwnd, $message, [UIntPtr]$Key, [IntPtr]$Mouse)) {
         throw '托盘消息未送达'
     }
 }
@@ -135,6 +137,11 @@ function Test-ResidentSmoke {
     [void](Wait-ResidentEvent 'main' 0)
     [void](Invoke-ResidentAction 6 'settings')
     if ($events.event -contains 'quick') { throw '双击时意外显示速览' }
+    # First close dismisses the modal only. The same UI must remain available.
+    Send-ResidentMessage 4
+    Start-Sleep -Milliseconds 550
+    Read-ResidentEvents
+    if ($events.event -contains 'closed-main') { throw '设置打开时误关主窗口' }
     Close-ResidentWindow -Main -Cold
     Write-Host '双击直接进入主窗口、打开设置及完整回收通过'
 
@@ -197,7 +204,7 @@ function Measure-ResidentWindows([string]$Label, [int]$Count, [switch]$Cold, [sw
 function Assert-UiReleased {
     # 界面父 PID 消失后，另外核对之前记录的图形和辅助进程。
     $uiIds = @($events | ForEach-Object { $_.pid; $_.processes } | Where-Object { $_ })
-    $alive = Get-CimInstance Win32_Process -Filter "Name='TimeTrace.exe' OR Name='WindowsIcons.exe'" |
+    $alive = Get-CimInstance Win32_Process -Filter "Name='FocusTrace.exe' OR Name='WindowsIcons.exe'" |
         Where-Object { ($_.ProcessId -in $uiIds -or $_.ParentProcessId -in $uiIds) -and
             $_.ExecutablePath -in @($ui,(Join-Path (Split-Path $ui) 'resources/WindowsIcons.exe')) }
     if ($alive) { throw '仍有界面、图形、数据或辅助进程未退出' }

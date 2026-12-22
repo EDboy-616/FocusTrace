@@ -20,6 +20,7 @@
     <link rel="stylesheet" href="workspace.css" />
     <link rel="stylesheet" href="pickers.css" />
     <link rel="stylesheet" href="runtime.css" />
+    <script defer src="app-names.js"></script>
     <script defer src="sample.js"></script>
     <script defer src="comparison.js"></script>
     <script defer src="overview-deltas.js"></script>
@@ -225,9 +226,7 @@
         <h2 id="settingsTitle" tabindex="-1" autofocus>外观与数据</h2>
         <button id="resetSettings" type="button">重置外观</button>
         <button id="reloadService" type="button" hidden>刷新状态</button>
-        <button type="button" aria-label="关闭设置" title="关闭设置 (Esc)" id="closeSettings">
-          <svg class="uiIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
-        </button>
+        <button type="button" aria-label="返回" title="返回 (Esc)" id="closeSettings">返回</button>
       </div>
       <div class="settingsPages" role="group" aria-label="设置分类">
         <button id="appearanceTab" aria-pressed="true" aria-controls="displaySettings">外观与数据</button>

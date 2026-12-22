@@ -1,7 +1,7 @@
 const { ipcMain } = require('electron');
 const { entry, asset } = require('../main/assets.cjs');
 
-module.exports = function register(contract, current, openMain, data, tray, startup, preferences) {
+module.exports = function register(contract, current, openMain, data, tray, preferences) {
   const page = asset(entry);
   function sender({ sender, senderFrame: frame }) {
     const win = current();
@@ -12,10 +12,16 @@ module.exports = function register(contract, current, openMain, data, tray, star
     const win = sender(event);
     if (!win || typeof dark !== 'boolean') return;
     win.setBackgroundColor(dark ? '#101318' : '#f7f9f7');
-    win.setTitleBarOverlay({ color: '#00000000', symbolColor: dark ? '#eef2f7' : '#22312b', height: 56 });
   });
-  ipcMain.handle('window.startup', (event,value) =>
-    tray && sender(event) ? startup(value) : contract.error('FORBIDDEN'));
+  ipcMain.on('window.caption',(event,action)=>{
+    const win=sender(event);
+    if (!win) return;
+    if (action==='settings' || action==='back') { win.settingsOpen=action==='settings'; return; }
+    if (win.settingsOpen) return;
+    if (action==='close') win.close();
+    if (action==='minimize') win.minimize();
+    if (action==='maximize') win.isMaximized() ? win.unmaximize() : win.maximize();
+  });
   const demo = event => new URL(event.senderFrame.url).searchParams.has('demo');
   ipcMain.handle('window.desktop', (event, prefs) =>
     tray && sender(event) ? tray.settings(prefs, demo(event)) : contract.error('FORBIDDEN'));
@@ -33,6 +39,8 @@ module.exports = function register(contract, current, openMain, data, tray, star
       }
     });
   }
+  handle('window.recording',(_win,_sample,action)=>tray && [undefined,'background','linked','login','stop','resume','acknowledge'].includes(action)
+    ? tray.mode(action) : contract.error('INVALID_ARGUMENT'));
   handle('window.preferences', (win, sample, action, arg) => tray
     ? preferences(win, action, arg, sample || tray.demo()) : contract.error('FORBIDDEN'));
   for (const method of contract.methods) {

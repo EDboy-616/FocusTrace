@@ -29,7 +29,7 @@ function readSummary(profile, timeZone, estimates, last, now = Date.now()) {
     if (entry.version !== 1 || entry.source !== 'local' || entry.timeZone !== timeZone ||
         !Number.isSafeInteger(entry.created) || entry.created > now || now-entry.created >= ttl) return null;
     const value = project(entry.value);
-    if (!value || value.estimates !== estimates || value.through !== last.at ||
+    if (!value || [...value.top,...value.periods].some(a=>/^(timetrace|时迹)$/i.test(a.name)) || value.estimates !== estimates || value.through !== last.at ||
         value.date !== new Intl.DateTimeFormat('sv-SE',{timeZone}).format(now)) return null;
     return {created: entry.created, data:{...value, offline:last.ok === false, pending:!!last.pending}};
   } catch { return null; }

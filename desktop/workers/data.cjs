@@ -3,7 +3,7 @@ const { lstatSync } = require('node:fs');
 const { pathToFileURL } = require('node:url');
 const { acquireWriter } = require('./storage.cjs');
 const { createBackup, listBackups, verifyBackup, restoreBackup, cleanInterruptedRestore } = require('./protect.cjs');
-const {access,guardedRead} = require('./access.cjs');
+const {access,guardedRead,initialSince} = require('./access.cjs');
 const [root, profile, helper, config] = process.argv.slice(2);
 const { ok, error, encodeDay } = require(join(root, 'shared/contracts/v1.cjs'));
 const port = process.parentPort;
@@ -100,7 +100,7 @@ async function start() {
         const controller = new AbortController();
         const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(60000)]);
         const channels = {};
-        active = { controller, read: guardedRead(source, valid, signal, channels) };
+        active = { controller, read: guardedRead(source, valid, signal, channels,initialSince(config,db)) };
         let result;
         try { result = await service.sync({ warmIcons: !args.silent }); }
         finally { active = null; }

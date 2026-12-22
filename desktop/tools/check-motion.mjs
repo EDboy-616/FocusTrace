@@ -80,14 +80,14 @@ try {
         box.bottom >= innerHeight - 1 && getComputedStyle(sheet,'::backdrop').backdropFilter.includes('blur');
     }));
     await click('#backgroundTab');
-    await page.waitForSelector('#desktopStartup:enabled');
-    await click('#desktopStartup');
-    await page.waitForSelector('#desktopStartup:checked:enabled');
-    await click('#desktopStartup');
-    await page.waitForSelector('#desktopStartup:not(:checked):enabled');
+    await page.waitForSelector('.recordModes');
+    assert.equal(await page.locator('.recordModes input[type=radio]').count(),3);
+    assert.ok(await page.isHidden('#caption'));
+    assert.match(await page.textContent('#closeSettings'),/返回/);
     await page.keyboard.press('Escape');
+    await page.waitForSelector('#caption');
     await page.waitForSelector('#screen .big');
-    console.log(view, 'calendar, rapid navigation, four pages, local controls, settings and simulated login passed');
+    console.log(view, 'calendar, rapid navigation, four pages, local controls, settings and return passed');
   }
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.waitForSelector('html[data-motion=reduce]');

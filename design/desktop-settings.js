@@ -44,14 +44,12 @@
   $('#displaySettings').insertAdjacentHTML('beforeend',`
     <div class="option"><span>窗口位置与大小<small id="windowHint" role="status"></small></span>
     <button class="settingAction" id="resetWindow">重置窗口</button></div>`);
-  const startup = $('#desktopStartup').closest('.option');
   const background = $('#backgroundSettings');
-  background.innerHTML = `<div class="serviceGroup"><h3>启动与退出</h3></div>
+  background.innerHTML = `<div class="serviceGroup"><h3>启动模式</h3></div>
     <div id="powerSection"><div class="serviceGroup"><h3>同步策略</h3></div>
     <p class="settingNote" id="powerHint"></p><div id="backgroundOptions" hidden></div>
     <div class="serviceMessage" role="status" id="powerMessage"></div></div>`;
-  $('#powerSection').before(startup,$('.traySettings'));
-  if (api.prototype) $('.traySettings .serviceGroup').remove();
+  $('#powerSection').before($('.traySettings'));
   for (const id of ['#background','#desktopBattery']) if ($(id)) $('#backgroundOptions').append($(id).closest('label'));
   $('#privacySettings').innerHTML = `
     <div class="serviceGroup"><h3>本机存储</h3><span id="dbSize"></span></div>
@@ -75,7 +73,7 @@
     <div class="option"><span>版本更新</span>
       <button class="settingAction" id="updates">查看发布页 ↗</button></div>
     <section><div class="serviceGroup"><h3>开源许可与组件</h3></div>
-      <p class="settingNote">FocusTrace · MIT · © 2026 EDboy-616<br>ActivityWatch 0.14.4 · MPL 2.0</p>
+      <p class="settingNote">FocusTrace · MIT · © 2026 EDboy-616<br>ActivityWatch 0.14.5 · MPL 2.0</p>
     </section>
     <section><div class="serviceGroup"><h3>诊断信息</h3></div>
       <div class="option"><span><small id="diagnostics"></small></span>
@@ -180,7 +178,7 @@
     await loadBackups();
   }
   $('#privacyTab').onclick = storage;
-  $('#source').addEventListener('change', () => {
+  $('#source')?.addEventListener('change', () => {
     if (sample || !$('#privacySettings').hidden) storage();
   });
   $('#aboutTab').onclick = async () => {

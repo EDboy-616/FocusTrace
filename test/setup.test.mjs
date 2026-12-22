@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { mkdtempSync, mkdirSync, readFileSync, existsSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const require = createRequire(import.meta.url);
-const { validateLegacyTask, takeoverLegacyTask, settingsEnabled } = require('../desktop/workers/setup.cjs');
+const { setup, validateLegacyTask, takeoverLegacyTask, settingsEnabled } = require('../desktop/workers/setup.cjs');
 
 const identity = { name: 'REDMIBOOK-WORK\\WORK', sid: 'S-1-5-21-100-500', user: 'WORK' };
 
@@ -178,4 +178,24 @@ test('切换失败时保留已有登录项，无法核实原状态时不修改�
     if (unreadable) assert.equal(result.conflict, 'login-item');
     else assert.equal(result.error, '无法停用');
   }
+});
+
+test('升级完整迁移旧档案、修正入口并保留授权和备份，已有新档案时不覆盖', async t => {
+  const root = mkdtempSync(join(tmpdir(),'ft-rename-'));
+  t.after(()=>rmSync(root,{recursive:true,force:true}));
+  const old = join(root,'TimeTrace'), profile = join(root,'FocusTrace');
+  const opts = { profile, legacy:join(root,'prototype'), installExe:join(root,'Programs','FocusTrace.exe'), deps:{platform:'test'} };
+  mkdirSync(join(old,'config'),{recursive:true});
+  mkdirSync(join(old,'backups'));
+  writeFileSync(join(old,'config','setup.json'),JSON.stringify({version:1,installExe:'old'}));
+  writeFileSync(join(old,'config','access.json'),'false');
+  writeFileSync(join(old,'backups','existing'),'backup');
+  assert.equal((await setup(opts)).installExe,opts.installExe);
+  assert.equal(existsSync(old),false);
+  assert.equal(readFileSync(join(profile,'backups','existing'),'utf8'),'backup');
+  mkdirSync(join(old,'config'),{recursive:true});
+  writeFileSync(join(old,'config','access.json'),'true');
+  await setup(opts);
+  assert.equal(readFileSync(join(profile,'config','access.json'),'utf8'),'false');
+  assert.equal(readFileSync(join(old,'config','access.json'),'utf8'),'true');
 });
