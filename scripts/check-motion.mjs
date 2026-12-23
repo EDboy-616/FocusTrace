@@ -45,9 +45,9 @@ async function palette() {
           }[view]();
           return {
             view, skin, theme, chart, accent: rgb('--accent'), primary: rgb('--c0'),
-            canvas: css('body').backgroundColor, ink: rgb('--ink'), focus: css('#identity .word path').stroke,
-            stage: css('#ft-figure .sign path').stroke, intro: rgb('--accent'),
-            marks: [css('#identity .sign path').stroke, css('#identity .sign circle').fill,
+            canvas: css('body').backgroundColor, ink: rgb('--ink'), focus: css('#identity .word path').fill,
+            stage: css('#ft-figure .sign path').fill, intro: rgb('--accent'),
+            marks: [css('#identity .sign path').fill, css('#ft-figure .sign').color,
               css('#pages [aria-current]').color, css('#analyze').color, css('#themeToggle').color],
           };
         });

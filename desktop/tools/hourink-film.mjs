@@ -22,7 +22,7 @@ await page.evaluate(async sources=>{
   for(const [k,src] of Object.entries(sources)){
     const im=new Image();im.src=src;await im.decode();img[k]=im;
   }
-  const ink='#122F39',paper='#F1F7F3',teal='#00796F',mint='#71F2C5';
+  const ink='#102A25',paper='#F1F7F3',teal='#006B59',mint='#83DFBB';
   const clamp=x=>Math.max(0,Math.min(x,1)),ease=x=>1-(1-clamp(x))**4;
   const label=(s,x,y,size,weight,color,align='left')=>{
     ctx.font=weight+' '+size+'px "Segoe UI","Microsoft YaHei UI",sans-serif';
@@ -47,14 +47,12 @@ await page.evaluate(async sources=>{
     ctx.rotate(t*.37+.64);ctx.globalAlpha=alpha;
     box(-10,-r-8,20,20,10,color);ctx.restore();
   }
-  function pen(x,y,w,t,c){
-    ctx.save();ctx.translate(x,y);ctx.scale(w/100,w/100);ctx.strokeStyle=c;ctx.lineWidth=17;ctx.lineCap='round';
-    ['M34 17L18 83','M12 59C31 59 46 43 75 43','M75 43L65 83'].forEach((s,i)=>{
-      const p=ease((t-i*.145)/.44);
-      if(!p)return;
-      ctx.setLineDash([p*76,130]);ctx.stroke(new Path2D(s));
-    });
-    ctx.fillStyle=c;ctx.beginPath();ctx.arc(82,15,10*ease((t-.46)/.28),0,2*Math.PI);ctx.fill();ctx.restore();
+  function hourglass(x,y,w,t,end){
+    const im=img[end?'dark':'light'],a=ease(t/.69);
+    const side=w*(.88+.12*a);
+    ctx.save();ctx.globalAlpha=a;
+    ctx.drawImage(im,0,0,im.height,im.height,x+(w-side)/2,y,side,side);
+    ctx.restore();
   }
   const copy={
     d:['日轮','时间花在哪？','4 小时 36 分','色块越大，用时越长。','#1558D4','#EEF4FF'],
@@ -79,7 +77,7 @@ await page.evaluate(async sources=>{
       const size=tall?162:185;
       const x=(W-size*4.31)/2,y=H/2-size*.79;
       const a=ease((u-.5)/.55);
-      pen(x+(1-a)*size*1.66,y,size,u*1.33,fg);
+      hourglass(x+(1-a)*size*1.66,y,size,u*1.33,end);
       ctx.save();ctx.beginPath();ctx.rect(x+size*1.1,y,size*3.3*ease((u-.71)/.64),size);ctx.clip();
       art(end?'dark':'light',x,y,size*4.31);ctx.restore();
       ctx.save();ctx.globalAlpha=ease((u-.92)/.46);

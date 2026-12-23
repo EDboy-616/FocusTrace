@@ -61,23 +61,25 @@ window.focusBrand = (() => {
     a.onfinish = () => { holder.style.visibility = 'hidden'; stop(holder); };
   }
 
-  // The same rise, cross-stroke and ink dot at every scale.
+  // The two contours have the same commands throughout. Open the negative space
+  // from the neck of the glass down, then let the droplet settle at the base.
   function write(mark, speed = 1) {
-    const dot = mark.querySelector('circle');
-    mark.querySelectorAll('path').forEach((path, i) => {
-      const l = path.getTotalLength() + 18;
-      path.style.strokeDasharray = l+' '+l;
-      play(path, [{strokeDashoffset:l}, {strokeDashoffset:0}], 320*speed, [40,185,343][i]*speed, ease);
-    });
-    play(dot, [{opacity:0, transform:'translateY(-21px) scale(.3)'},
-      {opacity:1, transform:'translateY(1px) scale(1.13)',offset:.7},
-      {opacity:1, transform:'none'}],300*speed,435*speed);
+    const path = mark.querySelector('path');
+    const shape = path.getAttribute('d');
+    const outline = shape.slice(0, shape.lastIndexOf('M'));
+    const d = value => 'path("' + value + '")';
+    play(path, [
+      { d: d(outline + 'M50 49C49 50 49 50 49 51C49 52 49 52 50 52C51 52 51 52 51 51C51 50 51 50 50 49Z') },
+      { d: d(outline + 'M50 44C46 56 37 66 37 74C37 82 43 87 50 87C57 87 63 82 63 74C63 66 54 56 50 44Z'), offset: .72 },
+      { d: d(shape) },
+    ], 460*speed, 160*speed, flight);
+    play(path, [{opacity:0, transform:'translateY(-5px) scale(.88)'}, {opacity:1, transform:'none'}], 340*speed);
   }
   function stroke(at, mode) {
     if (!active() || !at || !stage.hidden) return;
     stop(at);
     if (mode === 'page') {
-      play(at.querySelector('circle'), {transform:['none','translateY(-12px)','none']},280);
+      play(at.querySelector('path'), {transform:['none','translateY(4px) scaleY(.91)','none']},260);
     } else write(at,.54);
   }
   function dial() {
@@ -170,7 +172,7 @@ window.focusBrand = (() => {
     }
   }).observe(root, { attributes: true, attributeFilter: ['data-view', 'data-motion', 'data-page'] });
 
-  // 手动同步：点击设置面板里的按钮后，图标随真实同步旋转、回执，并让标题栏的 墨点 轻点一下。
+  // 手动同步：点击设置面板里的按钮后，图标随真实同步旋转、回执，并重播标题栏里的落墨动效。
   // 只响应按钮操作，自动同步、后台同步和唤醒补查保持安静。
   const syncButton = $('#syncNow');
   const syncIcon = syncButton?.querySelector('svg');
@@ -210,7 +212,7 @@ window.focusBrand = (() => {
     }
     syncTimer = setTimeout(resetSync, 1300);
   }
-  // 打开托盘速览时，从标题栏的 墨点 朝速览方向掠过一颗光点。
+  // 打开托盘速览时，向速览方向掠过一颗光点。
   function openQuick(at) {
     if (!active() || !stage.hidden || !symbol) return;
     let tx = innerWidth - 72, ty = innerHeight - 72;
