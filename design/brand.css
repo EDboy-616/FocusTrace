@@ -1,8 +1,8 @@
-/* HourInk · 沙漏、字标与表盘 */
+/* HourInk · 日出、字标与表盘 */
 :root { --trace: var(--accent); }
 html:has(#ft-stage:not([hidden])) { scrollbar-gutter: auto; }
 #identity {
-  position: relative; display: inline-flex; align-items: center; gap: 6px;
+  position: relative; display: inline-flex; align-items: center; gap: 4px;
   min-height: 38px; padding: 0 4px 0 0; border-radius: 10px; flex: none;
   color: var(--ink);
 }
@@ -29,7 +29,7 @@ html:has(#ft-stage:not([hidden])) { scrollbar-gutter: auto; }
 #ft-lockup { display: flex; align-items: center; justify-content: center; gap: clamp(8px, 1.2vw, 18px); }
 #ft-figure .sign { width: min(11vw, 16vh, 134px); }
 #ft-name { overflow: visible; }
-#ft-name .word { width: min(39vw, 57vh, 475px); height: auto; display: block; }
+#ft-name .word { width: min(36vw, 52vh, 437px); height: auto; display: block; }
 #ft-motto {
   font: 400 clamp(15px, 2.05vw, 28px)/1.4 'Segoe UI', sans-serif; letter-spacing: .24em; padding-left:.24em;
   color: var(--muted); margin: clamp(16px, 3.7vh, 44px) 0 0;

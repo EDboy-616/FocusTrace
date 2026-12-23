@@ -45,9 +45,9 @@ async function palette() {
           }[view]();
           return {
             view, skin, theme, chart, accent: rgb('--accent'), primary: rgb('--c0'),
-            canvas: css('body').backgroundColor, ink: rgb('--ink'), focus: css('#identity .word path').fill,
-            stage: css('#ft-figure .sign path').fill, intro: rgb('--accent'),
-            marks: [css('#identity .sign path').fill, css('#ft-figure .sign').color,
+            canvas: css('body').backgroundColor, ink: rgb('--ink'), focus: css('#identity .word path').fill, rim: css('#identity .sign .base').fill,
+            stage: css('#ft-figure .sign .band').fill, intro: rgb('--accent'),
+            marks: [css('#identity .sign .band').fill, css('#ft-figure .sign').color,
               css('#pages [aria-current]').color, css('#analyze').color, css('#themeToggle').color],
           };
         });
@@ -57,6 +57,7 @@ async function palette() {
         assert.deepEqual(selected, { skin, mode, ring: accent }, id);
         assert.ok(result.marks.every(color => color === accent), id);
         assert.equal(result.focus, result.ink, id);
+        assert.equal(result.rim, result.ink, id);
         assert.equal(result.stage, result.intro, id);
         if (view !== 'd' || mode === 'light') assert.equal(chart, 'ad'.includes(view) ? primary : accent, id);
         colors.set(id, { accent, chart, canvas });

@@ -23,13 +23,13 @@ try{
     window.stageTracks=()=>document.querySelector('#ft-stage').getAnimations({subtree:true});
     for(const a of window.stageTracks())a.pause();
     window.startTracks=window.stageTracks();
-    // Sample the actual contour, including the channel through the hourglass.
-    const path=document.querySelector('#ft-figure .sign path');
+    // Check the sunrise in the rendered opening.
+    const path=document.querySelector('#ft-figure .sign .sun');
     const shapes=[160,400,620].map(t=>{
       for(const a of startTracks)a.currentTime=t;
-      return getComputedStyle(path).d.split('Z')[1];
+      return getComputedStyle(path).transform;
     });
-    if(shapes.some(s=>!s) || new Set(shapes).size!==3)throw Error('Ink drop is static');
+    if(shapes.some(s=>!s) || new Set(shapes).size!==3)throw Error('Sun is static');
   });
   for(let j=0;j<51;j++){
     await p.evaluate(t=>{

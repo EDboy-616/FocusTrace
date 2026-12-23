@@ -61,25 +61,25 @@ window.focusBrand = (() => {
     a.onfinish = () => { holder.style.visibility = 'hidden'; stop(holder); };
   }
 
-  // The two contours have the same commands throughout. Open the negative space
-  // from the neck of the glass down, then let the droplet settle at the base.
+  // The strokes build up from the bottom and the sun rises out of the tide.
   function write(mark, speed = 1) {
-    const path = mark.querySelector('path');
-    const shape = path.getAttribute('d');
-    const outline = shape.slice(0, shape.lastIndexOf('M'));
-    const d = value => 'path("' + value + '")';
-    play(path, [
-      { d: d(outline + 'M50 49C49 50 49 50 49 51C49 52 49 52 50 52C51 52 51 52 51 51C51 50 51 50 50 49Z') },
-      { d: d(outline + 'M50 44C46 56 37 66 37 74C37 82 43 87 50 87C57 87 63 82 63 74C63 66 54 56 50 44Z'), offset: .72 },
-      { d: d(shape) },
-    ], 460*speed, 160*speed, flight);
-    play(path, [{opacity:0, transform:'translateY(-5px) scale(.88)'}, {opacity:1, transform:'none'}], 340*speed);
+    ['.base', '.band', '.tide'].forEach((part,i) => {
+      play(mark.querySelector(part), [
+        {opacity:0, clipPath:'inset(0 100% 0 0)', transform:'translateY(5px)'},
+        {opacity:1, clipPath:'inset(0 0% 0 0)', transform:'none'},
+      ], 440*speed, i*92*speed, 'cubic-bezier(.3,.64,.25,1)');
+    });
+    play(mark.querySelector('.sun'), [
+      {opacity:0, transform:'translate(-4px,20px) scale(.25)'},
+      {opacity:1, transform:'translateY(-1px) scale(1.02)',offset:.8},
+      {opacity:1, transform:'none'},
+    ],460*speed,245*speed);
   }
   function stroke(at, mode) {
     if (!active() || !at || !stage.hidden) return;
     stop(at);
     if (mode === 'page') {
-      play(at.querySelector('path'), {transform:['none','translateY(4px) scaleY(.91)','none']},260);
+      play(at.querySelector('.sun'), {transform:['none','translateY(-6px)','none']},290);
     } else write(at,.54);
   }
   function dial() {
@@ -89,7 +89,7 @@ window.focusBrand = (() => {
       const line = svg('path', {d:'M720 105v'+(i%3 ? 14 : 26), stroke:'currentColor',
         'stroke-width':i%3 ? 2 : 4, 'stroke-linecap':'round', transform:'rotate('+30*i+' 720 430)'});
       g.append(line);
-      play(line,[{opacity:0},{opacity:.34,offset:.25},{opacity:0}],580,i*38,ease,'both');
+      play(line,[{opacity:0},{opacity:.48,offset:.25},{opacity:0}],650,i*32,ease,'both');
     }
   }
 
@@ -172,7 +172,7 @@ window.focusBrand = (() => {
     }
   }).observe(root, { attributes: true, attributeFilter: ['data-view', 'data-motion', 'data-page'] });
 
-  // 手动同步：点击设置面板里的按钮后，图标随真实同步旋转、回执，并重播标题栏里的落墨动效。
+  // 手动同步：点击设置面板里的按钮后，图标随真实同步旋转、回执，并重播标题栏里的日升动效。
   // 只响应按钮操作，自动同步、后台同步和唤醒补查保持安静。
   const syncButton = $('#syncNow');
   const syncIcon = syncButton?.querySelector('svg');

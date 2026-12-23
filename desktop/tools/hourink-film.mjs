@@ -14,15 +14,22 @@ const sources=Object.fromEntries(Object.entries({d:web+'/d.png',a:web+'/a.png',b
   const bytes=svg?Buffer.from(readFileSync(f,'utf8').replace('<svg ','<svg width="1724" height="400" ')):readFileSync(f);
   return [k,'data:image/'+(svg?'svg+xml':'png')+';base64,'+bytes.toString('base64')];
 }));
+// Share the exact four contours and colours with the desktop and website.
+const artwork=Object.fromEntries(['light','dark'].map(key=>{
+  const svg=readFileSync(join(root,'design/hourink/mark-'+key+'.svg'),'utf8');
+  const parts=Object.fromEntries([...svg.matchAll(/<path class="(\w+)" fill="([^"]+)" d="([^"]+)"/g)]
+    .map(([,key,fill,d])=>[key,{fill,d}]));
+  return [key,parts];
+}));
 const browser=await chromium.launch({executablePath:process.env.PREVIEW_BROWSER||undefined});
 const page=await browser.newPage();
-await page.evaluate(async sources=>{
+await page.evaluate(async ({sources,artwork})=>{
   const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{alpha:false});
   const img={};
   for(const [k,src] of Object.entries(sources)){
     const im=new Image();im.src=src;await im.decode();img[k]=im;
   }
-  const ink='#102A25',paper='#F1F7F3',teal='#006B59',mint='#83DFBB';
+  const ink='#14203B',paper='#F3F7FF',blue='#2465F5',sky='#74CCFF';
   const clamp=x=>Math.max(0,Math.min(x,1)),ease=x=>1-(1-clamp(x))**4;
   const label=(s,x,y,size,weight,color,align='left')=>{
     ctx.font=weight+' '+size+'px "Segoe UI","Microsoft YaHei UI",sans-serif';
@@ -47,12 +54,19 @@ await page.evaluate(async sources=>{
     ctx.rotate(t*.37+.64);ctx.globalAlpha=alpha;
     box(-10,-r-8,20,20,10,color);ctx.restore();
   }
-  function hourglass(x,y,w,t,end){
-    const im=img[end?'dark':'light'],a=ease(t/.69);
-    const side=w*(.88+.12*a);
-    ctx.save();ctx.globalAlpha=a;
-    ctx.drawImage(im,0,0,im.height,im.height,x+(w-side)/2,y,side,side);
-    ctx.restore();
+  function daybreak(x,y,w,t,end){
+    const logo=artwork[end?'dark':'light'];
+    ctx.save();ctx.translate(x,y);ctx.scale(w/100,w/100);
+    ['base','band','tide'].forEach((key,i)=>{
+      const progress=ease((t-.092*i)/.44);
+      ctx.save();ctx.beginPath();ctx.rect(0,0,100*progress,100);ctx.clip();
+      ctx.globalAlpha=progress;ctx.fillStyle=logo[key].fill;
+      ctx.fill(new Path2D(logo[key].d));ctx.restore();
+    });
+    const rise=ease((t-.245)/.46);
+    ctx.globalAlpha=rise;ctx.fillStyle=logo.sun.fill;
+    ctx.translate(27,22+20*(1-rise));ctx.scale(.25+.75*rise,.25+.75*rise);ctx.translate(-27,-22);
+    ctx.fill(new Path2D(logo.sun.d));ctx.restore();
   }
   const copy={
     d:['日轮','时间花在哪？','4 小时 36 分','色块越大，用时越长。','#1558D4','#EEF4FF'],
@@ -61,7 +75,7 @@ await page.evaluate(async sources=>{
     c:['星轨','最常用的是谁？','WPS 文字','点选一颗星，回到对应的时间段。','#D4B4FF','#211C35'],
     trends:['趋势','把一天放进一周','近 7 天','比较每天的用时，看看节奏的变化。','#1C61CA','#EFF4FF'],
     review:['回看','找回那一段','09:10 – 10:24','按应用或时间，回到当时的记录。','#175EC7','#EEF4FF'],
-    quick:['托盘速览','不打断手头的事','单击托盘','记录保存在本机，随时看今日用时。',teal,paper],
+    quick:['托盘速览','不打断手头的事','单击托盘','记录保存在本机，随时看今日用时。',blue,paper],
   };
   function frame({w,h,t,total,sequence,cover}){
     const tall=h>w,W=tall?1080:1920,H=tall?1920:1080;
@@ -71,23 +85,23 @@ await page.evaluate(async sources=>{
     const entry=cover||i===0?1:ease(u/.56);
     const end=key==='end',intro=key==='intro';
     if(intro||end){
-      const bg=end?ink:paper,fg=end?mint:teal;
+      const bg=end?ink:paper,fg=end?sky:blue;
       box(0,0,W,H,0,bg);
       clock(W/2,H/2,Math.min(W,H)*.45,t,fg,.47);
       const size=tall?162:185;
       const x=(W-size*4.31)/2,y=H/2-size*.79;
       const a=ease((u-.5)/.55);
-      hourglass(x+(1-a)*size*1.66,y,size,u*1.33,end);
+      daybreak(x+(1-a)*size*1.66,y,size,u*1.33,end);
       ctx.save();ctx.beginPath();ctx.rect(x+size*1.1,y,size*3.3*ease((u-.71)/.64),size);ctx.clip();
       art(end?'dark':'light',x,y,size*4.31);ctx.restore();
       ctx.save();ctx.globalAlpha=ease((u-.92)/.46);
-      label(end?'看见时间的去向':'每一小时，都留下笔迹',W/2,H/2+size*.73,48,500,end?'#F6FEFC':ink,'center');
+      label(end?'看见时间的去向':'一笔一画，写下一天',W/2,H/2+size*.73,48,500,end?'#F6FEFC':ink,'center');
       if(end) label('Windows x64     /     免费开源',W/2,H/2+size*1.42,29,500,fg,'center');
       ctx.restore();
     }else{
       let [chapter,title,big,sub,accent,bg]=copy[key];
       const dark=key==='a'||key==='c',fg=dark?'#F9FEFD':ink, muted=dark?'#C8D7DD':'#47616B';
-      if(cover){chapter='看见时间的去向';title='看见时间的去向';big='';sub='四种视图，回看每一小时。';bg=paper;accent=teal}
+      if(cover){chapter='看见时间的去向';title='看见时间的去向';big='';sub='四种视图，回看每一小时。';bg=paper;accent=blue}
       box(0,0,W,H,0,bg);
       clock(tall?540:1365,tall?1100:550,tall?650:653,t,accent,.29);
       art(dark?'dark':'light',tall?76:98,tall?110:75,cover?355:246);
@@ -125,13 +139,13 @@ await page.evaluate(async sources=>{
     }
     if(!cover && i>0 && u<.31){
       const v=ease(u/.31);
-      box((W+90)*v-90,0,W+95,H,0,i%2?teal:ink);
+      box((W+90)*v-90,0,W+95,H,0,i%2?blue:ink);
 
     }
     return canvas.toDataURL(cover?'image/png':'image/jpeg',.935).split(',')[1];
   }
   window.draw=frame;
-},sources);
+},{sources,artwork});
 const render=async o=>Buffer.from(await page.evaluate(o=>window.draw(o),o),'base64');
 try {
   writeFileSync(join(web,'cover.png'),await render({w:1600,h:900,total:1,t:0,sequence:['d'],cover:true}));
