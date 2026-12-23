@@ -1,6 +1,6 @@
 'use strict';
 
-// 仍由 workspace 管理日期、时段和历史。这里的选日与突出显示只影响本页读数。
+// 趋势与应用共用 workspace 的范围、筛选和选日。将总量和选日读数分开，避免换日重排图形。
 function showTrends(panel, { state, model, selectedDay: current, scope, go, change }) {
   const { short, weekday } = periodData;
   const { days, count, apps, minutes } = model;
@@ -12,216 +12,273 @@ function showTrends(panel, { state, model, selectedDay: current, scope, go, chan
   const { key, period, hour, date } = state;
   const month = period === 'month';
   const range = month ? +date.slice(5, 7) + ' 月' : '近 7 天';
-  const stamp = (d) => short(d.date) + '　' + weekday(d.date);
-  const daily = (d) => (d.minutes ? duration(d.minutes) : esc(d.status || '无记录'));
-  const reading = duration(minutes, true);
-  // 最大变化只在相邻两天都有可比读数时显示，不把漏采算作下降。
-  let biggest, magnitude = 0;
-  for (const [i, d] of days.entries()) {
-    if (!difference(d)) continue;
-    const delta = Math.abs(Math.round(d.minutes * 60000) - Math.round(days[i-1].minutes * 60000));
-    if (delta > magnitude) { biggest = d; magnitude = delta; }
-  }
-  const movement = biggest ? `<button type="button" class="trChange" data-day="${biggest.date}"
-    title="定位变化最大的一天">变化最大 · ${short(biggest.date)} ${difference(biggest)}</button>` : '';
-  const coverage = esc(scope) + ' · ' + count + ' 天有记录' + movement;
-  const stats = `<span class="trStats"><span>${coverage}</span><span>累计 ${duration(minutes)}</span></span>`;
+  const daily = (d) => d.minutes ? duration(d.minutes) : esc(d.status || '无记录');
   const selected = key && apps.find((a) => a.key === key);
-  const actions = `<div class="trActions">
-    <button type="button" class="forward" data-open-day>当天总览</button><button type="button" class="forward" data-app-page>应用详情</button></div>`;
+  const longest = days.reduce((best, d) => d.minutes > best.minutes ? d : best);
+  const marked = (a) => `data-key="${esc(a.key)}" aria-pressed="${key === a.key}" title="${esc(name(a.key))}"`;
+  const notes = rangeNotice(model, 'trNotes', key && !selected && '所选范围未见该应用');
   const pin = key
-    ? `<button class="trPin" type="button" data-key="" title="取消突出显示" aria-label="取消突出显示 ${esc(name(key))}">
-    ${appLabel(key)}</button>`
+    ? `<button class="trPin" type="button" data-key="" title="取消突出显示" aria-label="取消突出显示 ${esc(name(key))}">${appLabel(key)}<span>×</span></button>`
     : '';
-  const pick = (a) => `data-key="${esc(a.key)}" aria-pressed="${key === a.key}" title="${esc(name(a.key))}"`;
-  function choose(d, note = '') {
-    const hint = esc(stamp(d) + ' · ' + (d.minutes ? exactDuration(d.minutes) : d.status) + note);
-    return `data-day="${esc(d.date)}" aria-pressed="${d === current}" title="${hint}" aria-label="${hint}" ${d.status === '未来日期' ? 'disabled' : ''}`;
-  }
-  const chart = () => rangeCharts({ view, days, date, period, hour, key, trend: true });
+  const choose = (d, note = '') => {
+    const hint = esc(short(d.date) + '　' + weekday(d.date) + ' · ' + (d.minutes ? exactDuration(d.minutes) : d.status) + note);
+    return `data-day="${d.date}" aria-pressed="${d === current}" title="${hint}" aria-label="${hint}" ${d.status === '未来日期' ? 'disabled' : ''}`;
+  };
+  const top = apps.slice(0, apps.length > 5 ? 4 : 5);
+  if (selected && !top.includes(selected)) top.push(selected);
+  const slots = new Map(top.map((a, i) => [a.key, i]));
+  const tone = (i) => i === top.length ? 'var(--sun-4)' : `var(--sun-${i})`;
 
-  // 前一自然日必须在范围内且两日均有同一时段的完整读数，不跳过缺失日期。
+  // 仅比较同一时段完整、相邻的两天，空缺和未同步读数不充当零用时。
   function difference(d) {
     const prior = days[days.indexOf(d) - 1];
-    if (!prior?.minutes || !d.minutes || prior.note || d.note || prior.status || d.status) return '';
-    const changeMs = Math.round(d.minutes * 60000) - Math.round(prior.minutes * 60000);
-    return !changeMs
-      ? '与前日相同'
-      : '比前日' + (changeMs > 0 ? '多 ' : '少 ') + duration(Math.abs(changeMs) / 60000);
+    if (!prior?.minutes || !d.minutes || prior.note || d.note || prior.status || d.status) return null;
+    return Math.round(d.minutes * 60000) - Math.round(prior.minutes * 60000);
   }
-  const notes = rangeNotice(model, 'trNotes', key && !selected && '所选范围未见该应用');
+  function delta(ms) {
+    if (ms == null) return '';
+    return ms === 0 ? '与前日相同' : '比前日' + (ms > 0 ? '多 ' : '少 ') + duration(Math.abs(ms) / 60000);
+  }
+  const changed = days.reduce((best, d) => Math.abs(difference(d)) > Math.abs(difference(best)) ? d : best);
+  const movement = difference(changed)
+    ? `<button type="button" class="trChange" data-day="${changed.date}" aria-pressed="${changed === current}" title="定位变化最大的一天">变化最大 · ${short(changed.date)} ${delta(difference(changed))}</button>`
+    : '';
+  const summary = `<header class="trSummary">
+    <div><span>${view === 'b' && !month ? '七日周报' : range + '累计'}${scope === '全天' ? '' : ' · ' + esc(scope)}</span><div class="big">${duration(minutes, true)}</div></div>
+    <div><span>有记录天数</span><div class="big">${timeDigits(count)}天</div></div>
+    <button type="button" class="trHigh" data-longest="${longest.date}"><span>用时最多　${short(longest.date)}</span><span class="big">${duration(longest.minutes, true)}</span></button>
+  </header>`;
 
-  const header = (title) => `<header><div><h2>${range}${title}</h2>${stats}</div>${pin}${actions}</header>${notes}`;
-  function tide() {
-    const longest = days.reduce((best, d) => (d.minutes > best.minutes ? d : best));
-    const high = `<button class="trHigh" type="button" data-longest="${longest.date}">
-      <span class="forward">用时最多 · ${short(longest.date)}</span><strong>${daily(longest)}</strong></button>`;
-    const details = current.apps
-      .map(
-        (a) => `<button type="button" ${pick(a)}>
-      ${appLabel(a.key)}<b>${duration(a.m)}</b>
-      <span class="trMeter"><i style="width:${(a.m * 100) / current.minutes}%"></i></span></button>`,
-      )
-      .join('');
-    return `<div class="trSea tide"><div class="trStage">
-      <header><div><span>${range}累计 · ${coverage}</span><div class="big">${reading}</div></div>${high}</header>
-      ${notes}${chart()}
-    </div><aside class="trReading"><div><h2>${stamp(current)}</h2>
-      <strong>${daily(current)}</strong><p>${difference(current)}</p>
-      <div class="trFilter">${pin || (current.apps.length ? `${current.apps.length} 个应用` : '')}</div></div>
-      <div class="trTideApps" data-scroll-id="rank-${date}">${details}</div>${actions}</aside></div>`;
+  // 手札保留按章查看应用的入口，其余主题共用当天分布和应用排行。
+  function details() {
+    const slices = periods.slice(1).map((part) => byRange(current.rows, current.clock.period(part)));
+    const lengths = slices.map(total);
+    const label = (a) => esc(name(a.key));
+    function row(a, max, extra = '') {
+      const color = view === 'd' ? tone(slots.get(a.key) ?? top.length) : 'var(--bar)';
+      return `<button type="button" class="trRank" ${extra} ${marked(a)}>
+        ${appLabel(a.key)}<b>${duration(a.m)}</b><span class="trMeter"><i style="width:${100 * a.m / max}%;background:${color}"></i></span></button>`;
+    }
+    const first = current.apps[0];
+    const list = current.apps.map((a) => row(a, first.m)).join('');
+    const distribution = lengths.map((m, i) => m
+      ? `<i style="flex:${m};opacity:${[1, .68, .38][i]}"></i>` : '').join('');
+    const tabs = lengths.map((m, i) => {
+      const text = `<span>${partNames[i + 1]}</span><b>${m ? duration(m) : '—'}</b>`;
+      return view === 'b' && m ? `<button type="button" data-chapter="${i}" aria-pressed="false">${text}</button>` : `<span>${text}</span>`;
+    }).join('');
+    const chapters = view !== 'b' ? '' : slices.map((rows, i) => {
+      if (!rows.length) return '';
+      const ranked = rank(rows);
+      return `<div data-chapter-list="${i}" data-scroll-id="chapter-${date}-${i}" hidden>${ranked.map(a =>
+        row(a, ranked[0].m, 'data-part-index="' + i + '"')).join('')}</div>`;
+    }).join('');
+    const share = first ? `<span title="${label(first)}">${label(first)} 占 ${esc(percent(first.m, current.minutes))}</span>` : '';
+    return `<aside class="trReading${view === 'b' ? ' trOpened' : ''}">
+      <div class="trDateline"><h2>${short(date)}<small>${weekday(date)}</small></h2>
+        <button type="button" class="link forward" data-day-review ${current.minutes ? '' : 'disabled'}>回看当日</button></div>
+      <div class="trDayTotal"><div class="big">${current.minutes ? duration(current.minutes, true) : daily(current)}</div><span>${delta(difference(current))}</span></div>
+      <section class="trPeriods"><h3>时段分布<span>${current.rows.length} 条记录</span></h3>
+        <div class="trDistribution">${distribution}</div><div class="trTabs">${tabs}</div></section>
+      <section class="trDaily"><h3><b>当日应用</b>${share}</h3>
+        <div data-daily-list data-scroll-id="rank-${date}">${list || `<p>${daily(current)}</p>`}</div>${chapters}</section>
+      <div class="trActions"><button class="link forward" type="button" data-open-day>当天总览</button>
+        <button class="link forward" type="button" data-app-page>应用详情</button></div>
+    </aside>`;
   }
 
   function journal() {
-    function paragraph(d, interval, index) {
-      const rows = byRange(d.rows, d.clock.period(interval));
-      if (!rows.length) return '';
-      const ranked = rank(rows);
-      const marks = ranked
-        .map(
-          (a) => `<button type="button" data-part-index="${index}" ${pick(a)}>
-        ${appLabel(a.key)}${ranked.length > 1 ? `<small>${duration(a.m)}</small>` : ''}</button>`,
-        )
-        .join('');
-      return `<section><h3>${partNames[index + 1]}<span>${duration(total(rows))}</span></h3>
-        <div class="trMentions" data-scroll-id="chapter-${index}">${marks}</div></section>`;
-    }
     function entry(d) {
       const leading = key ? d.apps.find((a) => a.key === key) : d.apps[0];
-      const lead = leading
-        ? `<span class="trLead">${appLabel(leading.key)}<small>${duration(leading.m)}</small></span>`
-        : d.minutes && key
-          ? '未见该应用'
-          : '';
+      const lead = leading ? appLabel(leading.key) : d.minutes && key ? '未见该应用' : '—';
       return `<button class="trLine" type="button" ${choose(d, leading ? ' · ' + name(leading.key) + ' ' + duration(leading.m) : '')}>
         <span class="trFolio"><b>${pad(+d.date.slice(8))}</b>${weekday(d.date)}</span>
-        <span>${lead}</span><i></i><small>${difference(d)}</small><strong>${daily(d)}</strong></button>`;
+        <span class="trLead">${lead}</span><span class="trRule"><i style="width:${d.minutes * 100 / longest.minutes}%"></i></span><strong>${daily(d)}</strong></button>`;
     }
-    // 日期索引与选日摘录各自占一栏，切换日期不会把后面的日期往下推。
-    function excerpt(d) {
-      return `<div class="trOpened"><aside>
-        <b>${short(d.date)}</b><p>${d.minutes ? d.apps.length + ' 个应用' : daily(d)}</p>
-        ${actions}</aside><div>${periods
-          .slice(1)
-          .map((p, i) => paragraph(d, p, i))
-          .join('')}</div></div>`;
-    }
-    const book = rangeWeeks(days, month)
-      .map((week, i) => {
-        const columns = `<div class="trHeadings"><span>日期</span>
-          <span>${key ? '所选应用' : '用时最多的应用'}</span><i></i><span>合计用时变化</span><span>合计用时</span></div>`;
-        const lines = columns + week.map(entry).join('');
-        if (!month) return lines;
-        const records = week.filter((d) => d.minutes);
-        const sum = records.reduce((v, d) => v + Math.round(d.minutes * 60000), 0) / 60000;
-        const span =
-          +week[0].date.slice(8) + (week.length === 1 ? '' : ' – ' + +week.at(-1).date.slice(8)) + ' 日';
-        return `<details class="trChapter" ${week.includes(current) ? 'open' : ''}>
-        <summary>第${'一二三四五六'[i]}周　${span}<span>${records.length} 天有记录　${sum ? duration(sum) : '—'}</span></summary>
-        ${lines}</details>`;
-      })
-      .join('');
-    return `<article class="trBook">
-      <header><div><h2>${month ? +date.slice(5, 7) + ' 月手札' : '七日手札'}</h2><span>${coverage}</span></div>
-        ${pin}
-        <div class="big">${reading}</div></header>
-      ${notes}<div class="trSpread">
-        <div class="trIndex" data-scroll-id="book-${days[0].date}">${book}</div>
-        ${excerpt(current)}
-      </div></article>`;
-  }
-
-  function orbit() {
-    const frequency = new Map();
-    for (const d of days) for (const a of d.apps) frequency.set(a.key, 1 + (frequency.get(a.key) || 0));
-    const ranked = [...apps].sort((a, b) => frequency.get(b.key) - frequency.get(a.key));
-    const sightings = ranked
-      .map(
-        (a) => `<button type="button" ${pick(a)}>
-      ${appLabel(a.key)}<b>${frequency.get(a.key)} 天</b></button>`,
-      )
-      .join('');
-    return `<div class="trStars">
-      ${header('使用频率')}
-      ${chart()}
-      <div class="trSightings"><h3>应用使用天数</h3>
-        <div data-scroll-id="sightings">${sightings}</div></div>
-    </div>`;
+    const book = rangeWeeks(days, month).map((week, i) => {
+      const columns = `<div class="trHeadings"><span>日期</span><span>${key ? '所选应用' : '用时最多的应用'}</span><span>用时分布</span><span>合计用时</span></div>`;
+      const lines = columns + week.map(entry).join('');
+      if (!month) return lines;
+      const records = week.filter((d) => d.minutes);
+      const sum = records.reduce((v, d) => v + Math.round(d.minutes * 60000), 0) / 60000;
+      const span = +week[0].date.slice(8) + (week.length === 1 ? '' : ' – ' + +week.at(-1).date.slice(8)) + ' 日';
+      return `<details class="trChapter" ${week.includes(current) ? 'open' : ''}>
+        <summary>第${'一二三四五六'[i]}周　${span}<span>${records.length} 天有记录　${sum ? duration(sum) : '—'}</span></summary>${lines}</details>`;
+    }).join('');
+    return `<div class="trIndex" data-scroll-id="book-${days[0].date}">${book}</div>`;
   }
 
   function mosaic() {
-    // 周列与月历遵循同一标尺和颜色分组。只改变关注的应用，不放大它的时长。
-    const shown = apps.slice(0, apps.length > 5 ? 4 : 5);
-    if (selected && !shown.includes(selected)) shown.push(selected);
-    const slots = new Map(shown.map((a, i) => [a.key, i]));
-    const tone = (i) => (i === shown.length ? 'var(--muted)' : color(i));
-    const max = Math.max(...days.map((d) => d.minutes), 1 / 60000);
-    const pivot = selected || current.apps[0];
-    const share = selected ? rangeMinutes(current, key) : pivot?.m;
-    const metric = share ? percent(share, current.minutes) : '未见该应用';
-    function column(d, i) {
-      const parts = Array(shown.length + 1).fill(0);
-      for (const a of d.apps) parts[slots.get(a.key) ?? shown.length] += a.m;
-      const layers = parts
-        .map((n, j) => {
-          const paint = selected && shown[j] !== selected ? 'var(--line)' : tone(j);
-          return n ? `<i style="--fill:${(n * 100) / max}%;--color:${paint}"></i>` : '';
-        })
-        .join('');
-      const offset =
-        month && i === 0
-          ? 'style="grid-column:' + (new Date(d.date + 'T00:00:00Z').getUTCDay() || 7) + '"'
-          : '';
-      const focused = parts[slots.get(key)];
-      const note =
-        selected && d.minutes
-          ? ' · ' + name(selected.key) + ' ' + (focused ? exactDuration(focused) : '未出现')
-          : '';
-      return `<button type="button" ${offset} ${choose(d, note)}>
-        <span class="trDayNumber">${+d.date.slice(8)}</span>${month ? '' : '<small>' + weekday(d.date) + '</small>'}
-        ${d.status === '未来日期' ? '' : `<strong>${daily(d)}</strong><span class="trSegments">${layers}</span>`}</button>`;
+    const parts = days.map(d => {
+      const values = Array(top.length + 1).fill(0);
+      for (const a of d.apps) values[slots.get(a.key) ?? top.length] += a.m;
+      return values;
+    });
+    const focus = (d, i) => {
+      const m = parts[i][slots.get(key)];
+      return choose(d, selected && d.minutes ? ' · ' + name(key) + ' ' + (m ? exactDuration(m) : '未出现') : '');
+    };
+    const palette = (i) => selected && top[i] !== selected ? 'color-mix(in srgb,' + tone(i) + ' 26%,var(--bg))' : tone(i);
+    const legend = top.map((a, i) =>
+      `<button type="button" data-legend ${marked(a)}><i style="background:${tone(i)}"></i><span class="name">${esc(name(a.key))}</span></button>`
+    ).join('') + (top.length < apps.length ? '<span><i style="background:var(--sun-4)"></i>其他应用</span>' : '');
+    function calendar() {
+      const cells = days.map((d, i) => {
+        const layers = parts[i].map((n, j) => n ? `<i style="--fraction:${n * 100 / longest.minutes}%;height:var(--fraction);background:${palette(j)}"></i>` : '').join('');
+        const offset = i === 0 ? 'style="grid-column:' + (new Date(d.date + 'T00:00:00Z').getUTCDay() || 7) + '"' : '';
+        return `<button type="button" ${offset} ${focus(d, i)}>
+          <span class="trDayNumber">${+d.date.slice(8)}</span>${d.status === '未来日期' ? '' : `<strong>${daily(d)}</strong><span class="trSegments">${layers}</span>`}</button>`;
+      });
+      return `<div class="trCalendar">${[...'一二三四五六日'].map(w => `<small>${w}</small>`).join('')}${cells.join('')}</div>`;
     }
-    const calendar = month ? [...'一二三四五六日'].map((w) => `<small>${w}</small>`).join('') : '';
-    const featured = pivot && current.minutes
-      ? `<div class="trFeature">
-      ${sunPatterns.forApp(pivot.key)}
-      <span>${stamp(current)} · ${selected ? '所选应用占比' : '用时占比最高'}</span>
-      <strong>${metric}</strong>
-      <button type="button" data-feature ${pick(pivot)}>${appLabel(pivot.key)}</button>
-      <span>当日合计 ${daily(current)}</span></div>`
-      : `<div class="trFeature"><span>${stamp(current)}</span><strong>${daily(current)}</strong></div>`;
-    const byKey = new Map(current.apps.map((a) => [a.key, a.m]));
-    const legend = apps
-      .map((a) => {
-        const i = slots.get(a.key);
-        const used = byKey.get(a.key);
-        return `<button type="button" data-legend ${pick(a)}>
-        <i style="--color:${i == null ? 'var(--muted)' : tone(i)}"></i>
-        <span class="name">${esc(name(a.key))}</span>
-        <span>${used ? duration(used) : '—'}</span><span>${duration(a.m)}</span></button>`;
-      })
-      .join('');
-    return `<div class="trSun">${header('用时构成')}
-      <div class="trComposition"><div class="trDisplay">
-        <div class="${month ? 'trCalendar' : 'trColumns'}">${calendar}${days.map(column).join('')}</div>
-        <p>单日用时最高 ${duration(max)}${selected ? '　·　彩色为所选应用' : apps.length > shown.length ? '　·　灰色合并其余应用' : ''}</p></div>
-        <aside>${featured}
-          <div class="trLegendHead"><span>应用</span><span>${short(current.date)}</span><span>区间累计</span></div>
-          <div class="trLegend" data-scroll-id="legend">${legend}</div>
-        </aside>
-      </div></div>`;
+    function area() {
+      const step = [1, 2, 5, 10, 15, 30, 60, 120, 180, 240, 360, 480].find(n => n * 4 >= longest.minutes) || 720;
+      const levels = Math.max(2, Math.ceil(longest.minutes / step));
+      const x = (i) => i * 100 / (days.length - 1 || 1);
+      const y = (m) => 100 - m * 100 / (step * levels);
+      const total = days.map(d => d.minutes ? y(d.minutes) : null);
+      const grids = Array.from({ length: levels + 1 }, (_, i) =>
+        `<i class="trGrid" style="bottom:${i * 100 / levels}%"><span>${i ? duration(step * i) : '0'}</span></i>`).join('');
+      // 所有层共用横向控制点，纵向缓入缓出，保证上下边界不相交。孤立日只画一个小截面。
+      const layers = [];
+      const low = days.map(() => 100);
+      for (let j = 0; j <= top.length; j++) {
+        const high = parts.map((v, i) => low[i] + y(v[j]) - 100);
+        for (let i = 0; i < days.length; i++) {
+          if (!days[i].minutes) continue;
+          const start = i;
+          while (days[i + 1]?.minutes) i++;
+          let path = '';
+          if (start === i) {
+            const left = Math.max(0, x(i) - 1.6), right = Math.min(100, x(i) + 1.6);
+            path = `M${left} ${high[i]} H${right} V${low[i]} H${left}`;
+          } else {
+            const edge = (values, a, b, inc) => {
+              let line = `${x(a)} ${values[a]}`;
+              for (let k = a; k !== b; k += inc) {
+                const dx = (x(k + inc) - x(k)) / 3;
+                line += ` C${x(k) + dx} ${values[k]} ${x(k + inc) - dx} ${values[k + inc]} ${x(k + inc)} ${values[k + inc]}`;
+              }
+              return line;
+            };
+            path = 'M' + edge(high, start, i, 1) + ' L' + edge(low, i, start, -1);
+          }
+          layers.push(`<path fill="${palette(j)}" d="${path}Z" stroke="var(--bg)" stroke-width="1.3" vector-effect="non-scaling-stroke"/>`);
+        }
+        low.splice(0, low.length, ...high);
+      }
+      const dates = days.map((d, i) => `<button type="button" style="--x:${x(i)}%" ${focus(d,i)}>
+        <span>${+d.date.slice(5, 7)}/${+d.date.slice(8)} <small>${weekday(d.date)}</small></span></button>`).join('');
+      const i = days.indexOf(current);
+      const point = current.minutes ? `<span class="trPoint" data-index="${i}" style="left:${x(i)}%;top:${total[i]}%"><strong>${daily(current)}</strong></span>` : '';
+      return `<div class="trColumns"><div class="trPlot" data-line="${total.map(v => v ?? '-').join(',')}">${grids}
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><g class="trSegments">${layers.join('')}</g></svg>
+        ${dates}${point}</div></div>`;
+    }
+    return `<section class="trComposition"><h3>每日用时构成<span>按应用堆叠</span></h3>${month ? calendar() : area()}
+      <div class="trLegend">${legend}</div></section>`;
   }
 
-  panel.innerHTML = `<div class="trends">${{ a: tide, b: journal, c: orbit, d: mosaic }[view]()}</div>`;
+  // 七日图与整月图保持各自的刻度。累计应用始终可筛选，包括所选日没有出现的应用。
+  const names = { a: 'trSea tide', b: 'trBook', c: 'trStars', d: 'trSun' };
+  const graph = view === 'b' ? journal() : view === 'd' ? mosaic() :
+    rangeCharts({ view, days, date, period, hour, key, trend: true });
+  const extras = view === 'd' || view === 'c';
+  function otherLists() {
+    const frequency = new Map();
+    if (view === 'c') for (const d of days) for (const a of d.apps) frequency.set(a.key, 1 + (frequency.get(a.key) || 0));
+    const list = view === 'c' ? apps.slice().sort((a, b) => frequency.get(b.key) - frequency.get(a.key)) : apps;
+    const read = new Map(current.apps.map(a => [a.key, a.m]));
+    return `<section class="trExtra trSightings" hidden><h3>${view === 'c' ? '应用使用天数' : '应用用时'}<span>${short(date)}　 / 　区间累计</span></h3>
+      <div data-scroll-id="sightings">${list.map(a => `<button type="button" ${marked(a)}>${appLabel(a.key)}
+        <span>${read.has(a.key) ? duration(read.get(a.key)) : '—'}</span>
+        <b>${view === 'c' ? frequency.get(a.key) + ' 天' : duration(a.m)}</b></button>`).join('')}</div></section>`;
+  }
+  const old = panel.querySelector?.('.trends')?.dataset;
+  const tab = old?.skin === view ? old.mode : '';
+  const before = panel.querySelector?.('.trPoint')?.dataset?.index;
+  const rings = panel.querySelector?.('[data-ring-day][aria-pressed=true]')?.dataset?.ringDay;
+  const overlay = extras ? `<button type="button" class="trMenu" data-extra="apps" aria-pressed="false">${view === 'c' ? '应用使用天数' : '全部应用'}</button>` : '';
+  const hourly = view === 'c' ? '<button class="trMenu" data-extra="hours" type="button" aria-pressed="false">按小时查看</button>' : '';
+  panel.innerHTML = `<div class="trends" data-skin="${view}">${notes}<div class="${names[view]}">
+    <div class="trGraphic">${summary}<div class="trTools">${movement}${pin}${overlay}${hourly}</div>
+      ${graph}${extras ? otherLists() : ''}</div>${details()}</div></div>`;
+  function extra(mode) {
+    const host = panel.querySelector('.trends');
+    host.dataset.mode = mode || '';
+    for (const control of host.querySelectorAll('[data-extra]')) {
+      control.setAttribute('aria-pressed', control.dataset.extra === mode);
+    }
+    const details = host.querySelector('.trExtra');
+    if (details) details.hidden = mode !== 'apps';
+    const hours = host.querySelector('.trHourStrip');
+    if (hours) hours.hidden = mode !== 'hours';
+  }
+  if (tab && extras) extra(tab);
   const index = panel.querySelector?.('.trIndex');
   const chosen = index?.querySelector?.('.trLine[aria-pressed=true]');
   if (chosen && index.scrollHeight > index.clientHeight)
     restoreScroll(index, index.scrollTop + chosen.getBoundingClientRect().top -
       index.getBoundingClientRect().top - (index.clientHeight - chosen.offsetHeight) / 2);
+  const tr = panel.querySelector?.('.trends');
+  if (tr) tr.onkeydown = e => {
+    if (e.key === 'Escape' && tr.dataset.mode && !e.defaultPrevented) {
+      e.preventDefault();
+      const trigger = tr.querySelector('[data-extra][aria-pressed=true]');
+      extra('');
+      trigger?.focus({ preventScroll: true });
+    }
+  };
   bindRangeCharts(panel, { go, change }, (d) => {
+    if ('dayReview' in d) return go('review', { key: '', focus: null });
     if ('appPage' in d) return go('apps');
-    if ('longest' in d) return change({ date: d.longest, focus: null });
-    if ('peak' in d) return change({ hour: +d.peak });
-    if ('key' in d) return change({ key: d.key === key ? '' : d.key, focus: null });
+    if ('longest' in d && d.longest !== date) return change({ date: d.longest, focus: null });
+    if ('peak' in d && +d.peak !== hour) return change({ hour: +d.peak });
+    if ('extra' in d) return extra(tr.dataset.mode === d.extra ? '' : d.extra);
+    if ('chapter' in d) {
+      const buttons = tr.querySelectorAll('[data-chapter]');
+      const section = tr.querySelector('[data-chapter-list="' + d.chapter + '"]');
+      const open = section.hidden;
+      for (const button of buttons) button.setAttribute('aria-pressed', open && button.dataset.chapter === d.chapter);
+      for (const list of tr.querySelectorAll('[data-chapter-list]')) list.hidden = !open || list !== section;
+      tr.querySelector('[data-daily-list]').hidden = open;
+      tr.querySelector('.trDaily h3 b').textContent = open ? partNames[+d.chapter + 1] + '应用' : '当日应用';
+      const caption = tr.querySelector('.trDaily h3 span');
+      if (caption) caption.hidden = open;
+      return;
+    }
+    if ('key' in d) {
+      if (tr.dataset?.mode === 'apps') extra('');
+      return change({ key: d.key === key ? '' : d.key, focus: null });
+    }
   });
+  if (root.dataset.motion === 'reduce' || !panel.animate) return;
+  if (rings && rings !== date && view === 'c') {
+    for (const ring of panel.querySelectorAll('[data-arc-day]')) {
+      const next = ring.dataset.arcDay === date;
+      if (!next && ring.dataset.arcDay !== rings) continue;
+      ring.animate({ color: next ? ['var(--blue)', 'var(--accent)'] : ['var(--accent)', 'var(--blue)'] },
+        { id: 'timetrace', duration: 255, easing: 'ease-out' });
+    }
+  }
+  if (before != null && !month && view === 'd') moveDateDot(panel, +before);
+}
+
+// 顶线三次曲线的横向参数是线性的。相邻日期之间沿同一条曲线取样，不穿过断线。
+function moveDateDot(panel, start) {
+  const dot = panel.querySelector('.trPoint');
+  if (!dot || !dot.animate || +dot.dataset.index === start) return;
+  const values = dot.parentElement.dataset.line.split(',').map(Number);
+  const end = +dot.dataset.index;
+  const segment = values.slice(Math.min(start, end), Math.max(start, end) + 1);
+  const options = { id: 'timetrace', duration: 280, easing: 'cubic-bezier(.2,.62,.22,1)' };
+  if (segment.some(Number.isNaN)) return dot.animate({opacity:[0,1]}, options);
+  const count = Math.abs(start - end) * 12;
+  const frames = Array.from({length:count + 1}, (_, i) => {
+    const n = start + (end - start) * i / count, k = Math.floor(n), t = n - k;
+    const y = values[k] + (t ? (values[k+1] - values[k]) * t*t*(3-2*t) : 0);
+    return {left:n * 100 / (values.length-1) + '%', top:y + '%'};
+  });
+  dot.animate(frames, options);
+  dot.firstElementChild.animate({opacity:[0,1]}, {...options, delay:180, duration:105, fill:'backwards'});
 }

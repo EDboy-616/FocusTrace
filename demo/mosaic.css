@@ -1,74 +1,60 @@
-/* 日轮 · 面积图和时间轴 */
+/* 四套总览统一第一名与整点的读数，数值始终可点开明细。 */
+.overviewLeader, .overviewPeak {
+  display: flex; align-items: center; flex-wrap: wrap;
+  gap: .36rem .6rem; min-width: 0; max-width: 100%;
+  font-size: var(--small); --icon: 1.66rem;
+}
+.overviewLeader > span:first-child, .overviewPeak > span:first-child {
+  flex-basis: 100%; color: var(--muted); font-weight: 500;
+}
+.overviewLeader strong {
+  flex: 0 1 auto; max-width: min(12rem, 46%);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .97rem;
+}
+.overviewLeader > span:last-child, .overviewPeak strong { white-space: nowrap; }
+.overviewPeak strong { font-size: 1.26rem; color: var(--ink); font-weight: 620; letter-spacing: .015em; }
+.overviewPeak { font-weight: 480; color: var(--muted); }
+.overviewPeak small { font-size: var(--caption); }
+.overviewPeak > span:first-child::before {
+  content: ''; display: inline-block; width: 1.12rem; height: 1rem;
+  vertical-align: -.14rem; margin-right: .38rem; background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M2 18l7-11 7 10m-3-5 3-4 6 8' stroke='black' stroke-width='1.6' fill='none'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+#screen :is(.overviewLeader,.overviewPeak,.sunCompare,.sunAll,.sunPhases button,[data-overview-review]):hover:not(:disabled) {
+  background: transparent; color: var(--accent);
+}
+#screen .overviewPeak:hover strong { color: var(--accent); }
+
+/* 日轮 · 首屏留给当日概况和用时版图 */
 .sunOverview {
   container: sunOverview / inline-size;
-  display: grid; grid-template-columns: minmax(15.5rem, 25%) minmax(0, 1fr);
-  align-items: stretch; gap: clamp(1.8rem, 4vw, 5rem);
-  padding: clamp(0.55rem, 1.65vh, 1.3rem) 0 0;
+  display: grid; grid-template-columns: minmax(15.5rem, 27%) minmax(0, 1fr);
+  align-items: stretch; gap: 5%;
 }
 .sunSummary {
-  display: flex; flex-direction: column;
-  align-items: flex-start; justify-content: center;
-  padding: 1rem 0;
+  display: flex; flex-direction: column; justify-content: space-between;
+  align-items: flex-start; padding: .3rem .45rem; gap: .85rem;
 }
-.sunScope { font-weight: 550; color: var(--muted); letter-spacing: 0.02em; }
+.sunTotal { display: grid; gap: .55rem; justify-items: start; }
+.sunScope { color: var(--muted); font-weight: 520; font-size: .96rem; }
 .sunSummary .big {
-  margin: 0.4rem 0 0;
-  color: var(--ink);
-  --figure: clamp(3rem, 4.7vw, 4.25rem);
-  --unit: calc(var(--figure) * 0.37);
+  --figure: clamp(3rem, 5.35vw, 4.35rem); --unit: calc(var(--figure) * .32);
 }
-.sunSummary .big:hover:not(:disabled) { color: var(--accent); }
-.sunCompare {
-  display: grid; gap: 0.65rem; min-width: 0; max-width: 100%;
-  margin-top: 0.45rem;
-  color: var(--accent); font-size: var(--small);
-}
-.sunCompare > .forward { font-weight: 600; }
-.sunDelta {
-  --icon: 1.25rem;
-  display: grid; grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center; gap: 0.5rem;
-  max-width: min(100%, 17rem); min-width: 0;
-  white-space: nowrap; color: var(--ink);
-}
-.sunDelta > span:not(.icon) { text-overflow: ellipsis; overflow: hidden; }
-.sunDelta strong { font-weight: 600; }
-.sunSpan {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  gap: 0.6rem;
-  font-size: var(--small);
-}
-.sunSpan div {
-  display: flex; align-items: center; flex-wrap: wrap;
-  gap: 0.15rem 0.65rem; color: var(--muted);
-}
-.sunSpan div:last-child { justify-content: end; }
-.sunSpan strong { color: var(--ink); font-weight: 600; font-size: 1rem; }
-.overviewPeak {
-  display: inline-flex; flex-wrap: wrap; align-items: baseline;
-  gap: 0.15rem 0.55rem; font-size: var(--small);
-  padding-block: 0.28rem;
-  color: var(--accent); font-weight: 550;
-}
-.overviewPeak strong { color: inherit; font-size: 1.04rem; font-weight: 650; }
-.overviewPeak small { font-size: var(--caption); font-weight: 400; }
-.overviewPeak:hover:not(:disabled) { background: var(--wash); }
+.sunCompare { color: var(--muted); font-size: var(--small); }
 .sunAll {
-  display: flex; align-items: center;
-  justify-content: space-between; gap: 1.5rem;
-  margin-top: 1.65rem;
-  min-height: 2.7rem;
-  padding: 0 1rem;
-  border: 1px solid color-mix(in srgb, var(--accent) 24%, var(--line));
-  color: var(--accent);
-  font-weight: 600;
-  background: var(--bg);
-  font-size: var(--small);
-  border-radius: 0.75rem;
+  display: flex; align-items: center; gap: .4rem;
+  color: var(--accent); font-weight: 560; font-size: var(--small);
+  padding: .25rem 0;
 }
-.sunAll svg { width: 1.15rem; }
+.sunAll svg { width: 1.1rem; }
+.sunTimelineHead {
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
+  gap: .2rem 1rem; color: var(--muted); font-size: var(--caption);
+}
+.sunTimelineHead h2 { font-size: 1.08rem; }
+.sunTimelineHead .link { justify-self: end; }
 :root:not([data-motion='reduce']) .sunAll svg { transition: transform 180ms; }
-.sunAll:hover svg { transform: translateX(0.16rem); }
+.sunAll:hover svg { transform: translateX(.16rem); }
 .sunFrame {
   position: relative;
   isolation: isolate;
@@ -79,25 +65,19 @@
 .sunMap, .sunBand, .sunSide {
   display: flex;
   min-height: 0; min-width: 0;
-  gap: 0.45rem;
+  gap: .56rem;
 }
-.sunMap { --depth: clamp(20rem, 40vh, 27rem); min-height: var(--depth); align-self: stretch; }
+.sunMap { --depth: clamp(19rem, var(--stage-space, 100dvh - 12rem) - 18.6rem, 28rem); min-height: var(--depth); align-self: stretch; }
 .sunMap > .sunTile { min-width: min(11rem, 32%); }
 .sunSide, .sunBand, .sunTile { flex: var(--weight) 1 0%; }
 .sunSide { flex-direction: column; min-width: min(19rem, 54%); }
 .sunSide:not(:has(.sunTile + .sunTile)) { min-width: min(11rem, 40%); }
-.sunBand { --gap: 0.45rem; gap: var(--gap); min-height: 7.5rem; }
+.sunBand { --gap: .56rem; gap: var(--gap); min-height: 6.2rem; }
 .sunBand .sunTile { min-width: min(8.5rem, calc((100% + var(--gap)) / var(--cells) - var(--gap))); }
-.sunSide:has(.sunTile:nth-child(3)) { min-width: 62%; }
-.sunSide:has(.sunTile:nth-child(4)) { min-width: 65%; }
-.sunTile[data-sun-more] { max-width: max(8.25rem, calc(100% / var(--cells))); cursor: zoom-in; }
+.sunTile[data-sun-more] { max-width: 64%; cursor: zoom-in; }
 .sunTile[data-sun-more] .sunIdentity { justify-content: space-between; gap: 0.25rem; }
 .sunTile[data-sun-more] .sunIdentity strong { display: block; }
 .sunIdentity > svg { order: 1; width: 1.2rem; flex: none; }
-.sunCount { font-size: var(--caption); opacity: 0.76; margin-bottom: auto; }
-@container (max-height: 10rem) and (max-width: 11rem) {
-  .sunContent .sunCount { display: none; }
-}
 @container (max-width: 6.6rem) {
   .sunContent .sunIdentity > svg { display: none; }
 }
@@ -106,7 +86,8 @@
 }
 @container (max-width: 7rem) {
   .sunTile .sunContent { padding: 0.5rem; }
-  .sunTile .sunContent .sunIdentity strong { display: none; }
+  .sunGrid .sunTile .sunContent .sunIdentity strong { display: none; }
+  .sunMap .sunContent .sunIdentity .sunIcons { display:none; }
   .sunTile .sunContent .sunAmount span { font-size: min(0.75rem, 16cqi); }
 }
 .sunTile {
@@ -119,35 +100,25 @@
   min-width: 0; min-height: 0;
   container-type: size;
 }
-.sunTile[data-tone='1'] { --pigment: var(--c1); --tileColor: color-mix(in srgb, var(--c1) 48%, var(--bg)); }
-.sunTile[data-tone='2'] { --pigment: var(--c2); --tileColor: color-mix(in srgb, var(--c2) 35%, var(--bg)); }
-.sunTile[data-tone='3'] { --pigment: var(--c3); --tileColor: color-mix(in srgb, var(--c3) 45%, var(--bg)); }
-.sunTile[data-tone='4'] { --pigment: var(--c4); --tileColor: color-mix(in srgb, var(--c4) 33%, var(--bg)); }
+.sunTile[data-tone='1'] { --pigment: var(--c1); }
+.sunTile[data-tone='2'] { --pigment: var(--c2); }
+.sunTile[data-tone='3'] { --pigment: var(--c3); }
+.sunTile[data-tone='4'] { --pigment: var(--c4); }
 .sunFrame, .sunFlow {
   --c5: #a08add; --c6: #e48d75;
   --c7: #46b5b1; --c8: #9cb966;
 }
-.sunFlow [data-tone='0'] { --pigment: var(--c0); }
-.sunFlow [data-tone='1'] { --pigment: var(--c1); }
-.sunFlow [data-tone='2'] { --pigment: var(--c2); }
-.sunFlow [data-tone='3'] { --pigment: var(--c3); }
-.sunFlow [data-tone='4'] { --pigment: var(--c4); }
+.sunFlow [data-tone='0'] { --pigment: var(--sun-0, var(--c0)); }
+.sunFlow [data-tone='1'] { --pigment: var(--sun-1, var(--c1)); }
+.sunFlow [data-tone='2'] { --pigment: var(--sun-2, var(--c2)); }
+.sunFlow [data-tone='3'] { --pigment: var(--sun-3, var(--c3)); }
+.sunFlow [data-tone='4'] { --pigment: var(--sun-4, var(--c4)); }
 :is(.sunFrame, .sunFlow) [data-tone='5'] { --pigment: var(--c5); }
 :is(.sunFrame, .sunFlow) [data-tone='6'] { --pigment: var(--c6); }
 :is(.sunFrame, .sunFlow) [data-tone='7'] { --pigment: var(--c7); }
 :is(.sunFrame, .sunFlow) [data-tone='8'] { --pigment: var(--c8); }
-.sunTile:is([data-tone='5'],[data-tone='6'],[data-tone='7'],[data-tone='8']) {
-  --tileColor: color-mix(in srgb, var(--pigment) 39%, var(--bg));
-}
-[data-theme='dark'] .sunTile:is([data-tone='5'],[data-tone='6'],[data-tone='7'],[data-tone='8']) {
-  --tileColor: color-mix(in srgb, var(--pigment) 25%, var(--bg));
-}
-.sunTile:not([data-tone='0']) { color: var(--ink); }
-[data-theme='dark'] .sunTile[data-tone='0'] { --tileColor: color-mix(in srgb, var(--c0) 36%, #031020); }
-[data-theme='dark'] .sunTile:not([data-tone='0']) { --ink: #fff; }
-[data-theme='dark'] .sunTile[data-tone='1'] { --tileColor: color-mix(in srgb, var(--c1) 31%, var(--bg)); }
-[data-theme='dark'] .sunTile[data-tone='2'] { --tileColor: color-mix(in srgb, var(--c2) 25%, var(--bg)); }
-[data-theme='dark'] .sunTile[data-tone='3'] { --tileColor: color-mix(in srgb, var(--c3) 24%, var(--bg)); }
+.sunTile:not([data-tone='0']) { --tileColor: color-mix(in srgb, var(--pigment) 32%, var(--bg)); }
+[data-theme='dark'] .sunTile { --tileColor: color-mix(in srgb, var(--pigment) 30%, #0b101d); }
 .sunSurface {
   position: absolute; inset: 0;
   overflow: hidden;
@@ -155,24 +126,7 @@
   background: var(--tileColor);
   border-radius: inherit;
 }
-.sunSurface::before {
-  content: '';
-  position: absolute; inset: 0;
-  pointer-events: none;
-}
-/* 用时间线上对应的颜色调出底纹，边缘渐淡让出名称和读数。 */
-.sunFrame .sunSurface::before {
-  background:
-    radial-gradient(ellipse at 18% 0%, #ffffff30, transparent 76%),
-    linear-gradient(135deg, transparent 30%, color-mix(in srgb, var(--pigment) 24%, transparent));
-}
-.sunFrame .sunTile[data-tone='0'] .sunSurface::before,
-[data-theme='dark'] .sunFrame .sunSurface::before {
-  background:
-    radial-gradient(ellipse at 91% 17%, color-mix(in srgb, var(--pigment) 55%, white), transparent 75%),
-    linear-gradient(145deg, transparent 24%, #001425 110%);
-  opacity: 0.26;
-}
+
 .sunArt {
   --density: 0.42;
   position: absolute; inset: 0;
@@ -198,7 +152,7 @@
 @media (prefers-reduced-motion: no-preference) {
   :root:not([data-motion='reduce']) .sunArt { transition: opacity 210ms ease; }
 }
-.sunTile:is(:hover, :focus-visible) .sunArt { opacity: calc(var(--density) + 0.08); }
+.sunMap > .sunTile:is(:hover, :focus-visible) .sunArt { opacity: calc(var(--alpha) + .07); }
 .sunContent {
   position: absolute; inset: 0;
   display: flex; justify-content: space-between;
@@ -242,9 +196,7 @@ strong.sunBrief { display: none; }
 .sunAmount b { font-size: clamp(1.65rem, 13cqi, 2.35rem); font-weight: 600; letter-spacing: -0.045em; }
 .sunAmount span { font-size: var(--size); font-weight: 550; white-space: nowrap; }
 .sunTile:hover:not(:disabled) { background: transparent; }
-.sunTile:hover:not(:disabled) .sunSurface {
-  box-shadow: inset 0 0 0 2px color-mix(in srgb, currentColor 26%, transparent);
-}
+
 .sunTile:focus-visible { outline-offset: 1px; }
 @container (min-height:14rem) and (min-width:12rem) {
   .sunContent .sunIcons { --icon: 2.75rem; }
@@ -275,12 +227,80 @@ strong.sunBrief { display: none; }
   .sunContent .sunAmount b { font-size: 1.15rem; }
 }
 @container (max-width:5.2rem) {
-  .sunContent .sunIdentity strong { display: none; }
+  .sunGrid .sunContent .sunIdentity strong { display: none; }
   .sunContent .sunAmount span { font-size: 0.72rem; }
 }
 
 @container (max-height:6.3rem) and (min-width:5.2rem) and (max-width:9rem) {
   .sunContent .sunIdentity strong, .sunContent .sunAmount span { font-size: 0.75rem; }
+}
+/* 背景与文字成对设置。自选色在白纸或深墨上调和后再承载文字。 */
+.sunFrame .sunTile {
+  --face: color-mix(in srgb, var(--pigment) 45%, white);
+  --shade: color-mix(in srgb, var(--pigment) 24%, white);
+  --num: #152030; --dial: color-mix(in srgb, var(--pigment) 76%, #162131); --alpha: .4;
+  color: var(--num);
+}
+[data-theme=dark] .sunFrame .sunTile {
+  --face: color-mix(in srgb, var(--pigment) 22%, #0b101d);
+  --shade: color-mix(in srgb, var(--pigment) 33%, #10111f);
+  --num: #fff; --dial: color-mix(in srgb, var(--pigment) 55%, white);
+}
+[data-palette=signature]:not([data-preview-hue]) .sunFrame .sunTile[data-tone="0"] { --shade:#ffb69a; --face:#f98e70; --num:#431d18; --dial:#fff9eb; --alpha:.57; }
+[data-palette=signature]:not([data-preview-hue]) .sunFrame .sunTile[data-tone="1"] { --shade:#dce2fc; --face:#bfcaf5; --num:#212d5c; --dial:#7589ca; --alpha:.48; }
+[data-palette=signature]:not([data-preview-hue]) .sunFrame .sunTile[data-tone="2"] { --shade:#d3eee2; --face:#a9decd; --num:#163c34; --dial:#59a48e; --alpha:.5; }
+[data-palette=signature]:not([data-preview-hue]) .sunFrame .sunTile[data-tone="3"] { --shade:#ffedc9; --face:#f8d598; --num:#54370c; --dial:#ca9441; --alpha:.42; }
+[data-palette=signature]:not([data-preview-hue]) .sunFrame .sunTile[data-tone="4"] { --shade:#e3eaf2; --face:#d6dfea; --num:#2c3d54; --dial:#8196ae; --alpha:.45; }
+[data-palette=signature]:not([data-preview-hue])[data-theme=dark] .sunFrame .sunTile[data-tone="0"] { --shade:#804154; --face:#482b3d; --num:#fff2e9; --dial:#ffb7a2; --alpha:.53; }
+[data-palette=signature]:not([data-preview-hue])[data-theme=dark] .sunFrame .sunTile[data-tone="1"] { --shade:#3d497a; --face:#2b3359; --num:#f0f2ff; --dial:#aabaf9; --alpha:.46; }
+[data-palette=signature]:not([data-preview-hue])[data-theme=dark] .sunFrame .sunTile[data-tone="2"] { --shade:#305950; --face:#1e413d; --num:#e6fff6; --dial:#98e5c5; --alpha:.43; }
+[data-palette=signature]:not([data-preview-hue])[data-theme=dark] .sunFrame .sunTile[data-tone="3"] { --shade:#4b4452; --face:#393342; --num:#fff1cd; --dial:#ffdc90; --alpha:.40; }
+[data-palette=signature]:not([data-preview-hue])[data-theme=dark] .sunFrame .sunTile[data-tone="4"] { --shade:#3f4d5d; --face:#303c4d; --num:#eef5ff; --dial:#b5c4d6; --alpha:.4; }
+.sunFrame .sunSurface { background-image: linear-gradient(124deg, var(--shade), var(--face)); }
+.sunMap .sunTile .sunArt {
+  color: var(--dial); opacity: var(--alpha); transform-origin: 82% 49%;
+  mask-image: linear-gradient(110deg, transparent 18%, #000 62%); mask-composite: add;
+}
+.sunMap .sunTile[data-tone='0'] .sunArt { mask-image: radial-gradient(ellipse 76% 68% at 87% 34%, black 55%, transparent 100%); }
+/* 与 xMaxYMid slice 对齐。外层保留遮罩，整张 SVG 作为单层合成，路径本身不变。 */
+.sunMap .sunWheel {
+  position: absolute; right: -20cqmax; top: calc(50% - 70cqmax);
+  width: 140cqmax; height: 140cqmax; transform-origin: var(--sun-pivot);
+}
+.sunMap .sunSweep { display: block; width: 100%; height: 100%; transform-origin: var(--sun-pivot); }
+/* 图案本身决定平移、缩放或转动，名称、读数和其他色块保持静止。 */
+@keyframes hi-sun-sweep {
+  from { transform: none; }
+  to { transform: var(--sun-travel); }
+}
+:root[data-motion=normal] #screen .sunMap .sunSweep {
+  will-change: transform;
+  animation: hi-sun-sweep 9s cubic-bezier(.37,.04,.63,.96) infinite alternate;
+}
+:root[data-motion=normal] #screen .sunMap[inert] .ambient { animation-play-state: paused; }
+.sunMap .sunContent { padding: clamp(.8rem, 9cqi, 1.37rem); }
+.sunMap .sunAmount { justify-content: flex-start; flex-direction: column; gap: .29rem; }
+.sunMap .sunAmount b { font: 600 clamp(2.1rem, 24cqi, 2.72rem)/1 'Segoe UI Variable Display', 'Segoe UI', sans-serif; letter-spacing: -.05em; }
+.sunMap > .sunTile .sunAmount b { font-size: clamp(2.4rem, 22cqi, 4.35rem); }
+.sunMap > .sunTile .sunIdentity strong { font-size: 1.13rem; }
+.sunMap .sunIdentity strong { font-size: 1rem; }
+.sunMap .sunIcons { --icon: 1.68rem; }
+.sunMap .sunAmount span { font-size: .93rem; }
+.sunMap > .sunTile .sunAmount span { font-size: 1.09rem; }
+@container (max-height: 10rem) {
+  .sunMap .sunContent { padding-block: clamp(.65rem, 14cqh, 1.2rem); }
+  .sunMap .sunContent .sunAmount { flex-direction: row; align-items: baseline; gap: .3rem .68rem; }
+  .sunMap .sunContent .sunAmount b { font-size: 1.75rem; }
+  .sunMap .sunContent .sunAmount span, .sunMap .sunContent .sunIdentity strong { font-size: var(--small); }
+  .sunMap .sunContent .sunIcons { --icon: 1.3rem; }
+}
+@container (max-width: 10rem) {
+  .sunMap .sunContent { padding: .56rem; }
+  .sunMap .sunContent .sunIcons { --icon: 1.22rem; }
+  .sunMap .sunContent .sunAmount b { font-size: 1.35rem; }
+  .sunMap .sunContent .sunAmount span, .sunMap .sunContent .sunIdentity strong { font-size: var(--caption); }
+  .sunMap .sunContent .sunAmount { gap: .18rem .38rem; }
+  .sunMap .sunContent .sunIdentity { gap: .3rem; }
 }
 .sunLayer {
   position: absolute; inset: 0;
@@ -314,10 +334,7 @@ strong.sunBrief { display: none; }
   color: var(--ink); background: color-mix(in srgb, var(--pigment) 33%, var(--bg));
   cursor: zoom-out;
 }
-.sunBack:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--pigment) 44%, var(--bg));
-  box-shadow: inset 0 0 0 2px color-mix(in srgb, currentColor 26%, transparent);
-}
+.sunBack:hover:not(:disabled) { background: color-mix(in srgb, var(--pigment) 42%, var(--bg)); }
 .sunBack:focus-visible { outline-offset: -3px; }
 .sunBack span {
   position: relative;
@@ -361,7 +378,7 @@ strong.sunBrief { display: none; }
   .sunGroupHead small { padding: 0; border: 0; }
   .sunGroupHead span { font-size: var(--caption); }
 }
-.sunFlow { margin: clamp(1.6rem, 4vh, 3rem) 0 0; padding-top: 1.4rem; border-top: 1px solid var(--line); }
+.sunFlow { margin: 1.8rem 0 0; padding-top: 1.05rem; border-top: 1px solid var(--line); }
 .timeline .timeHit {
   position: absolute; top: 0;
   height: 100%;
@@ -374,7 +391,7 @@ strong.sunBrief { display: none; }
 .sunFlow .rail {
   position: relative;
   overflow: hidden;
-  margin-top: 1.2rem;
+  margin-top: .8rem;
   height: 1.8rem;
   background: color-mix(in srgb, var(--line) 70%, var(--canvas));
   border-radius: 0.5rem;
@@ -388,100 +405,61 @@ strong.sunBrief { display: none; }
 .sunPhases {
   container: sunPhases / inline-size;
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: clamp(0.4rem, 1.6vw, 1.8rem);
-  margin-top: 1.5rem;
+  margin-top: 1.7rem; background: var(--bg); border: 1px solid var(--line);
+  border-radius: 1.2rem; padding: 1.18rem 0;
 }
 .sunPhases button {
   display: grid; grid-template-columns: auto 1fr auto auto;
   align-items: center; gap: 0.75rem;
   min-width: 0;
-  padding: 0.92rem 1.25rem;
-  border: 1px solid var(--line); border-radius: 0.95rem;
-  background: var(--bg);
+  padding: 0 2rem; border-radius: 0;
 }
+.sunPhases button + button { border-left: 1px solid var(--line); }
+.sunPhases button:focus-visible { outline-offset: -2px; }
 .sunPhases svg { width: 1.4rem; color: var(--accent); }
 .sunPhases span, .sunPhases em { color: var(--muted); font-size: var(--small); }
 .sunPhases em { text-align: right; min-width: 2.3em; }
 .sunPhases strong { font-weight: 600; font-size: 1.08rem; white-space: nowrap; }
 .sunPhases button:disabled { opacity: 0.72; }
-.sunPhases button[aria-pressed='true'] { border-color: var(--accent); background: var(--wash); }
+.sunPhases button[aria-pressed='true'] { color: var(--accent); }
 .sunPhases button[aria-pressed='true'] span { font-weight: 600; color: var(--accent); }
-@media (max-height: 820px) and (min-width: 901px) {
-  .sunMap { --depth: clamp(16.5rem, var(--stage-space, 75dvh) - 15rem, 21rem); }
-  .sunFlow { margin-top: 1.5rem; padding-top: 1rem; }
-  .sunPhases { margin-top: 1rem; }
-  .sunPhases button { padding-block: 0.75rem; }
-  .sunSummary { padding: 0.4rem 0; }
-}
-@media (max-width: 1040px) {
-  .sunPhases button { padding: 0.8rem; gap: 0.55rem; }
-  .sunSummary .big { --figure: 2.9rem; }
+@media (max-width: 1080px) {
+  .sunPhases button { padding-inline: 1rem; gap: .6rem; }
+  .sunSummary .big { --figure: 3rem; }
 }
 @media (max-width: 960px) {
-  .sunOverview { grid-template-columns: 100%; gap: 1.1rem; }
-  .sunSummary {
-    padding: 0;
-    display: grid; grid-template-columns: auto 1fr auto;
-    gap: 0.1rem 4vw; align-items: center;
-  }
-  .sunSummary .big { grid-column: 1; grid-row: 2; margin: 0; }
-  .sunSummary .overviewPeak { grid-column: 1/-1; grid-row: 3; justify-self: start; }
-  .sunSpan { grid-template-columns: 1fr 1fr; }
-  .sunCompare { grid-column: 2; grid-row: 1/3; margin: 0; gap: 0.3rem; }
-  .sunAll {
-    grid-column: 3; grid-row: 1/3;
-    margin: 0;
-    gap: 0.5rem;
-  }
-  .sunPhases button { grid-template-columns: auto 1fr auto; }
-  .sunPhases strong { grid-row: 2; grid-column: 1/4; text-align: left; }
+  .sunOverview { grid-template-columns: 100%; gap: 1rem; }
+  .sunSummary { padding: 0; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .6rem 3vw; }
+  .sunSummary .big { --figure: 2.56rem; }
+  .sunSummary .overviewLeader { justify-self: center; }
+  .sunAll { grid-column: 1 / -1; justify-self: end; }
+  .sunMap { --depth: 21rem; }
 }
 @media (max-width: 760px) {
-  .sunSummary { grid-template-columns: 1fr auto; gap: 0.25rem 0; }
-  .sunSummary .big { --figure: 2.5rem; }
-  .sunCompare { grid-column: 1/-1; grid-row: 3; margin-top: 0.2rem; }
-  .sunDelta { display: none; }
-  .sunSpan { grid-template-columns: 1fr 1fr; gap: 0.35rem; }
-  .sunSummary .overviewPeak { grid-row: 4; }
-  .sunSpan div { column-gap: 0.35rem; }
-  .sunSpan strong { font-size: var(--small); }
-  .sunAll { grid-column: 2; padding: 0 0.65rem; }
-  .sunMap { --depth: clamp(22rem, 47vh, 26rem); flex-direction: column; }
-  .sunMap > .sunTile, .sunSide { min-height: 7.5rem; }
-  .sunSide:has(.sunBand + .sunBand) { min-height: 15.45rem; }
-  .sunTile { border-radius: 0.8rem; }
-  .sunFlow { margin-top: 1.2rem; padding-top: 1rem; }
+  .sunSummary { grid-template-columns: 1fr auto; }
+  .sunSummary .overviewLeader { grid-row: 2; justify-self: start; }
+  .sunAll { grid-column: 2; grid-row: 1; }
+  .sunMap { --depth: 24rem; flex-direction: column; }
+  .sunMap > .sunTile, .sunSide { min-height: 7rem; }
+  .sunSide:has(.sunBand + .sunBand) { min-height: 14.6rem; }
+  .sunTile { border-radius: .85rem; }
+  .sunTimelineHead { grid-template-columns: 1fr auto; }
+  .sunTimelineHead > span { grid-row: 2; grid-column: 1 / -1; }
+  .sunFlow { margin-top: 1.2rem; padding-top: .7rem; }
   .sunFlow .ticks span:nth-child(even):not(:last-child),
-  .sunFlow .ticks span:nth-last-child(2):not(:first-child) {
-    visibility: hidden;
-  }
+  .sunFlow .ticks span:nth-last-child(2):not(:first-child) { visibility: hidden; }
+  .sunPhases button { grid-template-columns: auto 1fr auto; }
+  .sunPhases strong { grid-column: 1/4; grid-row: 2; }
 }
 @media (max-width: 540px) {
-  .sunSummary .big { --figure: clamp(1.9rem, 9vw, 2.4rem); }
-  .sunAmount { gap: 0.2rem; }
-  .sunAll {
-    font-size: var(--caption);
-    gap: 0.2rem;
-    padding: 0 0.5rem;
-    min-height: 2.2rem;
-  }
-  .sunPhases { grid-template-columns: 1fr; gap: 0; }
-  .sunPhases button {
-    grid-template-columns: auto 1fr auto 3em;
-    padding: 0.72rem 0.15rem;
-    border-radius: 0; border: 0;
-    border-bottom: 1px solid var(--line);
-    background: transparent;
-  }
-  .sunPhases strong { grid-row: 1; grid-column: 3; text-align: right; }
+  .sunSummary { grid-template-columns: minmax(0,1fr); gap: .75rem; }
+  .sunAll { grid-column: auto; grid-row: auto; justify-self: start; }
+  .sunTotal { gap: .25rem; }
+  .sunSummary .overviewLeader > span:first-child, .sunSpan .overviewPeak > span:first-child { flex-basis: auto; }
+  .sunSpan .overviewPeak strong { font-size: 1rem; }
+  .sunPhases { grid-template-columns: 1fr; padding: .3rem 0; margin-top: .9rem; }
+  .sunPhases button { grid-template-columns: auto 1fr auto auto; padding: .62rem; }
+  .sunPhases button + button { border: none; border-top: 1px solid var(--line); }
+  .sunPhases strong { grid-row: 1; grid-column: 3; font-size: var(--size); }
   .sunPhases em { grid-column: 4; }
-}
-@container sunOverview (max-width: 16rem) {
-  .sunSummary .big { grid-column: 1/-1; }
-  .sunSpan div { display: grid; }
-  .sunAll { grid-row: 1; }
-}
-@container sunPhases (max-width: 16rem) {
-  .sunPhases button { gap: 0.35rem; grid-template-columns: auto 1fr auto 2.6em; }
-  .sunPhases strong { font-size: var(--size); }
 }

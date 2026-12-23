@@ -1,6 +1,6 @@
 'use strict';
 
-// FocusTrace 品牌动效：主窗口启动时的开场、点击标识重播，以及换主题、同步和速览的短反馈。
+// HourInk 品牌动效：主窗口启动时的开场、点击标识重播，以及换主题、同步和速览的短反馈。
 // 每个新主窗口播放一次。静默托盘、速览、恢复已存在的窗口和刷新页面不播放。
 window.focusBrand = (() => {
   const stage = $('#ft-stage');
@@ -61,60 +61,40 @@ window.focusBrand = (() => {
     a.onfinish = () => { holder.style.visibility = 'hidden'; stop(holder); };
   }
 
-  // 换主题时 C2 按各主题的个性轻微形变。
+  // The E wordmark uses five open strokes. Draw the source paths directly.
+  function signName() {
+    const [body,eyes,moon] = $('#ft-figure').querySelectorAll('path');
+    play(body, [{opacity:0,transform:'translateY(5px)'},{opacity:1,transform:'none'}], 410);
+    play(eyes, [{opacity:0},{opacity:1}], 180, 220);
+    play(moon, [{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}], 440, 320);
+    const timing = [[130,255],[355,365],[688,190],[838,337],[1140,190]];
+    $('#ft-name').querySelectorAll('path').forEach((path,i) => {
+      const [start,duration] = timing[i];
+      const length = path.getTotalLength()+12;
+      path.style.strokeDasharray = length+' '+length;
+      play(path,[{strokeDashoffset:length},{strokeDashoffset:0}],duration,start,'linear');
+    });
+  }
   function stroke(at, mode) {
-    if (!active() || !at) return;
+    if (!active() || !at || !stage.hidden) return;
     stop(at);
-    const shapes = {
-      a: ['none', 'translateY(-4px) rotate(-11deg)', 'translateY(2px) rotate(7deg)', 'none'],
-      b: ['none', 'skewX(-18deg) translateX(2px)', 'skewX(4deg)', 'none'],
-      c: ['none', 'rotate(-23deg) scale(.89)', 'rotate(12deg) scale(1.1)', 'none'],
-      d: ['none', 'scale(1.25,.73) translateY(3px)', 'scale(.94,1.15)', 'none'],
-      flick: ['none', 'rotate(-10deg) scale(.87)', 'rotate(6deg) scale(1.08)', 'none'],
-    };
-    play(at, { transform: shapes[mode] || shapes.flick }, mode === 'flick' ? 350 : 610);
-  }
-
-  // 开场时按笔顺写出 C2。
-  function traceMark() {
-    const fig = $('#ft-figure .sign'), path = fig.querySelector('path');
-    fig.querySelectorAll('defs').forEach((el) => el.remove());
-    const defs = svg('defs', {}), mask = svg('mask', { id: 'writeFT', maskUnits: 'userSpaceOnUse', x: -8, y: -8, width: 128, height: 125 });
-    for (const [d, ms, delay] of [
-      ['M4 92 Q23 100 30 73 L40 26 Q48 -1 65 9 L71 19', 600, 305],
-      ['M1 54 C22 25 77 47 108 20', 455, 595],
-      ['M74 34 Q63 73 66 84 Q69 99 87 85', 350, 790],
-    ]) {
-      const pen = svg('path', { d, stroke: 'white', 'stroke-linecap': 'round', fill: 'none', 'stroke-width': 23, pathLength: 1, 'stroke-dasharray': '1 1.65' });
-      mask.append(pen);
-      play(pen, [{ opacity: 0 }, { opacity: 1 }], 50, delay, 'linear');
-      play(pen, [{ strokeDashoffset: '1.27' }, { strokeDashoffset: '0' }], ms, delay, 'cubic-bezier(.4,0,.24,1)', 'both');
+    const moon = at.querySelector('.moon');
+    if (moon) play(moon,{transform:['none','translateY(-3px)','none']},310);
+    if (mode !== 'page' && word.getClientRects().length) {
+      stop(word);
+      word.querySelectorAll('path').forEach((path,i)=>
+        play(path,{transform:['none','translateY(-4px)','none']},230,i*30));
     }
-    defs.append(mask);
-    fig.append(defs);
-    path.setAttribute('mask', 'url(#writeFT)');
   }
-
-  // 四色光点从四角汇向中央。
-  function rain() {
+  function dial() {
     const g = $('#threads');
     g.replaceChildren();
-    const colors = ['#8ab5ff', '#ff9869', '#bfaaff', '#34e7b9'];
-    const routes = [
-      'M-70 198 C350 58 368 623 720 392',
-      'M1410 -70 C1310 388 848 80 720 392',
-      'M1430 950 C1480 345 654 811 720 392',
-      'M-120 848 C529 824 75 214 720 392',
-    ];
-    routes.forEach((d, i) => {
-      const color = colors[i], delay = i * 50;
-      const p = svg('path', { d, stroke: color, 'stroke-linecap': 'round', 'stroke-width': 2, fill: 'none', pathLength: 1, 'stroke-dasharray': '.26 1.5' });
-      const dot = svg('circle', { r: 7, fill: color });
-      dot.style.offsetPath = 'path("' + d + '")';
-      g.append(p, dot);
-      play(p, [{ strokeDashoffset: .26, opacity: 0 }, { strokeDashoffset: -.09, opacity: .84, offset: .29 }, { strokeDashoffset: -1, opacity: 0 }], 855, delay, flight, 'both');
-      play(dot, [{ offsetDistance: '0%', opacity: 0 }, { offsetDistance: '32%', opacity: 1, offset: .30 }, { offsetDistance: '94%', opacity: 1, offset: .83 }, { offsetDistance: '100%', opacity: 0 }], 780, delay, flight, 'both');
-    });
+    for (let i=0; i<12; i++) {
+      const line = svg('path', {d:'M720 105v'+(i%3 ? 14 : 26), stroke:'currentColor',
+        'stroke-width':i%3 ? 2 : 4, 'stroke-linecap':'round', transform:'rotate('+30*i+' 720 430)'});
+      g.append(line);
+      play(line,[{opacity:0},{opacity:.48,offset:.25},{opacity:0}],650,i*32,ease,'both');
+    }
   }
 
   let endIntro, flightTimer;
@@ -124,7 +104,6 @@ window.focusBrand = (() => {
     if (stage.hidden) return;
     stage.hidden = true;
     stop(stage);
-    $('#ft-figure path')?.removeAttribute('mask');
     root.style.overflow = '';
     delete root.dataset.intro;
   }
@@ -136,32 +115,23 @@ window.focusBrand = (() => {
     root.style.overflow = 'hidden';
     root.dataset.intro = '';
     $('#ft-path').style.visibility = 'hidden';
-    const figure = $('#ft-figure'), name = $('#ft-name'), motto = $('#ft-motto');
-    const dif = (name.getBoundingClientRect().width + parseFloat(getComputedStyle($('#ft-lockup')).gap)) / 2;
-    rain();
-    traceMark();
-    play(figure, [
-      { transform: 'translateX(' + dif + 'px) scale(.6)', opacity: 0 },
-      { transform: 'translateX(' + dif + 'px) scale(1.1)', opacity: 1, offset: .28 },
-      { transform: 'translateX(' + dif + 'px) scale(1)', offset: .58 },
-      { transform: 'none' },
-    ], 1300, 320, flight);
-    play(name, [{ clipPath: 'inset(0 101% 0 0)', transform: 'translateX(-28px)' }, { clipPath: 'inset(0 -1% 0 0)', transform: 'translateX(0)' }], 650, 1130, flight);
-    play(motto, [{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], 535, 1550);
+    const name = $('#ft-name'), motto = $('#ft-motto');
+    dial();
+    signName();
+    play(motto,[{opacity:0,transform:'translateY(6px)'},{opacity:1,transform:'none'}],345,1110);
     flightTimer = setTimeout(() => {
       if (stage.hidden) return;
-      $('#ft-figure path').removeAttribute('mask');
       play(motto, [{ opacity: 1 }, { opacity: 0, transform: 'translateY(-5px)' }], 180, 0, ease, 'both');
       play($('#ft-skip'), [{ opacity: 1 }, { opacity: 0 }], 150, 0, ease, 'both');
-      for (const [el, dest] of [[figure, symbol], [name, word]]) {
+      for (const [el, dest] of [[$('#ft-figure'), symbol], [name, word]]) {
         if (!dest || !dest.getClientRects().length) continue;
         const [x, y] = center(el), [tx, ty] = center(dest);
         const k = dest.getBoundingClientRect().width / el.getBoundingClientRect().width;
-        play(el, [{ transform: 'none' }, { transform: 'translate(' + (tx - x) + 'px,' + (ty - y) + 'px) scale(' + k + ')' }], 740, 0, flight, 'both');
+        play(el, [{ transform: 'none' }, { transform: 'translate(' + (tx - x) + 'px,' + (ty - y) + 'px) scale(' + k + ')' }], 525, 0, flight, 'both');
       }
-      play(stage, [{ opacity: 1 }, { opacity: 0 }], 385, 390, ease, 'both');
-    }, 2610);
-    endIntro = setTimeout(finish, 3400);
+      play(stage, [{ opacity: 1 }, { opacity: 0 }], 292, 245, ease, 'both');
+    }, 1880);
+    endIntro = setTimeout(finish, 2430);
   }
 
   if ($('#identity')) $('#identity').onclick = intro;
@@ -176,18 +146,28 @@ window.focusBrand = (() => {
   }
 
   let lastView = root.dataset.view;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  function quiet() {
+    if (active()) return;
+    finish();
+    stop(symbol);
+    stop(word);
+    stop($('#ft-path'));
+    $('#ft-path').style.visibility = 'hidden';
+    spin?.cancel();
+  }
+  reduced.addEventListener('change',quiet);
   new MutationObserver(() => {
-    if (!active() && !stage.hidden) finish();
+    quiet();
     if (lastView !== root.dataset.view) {
       const first = lastView === undefined;
       lastView = root.dataset.view;
       if (first) return;
       stroke(symbol, lastView);
-      if (active() && word) play(word, [{ opacity: .25, clipPath: 'inset(0 95% 0 0)' }, { opacity: 1, clipPath: 'inset(0 -1% 0 0)' }], 430);
     }
   }).observe(root, { attributes: true, attributeFilter: ['data-view', 'data-motion'] });
 
-  // 手动同步：点击设置面板里的按钮后，图标随真实同步旋转、回执，并让标题栏的 C2 轻点一下。
+  // 手动同步：点击设置面板里的按钮后，图标随真实同步旋转、回执，并重播标题栏里的书写动效。
   // 只响应按钮操作，自动同步、后台同步和唤醒补查保持安静。
   const syncButton = $('#syncNow');
   const syncIcon = syncButton?.querySelector('svg');
@@ -222,15 +202,14 @@ window.focusBrand = (() => {
     syncButton.dataset.receipt = 'true';
     if (syncLabel) syncLabel.textContent = ok ? changed === false ? '已是最新' : '已同步' : '未完成';
     if (ok && active()) {
-      stroke(symbol, 'd');
-      if (syncIcon) play(syncIcon, [{ transform: 'scale(1)' }, { transform: 'scale(1.18)' }, { transform: 'scale(1)' }], 320);
+      stroke(symbol, 'sync');
+      if (syncIcon) play(syncIcon, {transform:['scale(.8)','scale(1)']},240);
     }
     syncTimer = setTimeout(resetSync, 1300);
   }
-  // 打开托盘速览时，从标题栏的 C2 朝速览方向掠过一颗光点。
+  // 打开托盘速览时，向速览方向掠过一颗光点。
   function openQuick(at) {
     if (!active() || !stage.hidden || !symbol) return;
-    const [x, y] = center(symbol);
     let tx = innerWidth - 72, ty = innerHeight - 72;
     if (at && Number.isFinite(at.x) && Number.isFinite(at.y)) {
       tx = at.x + (at.width || 0) / 2 - (window.screenX || 0);
@@ -238,7 +217,8 @@ window.focusBrand = (() => {
     }
     tx = Math.min(innerWidth - 24, Math.max(24, tx));
     ty = Math.min(innerHeight - 24, Math.max(24, ty));
-    spark('M' + x + ' ' + y + ' C' + (x + 240) + ' ' + y + ' ' + (tx - 155) + ' ' + ty + ' ' + tx + ' ' + ty, getComputedStyle(symbol).color, 580);
+    stroke(symbol,'page');
+    spark('M'+(tx-68)+' '+(ty+16)+' Q'+(tx-34)+' '+ty+' '+tx+' '+ty,getComputedStyle(symbol).color,370);
   }
 
   const opening = desktop && (!api?.qa || api.intro === true) &&

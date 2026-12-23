@@ -1,22 +1,33 @@
 <!doctype html>
 <html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#f9fcff">
-<meta name="description" content="用 FocusTrace 回看电脑上每一段时间。四种视图，自动扣除空闲，记录保存在本机。">
-<title>FocusTrace · 看见时间的去向</title>
-<link rel="canonical" href="https://edboy-616.github.io/FocusTrace/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#F6FAFF">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#101622">
+<meta name="description" content="用 HourInk 统计 Windows 上的应用用时，自动扣除空闲，按天、周、月回看。四种主题可切换，活动记录保存在本机。">
+<title>HourInk · 看见时间的去向</title>
+<link rel="canonical" href="https://edboy-616.github.io/HourInk/">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="zh_CN">
-<meta property="og:title" content="FocusTrace · 看见时间的去向">
-<meta property="og:description" content="用 FocusTrace 回看电脑上每一段时间。四种视图，自动扣除空闲，记录保存在本机。">
-<meta property="og:url" content="https://edboy-616.github.io/FocusTrace/">
-<meta property="og:image" content="https://edboy-616.github.io/FocusTrace/assets/cover.png">
-<meta property="og:image:alt" content="FocusTrace 首页与日轮视图示例">
+<meta property="og:title" content="HourInk · 看见时间的去向">
+<meta property="og:description" content="用 HourInk 统计 Windows 上的应用用时，自动扣除空闲，按天、周、月回看。四种主题可切换，活动记录保存在本机。">
+<meta property="og:url" content="https://edboy-616.github.io/HourInk/">
+<meta property="og:image" content="https://edboy-616.github.io/HourInk/assets/cover.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="HourInk 1.0.0 日轮总览，按色块大小展示各应用用时占比">
+<meta name="twitter:title" content="HourInk · 看见时间的去向">
+<meta name="twitter:description" content="用 HourInk 统计 Windows 上的应用用时，自动扣除空闲，按天、周、月回看。四种主题可切换，活动记录保存在本机。">
+<meta name="twitter:image" content="https://edboy-616.github.io/HourInk/assets/cover.png">
+<meta name="twitter:image:alt" content="HourInk 1.0.0 日轮总览，按色块大小展示各应用用时占比">
+<meta property="og:site_name" content="HourInk">
+<meta property="og:video" content="https://edboy-616.github.io/HourInk/assets/film.mp4">
+<meta property="og:video:type" content="video/mp4">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="assets/sign-blue.svg">
-<script src="site.js?v=0.9.5" defer></script>
+<link rel="icon" href="assets/favicon.svg">
+<script src="site.js?v=1.0.0" defer></script>
 <style>
-:root{--ft:#125cf4;--ink:#0b1c36;--grey:#4c607b;--edge:#dce6f4;--pad:max(5.55vw,24px);scroll-behavior:smooth;scroll-padding-top:31px;-webkit-text-size-adjust:100%}
+:root{--ft:#165DE4;--ink:#14203B;--grey:#4c607b;--edge:#dce6f4;--pad:max(5.55vw,24px);scroll-behavior:smooth;scroll-padding-top:31px;-webkit-text-size-adjust:100%}
 *{box-sizing:border-box}
 body{margin:0;background:#fff;color:var(--ink);font-family:Inter,"Segoe UI","PingFang SC","Noto Sans SC","Microsoft YaHei UI",sans-serif;line-height:1.55;-webkit-font-smoothing:antialiased}
 body,main{min-width:0}
@@ -27,7 +38,7 @@ svg{display:block;flex:none}p,h1,h2,h3,figure{margin:0}
 .bound{max-width:1216px;width:calc(100% - 2 * var(--pad));margin-inline:auto}
 .a-top{position:absolute;left:0;top:0;right:0;z-index:4}
 .a-top .bound{display:flex;align-items:center;justify-content:space-between;height:88px}
-.a-logo{display:block;line-height:0}.a-logo img{display:block;width:176px}
+.a-logo{display:block;line-height:0}.a-logo img{display:block;width:143px}
 .a-top nav{display:flex;gap:clamp(24px,3.25vw,52px);padding:0 36px 0 0}
 .a-top nav a{color:#344561;font-size:15px;font-weight:525;letter-spacing:.1px}
 .a-top nav a:hover,.a-top nav .selected{color:var(--ft)}
@@ -55,8 +66,8 @@ svg{display:block;flex:none}p,h1,h2,h3,figure{margin:0}
 .light-edge{position:absolute;pointer-events:none;left:11%;right:11%;top:-1px;height:2px;overflow:hidden}
 .light-edge:before{position:absolute;content:'';top:0;width:33%;height:100%;background:linear-gradient(90deg,transparent,#ffffff,transparent);animation:shine 7s infinite ease-in-out}
 @keyframes shine{0%{left:-35%}55%,100%{left:115%}}
-.shell-frame{aspect-ratio:1200/732;position:relative;background:#f5f9ff url('assets/d.png') center/cover;overflow:hidden;border-radius:18px;box-shadow:0 0 0 1px #4574a51f}
-.shell-frame iframe{width:1200px;height:732px;border:0;position:absolute;top:0;left:0;transform-origin:0 0}
+.shell-frame{aspect-ratio:1280/820;position:relative;background:#f5f9ff url('assets/d.png') center/cover;overflow:hidden;border-radius:18px;box-shadow:0 0 0 1px #4574a51f}
+.shell-frame iframe{width:1280px;height:820px;border:0;position:absolute;top:0;left:0;transform-origin:0 0}
 .demo-link{margin:26px auto 0;display:inline-flex;gap:7px;color:#2a5cba;align-items:center;font-size:15px;font-weight:550}
 .demo-link svg{transition:transform .18s}.demo-link:hover svg{transform:translateX(3px)}
 .mobile-overlay{display:none}
@@ -76,7 +87,7 @@ svg{display:block;flex:none}p,h1,h2,h3,figure{margin:0}
 .theater-list button[aria-pressed=true]:after{opacity:1}
 .theater-v{padding:clamp(24px,3.5vw,59px);border-radius:34px;display:grid;position:relative;gap:32px;transition:background-color .4s;background-color:var(--veil);overflow:hidden;isolation:isolate}
 .theater-v:before{content:"";position:absolute;z-index:-1;inset:0;background:radial-gradient(ellipse at 75% 13%,#ffffffb2,transparent 64%),linear-gradient(123deg,#ffffff5c,transparent 60%)}
-.theater-v img{display:block;width:100%;border-radius:15px;box-shadow:0 20px 36px -18px #11293980,0 0 0 1px #0002}
+.theater-v img{display:block;width:100%;height:auto;border-radius:15px;box-shadow:0 20px 36px -18px #11293980,0 0 0 1px #0002}
 .sub-try{justify-self:center;color:var(--ink2);font-weight:640;font-size:16px}
 .trust{background:linear-gradient(145deg,#eff5ff,#f6f9ff);padding:104px 0;overflow:hidden}
 .trust .bound{max-width:1050px;display:grid;grid-template-columns:47% 1fr;align-items:center;gap:6%}
@@ -88,6 +99,7 @@ svg{display:block;flex:none}p,h1,h2,h3,figure{margin:0}
 .privacy-art .badge{position:absolute;background:linear-gradient(150deg,#4086ff,#1348ea);width:22%;aspect-ratio:1;border-radius:30%;box-shadow:inset 1px 2px 3px #adcfffce,0 10px 35px #124ae945;color:white;display:grid;place-items:center;right:6%;bottom:5%;transform:rotate(8deg)}
 .privacy-art svg{width:65%}
 #faq{max-width:1024px;margin:118px auto;display:grid;grid-template-columns:33% 1fr;gap:6%;padding-top:20px}
+#faq p a,footer a:hover{text-decoration:underline;text-underline-offset:3px}
 #faq details{border-bottom:1px solid var(--edge)}
 #faq summary{display:flex;justify-content:space-between;align-items:center;padding:22px 0;cursor:pointer;font-weight:600;font-size:19px;list-style:none}
 #faq details:first-child summary{padding-top:4px}
@@ -130,8 +142,8 @@ footer a:first-child img{width:130px;display:block}
 <symbol id="a-arr" viewBox="0 0 24 24"><path d="M6 18 18 6M6.5 6H18v11.5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.1"/></symbol>
 <symbol id="a-win" viewBox="0 0 20 20"><path fill="currentColor" d="M0 0h9v9H0zm11 0h9v9h-9zM0 11h9v9H0zm11 0h9v9h-9z"/></symbol></defs></svg>
 <header class="a-top"><div class="bound">
- <a class="a-logo" href="#top"><img src="assets/logo-blue.svg" alt="FocusTrace"></a>
- <nav aria-label="网站导航"><a class="selected" href="#top">概览</a><a href="#views">四种视图</a><a href="#local">隐私</a><a href="#faq">常见问题</a></nav>
+ <a class="a-logo" href="#top"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/hourink-dark.svg"><img src="assets/hourink.svg" alt="HourInk"></picture></a>
+ <nav aria-label="网站导航"><a class="selected" href="#top">概览</a><a href="#views">四种主题</a><a href="#local">隐私</a><a href="#faq">常见问题</a></nav>
  <button class="try" data-try="d">在线体验 <svg width="17" height="17"><use href="#a-arr"/></svg></button>
  <button class="burger" aria-label="导航菜单" aria-expanded="false"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M3 8h18M3 16h18"/></svg></button>
 </div></header>
@@ -143,38 +155,40 @@ footer a:first-child img{width:130px;display:block}
  <p class="desc"><span>自动统计每个应用的用时，</span><span>扣除空闲时段，记录只留在本机。</span></p>
  <div class="actions">
  <button class="prime" data-get><svg width="19" height="19"><use href="#a-win"/></svg>下载 Windows 版</button>
- <button class="movie" data-watch><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65"><circle cx="12" cy="12" r="10.3"/><path d="M10 7.8 16.7 12 10 16.2Z" stroke-linejoin="round" fill="currentColor" stroke-width="1"/></svg>观看短片 <small>0:28</small></button>
+ <button class="movie" data-watch aria-label="观看 HourInk 产品短片，40 秒"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65"><circle cx="12" cy="12" r="10.3"/><path d="M10 7.8 16.7 12 10 16.2Z" stroke-linejoin="round" fill="currentColor" stroke-width="1"/></svg>观看短片 <small><time datetime="PT40S">0:40</time></small></button>
  </div>
  <div class="hero-stage">
-  <div class="shell"><div class="shell-frame"><iframe title="FocusTrace 可操作的示例界面" src="demo/index.html?demo&amp;v=d"></iframe><button data-try="d" class="mobile-overlay" aria-label="打开演示"></button></div><div class="light-edge"></div></div>
+  <div class="shell"><div class="shell-frame"><iframe title="HourInk 可操作的示例界面" src="demo/index.html?demo&amp;v=d&amp;system"></iframe><button data-try="d" class="mobile-overlay" aria-label="打开演示"></button></div><div class="light-edge"></div></div>
  </div>
  <div class="motion-settings"><button class="motion" aria-label="暂停动效" title="暂停动效"><svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor"><path class="pause" d="M5 4h3v12H5zm7 0h3v12h-3z"/><path class="play" d="m5 3 12 7-12 7z"/></svg></button></div><button class="demo-link" data-try="d">放大体验示例 <svg width="16" height="16"><use href="#a-arr"/></svg></button>
 </section>
 <section id="views" class="a-views">
- <div class="a-section"><h2>同一天，四种视图</h2><p>想看哪个应用用得久，还是下午忙了什么？</p></div>
+ <div class="a-section"><h2>同一天，四种主题</h2><p>切换主题，试试总览、趋势、应用和回看。</p></div>
  <div class="theater">
-  <div class="theater-list" aria-label="切换示例视图">
-   <button data-mode="d" aria-pressed="false" style="--color:#165af5"><svg viewBox="0 0 48 38" fill="var(--color)"><rect x="3" y="2" width="19" height="34" rx="4"/><rect opacity=".6" x="25" y="2" width="20" height="19" rx="4"/><rect opacity=".34" x="25" y="24" width="20" height="12" rx="3"/></svg><span><strong>日轮</strong><small>看每个应用的用时占比</small></span></button>
-   <button data-mode="a" aria-pressed="true" style="--color:#008367"><svg viewBox="0 0 48 38" fill="var(--color)"><path d="M1 34C9 -9 13 13 20 18S30 10 34 4Q40 -3 47 34Z"/><path d="M2 34Q14 -9 26 22T46 34" fill="#72eac3" opacity=".6"/></svg><span><strong>潮汐</strong><small>定位一天中的用时高峰</small></span></button>
-   <button data-mode="b" aria-pressed="false" style="--color:#ae4c27"><svg viewBox="0 0 48 38" fill="var(--color)"><path d="M4 4h6v6H4zm0 12h6v6H4zm0 12h6v6H4z" opacity=".45"/><path d="M16 4h29v6H16zm0 12h20v6H16zm0 12h25v6H16z"/></svg><span><strong>手札</strong><small>按上午、下午和晚上回顾</small></span></button>
-   <button data-mode="c" aria-pressed="false" style="--color:#7945bf"><svg viewBox="0 0 48 38" fill="var(--color)"><g fill="none" stroke="var(--color)" stroke-width="4" stroke-linecap="round"><path d="M19 3a16.5 16.5 0 1 0 15 2"/><path d="M24 10a9 9 0 1 0 9 10"/></g><path d="m31 2 2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></svg><span><strong>星轨</strong><small>对照单个应用和全天记录</small></span></button>
+  <div class="theater-list" aria-label="切换示例主题">
+   <button data-mode="d" aria-pressed="false" style="--color:#b73f24"><svg viewBox="0 0 48 38" fill="var(--color)"><rect x="3" y="2" width="19" height="34" rx="4"/><rect opacity=".6" x="25" y="2" width="20" height="19" rx="4"/><rect opacity=".34" x="25" y="24" width="20" height="12" rx="3"/></svg><span><strong>日轮</strong><small>按色块大小看用时占比</small></span></button>
+   <button data-mode="a" aria-pressed="true" style="--color:#00776e"><svg viewBox="0 0 48 38" fill="var(--color)"><path d="M1 34C9 -9 13 13 20 18S30 10 34 4Q40 -3 47 34Z"/><path d="M2 34Q14 -9 26 22T46 34" fill="#72eac3" opacity=".6"/></svg><span><strong>潮汐</strong><small>沿时间轴找用时高峰</small></span></button>
+   <button data-mode="b" aria-pressed="false" style="--color:#915622"><svg viewBox="0 0 48 38" fill="var(--color)"><path d="M4 4h6v6H4zm0 12h6v6H4zm0 12h6v6H4z" opacity=".45"/><path d="M16 4h29v6H16zm0 12h20v6H16zm0 12h25v6H16z"/></svg><span><strong>手札</strong><small>按上午、下午和晚上回顾</small></span></button>
+   <button data-mode="c" aria-pressed="false" style="--color:#6248ba"><svg viewBox="0 0 48 38" fill="var(--color)"><g fill="none" stroke="var(--color)" stroke-width="4" stroke-linecap="round"><path d="M19 3a16.5 16.5 0 1 0 15 2"/><path d="M24 10a9 9 0 1 0 9 10"/></g><path d="m31 2 2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></svg><span><strong>星轨</strong><small>看每个应用在何时使用</small></span></button>
   </div>
-  <div class="theater-v"><button aria-label="打开潮汐示例" data-try="a"><img src="assets/a.png" alt="潮汐视图"></button><button data-try="a" class="sub-try"><span>体验潮汐</span> <svg width="17" height="17"><use href="#a-arr"/></svg></button></div>
+  <div class="theater-v"><button aria-label="打开潮汐示例" data-try="a"><img src="assets/a.png" loading="lazy" width="1920" height="1230" alt="潮汐总览示例"></button><button data-try="a" class="sub-try"><span>体验潮汐</span> <svg width="17" height="17"><use href="#a-arr"/></svg></button></div>
  </div>
 </section>
 <section class="trust" id="local"><div class="bound">
  <div class="privacy-art"><img src="assets/tray.png" loading="lazy" alt="托盘速览示例"><span class="badge"><svg viewBox="0 0 64 64" stroke="currentColor" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M32 5Q19 13 10 14v15q0 19 22 30 22-11 22-30V14Q45 13 32 5Z"/><path d="m21 32 8 8 15-16"/></svg></span></div>
- <div><h2>你的记录，留在本机</h2><p>无需注册。授权后，FocusTrace 从本机的 ActivityWatch 读取记录，整理成时间线。单击托盘图标，就能查看今日用时和最常用的三个应用。</p><a class="act" href="#faq">了解记录方式 <svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none"><path d="M12 4v15m-7-7 7 7 7-7"/></svg></a></div>
+ <div><h2>你的记录，留在本机</h2><p>无需注册。授权后，HourInk 从本机的 ActivityWatch 读取记录，整理成时间线。单击托盘图标，就能查看今日用时和最常用的三个应用。</p><a class="act" href="#faq">了解记录方式 <svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none"><path d="M12 4v15m-7-7 7 7 7-7"/></svg></a></div>
 </div></section>
 <section class="bound" id="faq"><h2>常见问题</h2><div>
- <details open><summary>哪些时间会被计入？</summary><p>FocusTrace 依据 ActivityWatch 的前台窗口和空闲记录统计用时。离开电脑后的空闲时段会被扣除，后台挂着的应用也不会重复计时。</p></details>
- <details><summary>需要单独安装 ActivityWatch 吗？</summary><p>Windows 安装包会准备官方 ActivityWatch。首次同意读取后，FocusTrace 会同步最近 48 小时的本机活动，包括窗口标题。</p></details>
- <details><summary>怎样暂停记录？</summary><p>在「设置 → 启动」中选择「停止记录」。如果只暂停同步，ActivityWatch 仍可继续记录，恢复同步后 FocusTrace 会补读这段时间。</p></details>
+ <details><summary>旧版用户如何升级？</summary><p>FocusTrace 更名为 HourInk。使用 v0.9.5 或更早版本的用户，请先备份并退出旧版，在原目录手动覆盖安装一次，无需卸载。已有记录和偏好会保留。升级后可在「设置 → 关于」检查更新，下载后重启安装。</p></details>
+ <details><summary>谁开发了 HourInk？</summary><p>© 2026 EDboy-616 · MIT。HourInk 独立开发，未获 ActivityWatch 官方背书。Windows 包含原版 ActivityWatch 0.14.5（MPL 2.0），<a href="https://github.com/ActivityWatch/activitywatch/tree/v0.14.5">查看对应源码</a>。完整声明随安装包提供。</p></details>
+ <details open><summary>哪些时间会被计入？</summary><p>HourInk 依据 ActivityWatch 的前台窗口和空闲记录统计用时。离开电脑后的空闲时段会被扣除，后台挂着的应用也不会重复计时。</p></details>
+ <details><summary>需要单独安装 ActivityWatch 吗？</summary><p>Windows 安装包会准备官方 ActivityWatch。首次同意读取后，HourInk 会同步最近 48 小时的本机活动，包括窗口标题。</p></details>
+ <details><summary>怎样暂停记录？</summary><p>在「设置 → 启动」中选择「停止记录」。只暂停同步时，ActivityWatch 仍会记录。如果你单独启动了 ActivityWatch，也请单独退出它。</p></details>
  <details><summary>可以在手机上使用吗？</summary><p>手机上可以观看短片、试用示例。目前桌面应用提供 Windows x64 版本。</p></details>
 </div></section>
-<section class="bound get-last"><h2>回看今天，从现在开始</h2><p>免费开源 · Windows x64</p><button class="prime" data-get><svg width="19" height="19"><use href="#a-win"/></svg>下载 Windows 版</button></section>
+<section class="bound get-last"><h2>回看今天，从现在开始</h2><p>v1.0.0 · Windows x64 · 免费开源</p><button class="prime" data-get><svg width="19" height="19"><use href="#a-win"/></svg>下载 Windows 版</button></section>
 </main>
-<footer class="bound"><a href="#top"><img src="assets/logo-blue.svg" alt="FocusTrace"></a><a href="#top">返回顶部 ↑</a></footer>
+<footer class="bound"><a href="#top"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/hourink-dark.svg"><img src="assets/hourink.svg" alt="HourInk"></picture></a><a href="https://github.com/EDboy-616/HourInk" aria-label="访问 HourInk 的 GitHub 仓库">GitHub ↗</a><a href="#top">返回顶部 ↑</a></footer>
 <script src="assets/plus-shell.js"></script>
 <script src="assets/plus-motion.js"></script>
 <script src="assets/plus-views.js"></script>

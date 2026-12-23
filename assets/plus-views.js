@@ -5,7 +5,7 @@
   const modes=[...root.querySelectorAll('[data-mode]')], theme=$('.theater'), stage=$('.theater-v');
   const frame=stage.querySelector('button'), link=$('.sub-try'), label=link.querySelector('span');
   const still=matchMedia('(prefers-reduced-motion: reduce)');
-  const palette={d:['#d5e7ff','#164aaf'],a:['#d0f9ea','#08765b'],b:['#ffe5ce','#a14714'],c:['#e5deff','#6836ae']};
+  const palette={d:['#ffdfd3','#a63720'],a:['#c9f3ed','#066a60'],b:['#f9e5c8','#8c501e'],c:['#e5deff','#563fa5']};
   const css=document.createElement('style');
   css.textContent=`
   .a-views .theater-v{touch-action:pan-y pinch-zoom;width:100%;box-shadow:inset 0 0 0 1px #5a6a9e12}
@@ -13,7 +13,7 @@
   .a-views .av-orbits{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none;transition:color .55s;color:var(--ink2)}
   .a-views .av-orbits .av-flare{transform-box:fill-box;transform-origin:center;animation:av-shimmer 3.2s ease-in-out infinite alternate}
   @keyframes av-shimmer{0%{opacity:.44;transform:scale(.55)}100%{opacity:1;transform:scale(1.12)}}
-  .a-views .theater-v button:first-of-type{isolation:isolate;position:relative;aspect-ratio:1500 / 915;width:100%;border-radius:15px;touch-action:pan-y pinch-zoom;box-shadow:0 20px 36px -18px #11293980,0 0 0 1px #0002}
+  .a-views .theater-v button:first-of-type{isolation:isolate;position:relative;aspect-ratio:1280 / 820;width:100%;border-radius:15px;touch-action:pan-y pinch-zoom;box-shadow:0 20px 36px -18px #11293980,0 0 0 1px #0002}
   .a-views .theater-v img{position:absolute;inset:0;pointer-events:none;user-select:none;box-shadow:none;border-radius:inherit}
   .a-views .theater-v .av-edge{position:absolute;inset:0;pointer-events:none;overflow:hidden;border-radius:inherit}
   .a-views .av-edge i{position:absolute;border:1px solid #fffe;border-radius:50%;box-shadow:0 0 16px 2px #ffffffa6,inset 0 0 17px 3px #ffffffd9;width:200%;aspect-ratio:1;left:var(--cx);top:var(--cy);translate:-50% -50%}
@@ -44,7 +44,7 @@
   const loops=[...stage.querySelectorAll('.av-trace')].map((p,i)=>
     p.animate([{strokeDashoffset:10},{strokeDashoffset:-100}],{duration:5500+i*850,delay:-i*1700,iterations:Infinity,direction:i%2?'reverse':'normal'}));
   let inView=false, unveiled=false;
-  function motion(){loops.forEach(a=>inView&&!still.matches&&!document.documentElement.classList.contains('still')?a.play():a.pause())}
+  function motion(){loops.forEach(a=>inView&&!still.matches&&!document.documentElement.matches('.still,[data-site-modal]')?a.play():a.pause())}
   new IntersectionObserver(([entry])=>{
     inView=entry.isIntersecting;
     if(inView&&!unveiled&&!still.matches){
@@ -54,12 +54,17 @@
     }
     motion()
   }).observe(stage);
-  still.addEventListener('change',motion);new MutationObserver(motion).observe(document.documentElement,{attributes:true,attributeFilter:['class']});
+  still.addEventListener('change',motion);new MutationObserver(motion).observe(document.documentElement,{attributes:true,attributeFilter:['class','data-site-modal']});
   const ease='cubic-bezier(.18,.75,.23,1)';
   const image=frame.querySelector('img');
   let selected, seq=0, suppressUntil=0;
   label.setAttribute('aria-live','polite');
-  const assetFor=key=>'assets/'+key+'.png';
+  const scheme=matchMedia('(prefers-color-scheme: dark)');
+  const assetFor=key=>'assets/'+key+(scheme.matches?'-dark':'')+'.png';
+  scheme.addEventListener('change',()=>{
+    seq++;
+    image.src=assetFor(selected.dataset.mode);
+  });
   function select(btn) {
     if(btn===selected)return;
     const prev=selected, num=++seq;
@@ -71,10 +76,10 @@
     frame.dataset.try=link.dataset.try=key;
     label.textContent='体验'+name;
     frame.setAttribute('aria-label','打开'+name+'示例');
-    image.alt=name+'视图';
+    image.alt=name+'总览示例';
     frame.querySelectorAll('.av-edge,.av-past').forEach(e=>e.remove());
     image.getAnimations().forEach(a=>a.cancel());
-    if(!prev||still.matches){image.src=assetFor(key);return}
+    if(!prev||still.matches||document.documentElement.classList.contains('still')){image.src=assetFor(key);return}
     btn.querySelectorAll('svg>*').forEach((part,i)=>{
       part.style.transformBox='fill-box';
       part.style.transformOrigin='center';
@@ -131,7 +136,7 @@
   stage.addEventListener('click',e=>{
     if(e.detail&&performance.now()<suppressUntil){e.stopPropagation();e.preventDefault()}
   },true);
-  select(modes.find(b=>b.dataset.mode==='c'));
+  select(modes.find(b=>b.getAttribute('aria-pressed')==='true'));
 })();
 
 

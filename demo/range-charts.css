@@ -33,14 +33,14 @@
   width: 0.72rem; height: 0.72rem;
   flex: none;
   border-radius: 0.2rem;
-  background: var(--c0);
+  background: var(--bar);
 }
-.rcKey.rcOther i { height: 2px; background: var(--muted); }
+.rcKey.rcOther i { height: 2px; background: var(--blue); }
 .rcKey span { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
 .rcHead:has(.rcGroup) { flex-wrap: nowrap; }
 .rcHead:has(.rcGroup) h3, .rcGroup > :is(.rcOther, :last-child) { flex: none; }
 @container rangeChart (max-width: 35rem) {
-  .rcHead:has(.rcGroup), .apBreakdown .rcHead { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .rcHead:has(.rcGroup), .apPalette .rcHead { display: grid; grid-template-columns: minmax(0, 1fr); }
   .rcGroup { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; }
   .rcGroup > :last-child { grid-column: 1 / -1; }
 }
@@ -88,7 +88,7 @@
   z-index: 0;
 }
 .rcSea + .rcHead { margin-block: 0.9rem 0.4rem; }
-.rcProbeLabel { display: inline-block; width: min(15rem, 100%); text-align: right; }
+.rcProbeLabel { display: inline-block; text-align: right; }
 .rcProbeValue {
   display: none;
   font-weight: 600; text-align: right;
@@ -117,12 +117,9 @@
   position: relative;
   display: flex; justify-content: space-between;
 }
-.rcAxes span span:nth-child(2), .rcAxes span span:nth-child(3), .rcAxes span span:nth-child(4) {
-  position: absolute; left: 25%;
-  transform: translateX(-50%);
-}
-.rcAxes span span:nth-child(3) { left: 50%; }
-.rcAxes span span:nth-child(4) { left: 75%; }
+.rcAxes span span { position:absolute; transform:translateX(-50%); }
+.rcAxes span span:first-child { position:static; transform:none; }
+.rcAxes span span:last-child { right:0; transform:none; }
 .rcSea {
   display: grid; grid-template-columns: auto minmax(0, 1fr);
   gap: 0.85rem;
@@ -176,7 +173,7 @@
   white-space: nowrap;
 }
 @container rangeChart (max-width: 27rem) {
-  .rcAxes span span:is(:nth-child(2), :nth-child(4)) { display: none; }
+  .rcAxes span span:nth-child(even):not(:last-child) { display:none; }
   .rcAxes { font-size: 0.72rem; }
   .rcSea { padding-inline: 0.3rem; display: block; }
   .rcY { margin-bottom: 0.6rem; flex-direction: row; }
@@ -212,7 +209,7 @@
   margin-right: 0.45em;
   width: 0.72em; height: 0.72em;
   border-radius: 50%;
-  background: var(--c2);
+  background: var(--blue);
 }
 .rcInnerKey::before { background: var(--accent); }
 .rcPlanet {
@@ -253,11 +250,9 @@
 .rcHit button[data-day]:is(:hover, [aria-pressed='true']) .rcDate,
 .rcDateStrip button:is(:hover:not(:disabled), [aria-pressed='true']) {
   color: var(--accent);
-  text-decoration: underline; text-underline-offset: 0.22em;
 }
 .rangeCharts .rcMini[aria-pressed='true'], .rangeCharts .rcDateStrip button[aria-pressed='true'] {
-  background: var(--rcWash); color: var(--accent);
-  font-weight: 650;
+  color:var(--accent); font-weight:650;
 }
 .rcMini .rcValue { font-size: 0.76rem; text-align: center; }
 .rcHours { grid-template-columns: repeat(6, minmax(0, 1fr)); }
@@ -349,55 +344,156 @@
   .rcHourNote { display: grid; grid-template-rows: auto 2.25rem; justify-items: start; }
 }
 
-/* 日轮。跨日横条保留共同的最大值，面积图只按所选应用用时拆分日期。 */
-.rangeCharts[data-chart='d'] { border: 0; background: transparent; }
-.rcBand {
-  display: flex;
-  height: 1.7rem;
-  border-radius: 0.4rem;
-  background: var(--soft);
-  overflow: hidden;
+
+/* 共享时间轴。短横线标出每个刻度，游标与真实列的中点对齐。 */
+.rcPaint { position:absolute; pointer-events:none; }
+.trSea .rangeCharts, .apSurf .rangeCharts { display:flex; flex-direction:column; min-height:0; }
+.rcWaves { flex:1; min-height:0; display:flex; flex-direction:column; }
+.rcWaves .rcWave[data-wave] { flex:1; min-height:0; padding-block:.23rem; }
+.rcWaves .rcWater {
+  height:100%; min-height:1.3rem; border:0;
+  background:repeating-linear-gradient(to right,var(--line) 0 1px,transparent 1px var(--tick-gap));
 }
-.rcBand i { display: block; height: 100%; }
-.rcMap {
-  display: none;
-  height: clamp(16rem, 43cqw, 23rem);
-  position: relative;
-  margin-block: 0.6rem;
+/* 七日分布的横向基线比竖向刻度稍深，随配色变化，选日时保持不变。 */
+.trSea .rcWaves:not(.rcDayWave) .rcWater::after {
+  border-bottom-color:color-mix(in srgb, var(--line) 78%, var(--accent));
+  pointer-events:none;
 }
-.rcTile { position: absolute; container-type: size; }
-.rcTile > span {
-  position: absolute; inset: 0.2rem;
-  display: flex; flex-direction: column;
-  justify-content: space-between; gap: 0.2rem;
-  align-items: start;
-  padding: clamp(0.4rem, min(5cqw, 12cqh), 1.2rem);
-  overflow: hidden;
-  background: color-mix(in srgb, var(--tone) 38%, var(--bg)); color: var(--ink);
-  border-radius: 0.78rem;
-  text-align: left;
+/* 键盘逐格查看时只标记日期，避免整行焦点框盖住基线。 */
+.trSea .rcWaves:not(.rcDayWave) .rcWave:focus-visible { outline:none; }
+.trSea .rcWaves:not(.rcDayWave) .rcWave:focus-visible .rcDate {
+  text-decoration:underline 2px var(--accent);
+  text-underline-offset:.22em;
 }
-.rcTile:first-child > span { color: #fff; background: var(--rcTile, var(--accent)); }
-.rcTile :is(.rcDate, .rcValue) { position: relative; }
-[data-theme='dark'] .rcTile:first-child { --rcTile: color-mix(in srgb, var(--c0) 36%, #031020); }
-.rcTile:first-child small { color: inherit; }
-.rcTile .rcValue { font-size: clamp(0.88rem, 13cqw, 1.65rem); line-height: 1.15; }
-.rcTile:is([aria-pressed='true'], :hover:not(:disabled)) .rcDate {
-  text-decoration: underline; text-underline-offset: 0.22em;
+.rcWave[aria-pressed=false] .rcWater svg { opacity:.64; }
+.rcWave[aria-pressed=true] .rcDate { text-decoration:none; }
+.rcWave[aria-pressed=true] .rcDate small { color:var(--accent); font-weight:600; }
+.rcWave[aria-pressed=true] .rcWater path[stroke="var(--bar)"] { stroke:var(--accent); }
+.rcWave .rcDate small { font-size:var(--caption); margin-left:.3rem; }
+.rcAxes { padding-top:.55rem; padding-bottom:0; }
+.rcDayWave { flex:none; height:6rem; }
+.rcSea { min-height:0; flex:1; }
+.rcSeaPlot { height:100%; }
+.apSurf .rcWave { display:grid; grid-template-columns:minmax(0,1fr); gap:0; }
+.apSurf .rcWave .rcWater,.apSurf .rcAxes > span { grid-column:1; }
+.apSurf .rcWave .rcWater { grid-row:1; }
+.apSurf .rcWave .rcProbeValue, .apSurf .rcWave .rcValue { position:absolute; right:.5rem; top:.22rem; }
+.apSurf .rcWave[data-wave] { position:relative; }
+.apSurf .rcWave { padding-inline:2.5rem .45rem; }
+.apSurf .rcWave .rcWater { background:none; }
+.rcLevel {
+  display:block; width:100%; position:absolute; left:0; border-top:1px dashed var(--line); pointer-events:none;
 }
-/* 单列布局或图表宽度不足时，保持日期行，不让切换应用推走当天记录。 */
-@container applications (width > 57rem) {
-  @container rangeChart (width > 36rem) {
-    .rcMap { display: block; }
-    .rcMap + .rcBars .rcUsed { display: none; }
-    .rcMap + .rcBars .rcStack { min-height: 2.35rem; }
-  }
+.rcLevel > span { font-size:.73rem; color:var(--muted); position:absolute; right:calc(100% + .4rem); transform:translateY(-50%); white-space:nowrap; }
+.rcMini[aria-pressed=true]::after { bottom:0; }
+.apSky [data-day][aria-pressed=true].rcMini::after {
+  content:''; width:1.45rem; height:2px; background:var(--accent); position:absolute; left:50%; transform:translateX(-50%);
 }
-@container (max-width: 8.5rem) or (max-height: 5.2rem) {
-  .rcTile .rcDate small { display: none; }
-  .rcTile > span { padding: 0.28rem 0.42rem; }
-  .rcTile .rcValue { font-size: var(--caption); }
+.apSurf .rcHead { margin-bottom:.68rem; }
+.rangeCharts #stepTrigger { padding-inline:.4rem; min-height:1.85rem; border:0; background:transparent; font-size:var(--caption); color:var(--muted); }
+.rcGroup > :last-child { display:flex; gap:.64rem; align-items:center; }
+.apSurf .rcProbeLabel { display:none; }
+.apSurf:has([data-probing]) .rcProbeLabel { display:inline-block; }
+.apSurf:has([data-probing]) .rcKey { display:none; }
+@container rangeChart (width < 40rem) {
+  .rcAxes span span:nth-child(even):not(:last-child) { display:none; }
+  .rcProbeLabel { display:none; }
+  .rcHead:has(+ [data-probing]) .rcProbeLabel { display:block; }
+  .rcHead:has(+ [data-probing]) .rcKey { display:none; }
+  .rcHead:has(+ [data-probing]) #stepTrigger { display:none; }
 }
-@container rangeChart (max-width: 36rem) {
-  .rcBand { height: 1.3rem; }
+@container rangeChart (min-width:24rem) and (max-width:42rem) {
+  .rcDateStrip { grid-template-columns:repeat(11,minmax(0,1fr)); gap:.2rem; }
+}
+@container trend (max-width:58rem) {
+  .rcWaves .rcWave[data-wave] { min-height:3rem; }
+  .rcSeaPlot { min-height:11rem; }
+}
+@container rangeChart (max-width:22rem) {
+  .trSea .rcWaves .rcWave[data-wave] { min-height:4.2rem; }
+}
+/* 星轨。日期标记和刻度不跟随轨迹运动，真实轨道与右侧日期按钮互为等价入口。 */
+.trStars .rangeCharts { padding:0; border:none; background:none; display:flex; }
+.trOrbital { display:flex; flex-direction:column; gap:.5rem; width:100%; justify-content:center; min-height:0; }
+.trOrbital .rcFace { margin:0 auto; width:min(100%,21rem); }
+.trOrbital p { margin:0; display:flex; justify-content:center; gap:1.2rem; font-size:var(--caption); color:var(--muted); }
+.trWeekOrbit { display:grid; grid-template-columns:minmax(0,1fr) minmax(13rem,33%); align-items:center; gap:clamp(1.5rem,4.6cqi,3.55rem); }
+.trStars .trWeekOrbit .rcFace { width:100%; }
+@container trend (min-width:58.01rem) {
+  .trStars .rangeCharts { container-type:size; }
+  .trStars .trOrbital .rcFace { width:max(10rem,min(100%,100cqh - 10.8rem,24rem)); }
+  .trStars .trWeekOrbit .rcFace { width:max(12rem,min(100%,99cqh)); }
+  .trWeekOrbit { grid-template-rows:minmax(0,1fr); align-content:center; }
+  .trStars .rcMini { min-height:clamp(2rem,12cqh,3.75rem); }
+}
+.rcDial { background:radial-gradient(closest-side, color-mix(in srgb,var(--accent) 6%,transparent), transparent 95%); }
+.rcDial > text { font-size:10.7px; }
+.rcDial > text:nth-of-type(odd) { font-weight:650; fill:var(--ink); }
+.rcDial [data-ring-day] { color:var(--blue); cursor:pointer; }
+.rcDial [data-ring-day]:hover circle { stroke:var(--bar); stroke-opacity:.11; }
+.rcDial [data-ring-day] rect { fill:var(--bg); }
+.rcDial [data-ring-day] text { font-size:8.45px; }
+.rcDial [data-ring-day]:is(:hover,[aria-pressed=true]) { color:var(--accent); }
+.rcDial [data-ring-day][aria-pressed=true] rect { fill:currentColor; }
+.rcDial [data-ring-day][aria-pressed=true] text { fill:var(--bg); font-weight:700; }
+.trOrbital .rcFace > div { pointer-events:none; inset:33%; gap:.26rem; }
+.trOrbital .rcFace .rcValue { display:block; font-size:var(--unit); --figure:clamp(1.05rem,3.62cqi,1.88rem); --unit:clamp(.63rem,1.7cqi,.86rem); color:var(--ink); }
+.trOrbitLegend { display:flex; justify-content:space-between; gap:.45rem; font-size:var(--caption); margin-bottom:.55rem; color:var(--muted); }
+.trStars .rcSatellites { display:flex; flex-direction:column; padding:0; margin:0; border:0; gap:0; }
+.trStars .rcMini {
+  display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:.65rem;
+  width:100%; min-height:clamp(2.62rem,6.2dvh,3.7rem); font-size:var(--small);
+}
+.trStars .rcMini::before { content:''; width:.48rem; height:.48rem; border-radius:50%; background:var(--blue); margin-inline:.22rem; }
+.trStars .rcMini[aria-pressed=true]::before { background:var(--bar); outline:1px solid var(--bar); outline-offset:2px; }
+.trStars .rcMini .rcDate { text-decoration:none; }
+.trStars .rcMini .rcDate small { display:inline; margin-left:.3rem; font-size:var(--caption); }
+.trStars .rcMini .rcValue { font-size:var(--small); }
+.trHourStrip { flex:1; display:flex; flex-direction:column; padding-block:1rem; }
+.trHourStrip .rcHead button { color:var(--accent); }
+.trHourStrip .rcHours { grid-template-columns:repeat(24,minmax(0,1fr)); gap:.25rem; margin-block:.55rem 1.34rem; }
+.trHourStrip .rcHours button { display:flex; flex-direction:column; gap:.4rem; align-items:center; font-size:var(--caption); }
+.trHourStrip .rcHours button > span { display:flex; align-items:end; width:75%; height:clamp(3rem,11dvh,7rem); }
+.trHourStrip .rcHours button i { width:100%; background:var(--blue); display:block; border-radius:.24rem .24rem 0 0; }
+.trHourStrip .rcHours button[aria-pressed=true] { color:var(--accent); font-weight:650; }
+.trHourStrip .rcHours button[aria-pressed=true] i { background:var(--accent); }
+.trOccurrences { flex:1; min-height:0; display:flex; flex-direction:column; }
+.trOccurrences .rcHits { margin:0; flex:1; }
+.apSky .rcSatellites { border:0; margin:0; padding-block:clamp(.5rem,2.3dvh,1.65rem); border-bottom:1px solid var(--line); }
+.apSky .rcMini { gap:.46rem; position:relative; padding-bottom:.8rem; margin-bottom:.24rem; }
+.apSky .rcMini .rcDate { font-weight:500; color:var(--muted); text-decoration:none; }
+.apSky .rcMini .rcDate small { font:inherit; }
+.apSky .rcMini[aria-pressed=true] .rcDate { font-weight:650; color:var(--accent); }
+.apSky .rcMini .rcValue { font-size:var(--caption); }
+.apSky .rcDayRing { height:clamp(2rem,6.3dvh,3.7rem); color:var(--accent); }
+.apSky .rcDateStrip { margin-block:.55rem 0; gap:.18rem; }
+.apSky .rcDateStrip button { min-height:1.75rem; }
+.apSky .rcHit { border:none; border-radius:0; }
+@container rangeChart (max-width:36rem) {
+  .trWeekOrbit { grid-template-columns:minmax(0,1fr) minmax(11rem,34%); gap:.72rem; }
+  .trStars .rcMini { gap:.25rem; }
+  .trStars .rcMini .rcDate small { display:none; }
+  .trHourStrip .rcHours { grid-template-columns:repeat(12,minmax(0,1fr)); }
+  .trHourStrip .rcHours button > span { height:3rem; }
+  .trOrbital .rcFace > div { font-size:.72rem; }
+}
+@container rangeChart (max-width:29rem) {
+  .trWeekOrbit { grid-template-columns:minmax(0,1fr); gap:1rem; }
+  .trStars .trWeekOrbit .rcFace { max-width:24rem; }
+  .trStars .rcMini .rcDate small { display:inline; }
+  .trOrbital .rcFace .rcValue { --figure:1.38rem; }
+}
+/* 日轮的自然月保留周索引，单日保留时段查询。 */
+.apPalette .rangeCharts { margin-block:.75rem; padding:0; background:none; border:none; }
+.apWeeks,.rcBars { display:flex; align-items:center; gap:.5rem; }
+.apWeeks { overflow:auto; margin-bottom:.55rem; }
+.apWeeks button { min-width:4.5rem; flex:1; display:grid; gap:.1rem; text-align:center; padding:.36rem 0; color:var(--muted); font-size:var(--caption); }
+.apWeeks button[aria-pressed=true] { color:var(--accent); font-weight:650; }
+.rcStack { display:flex; flex:1; flex-direction:column; gap:.4rem; font-size:var(--caption); padding:.5rem .1rem; }
+.rcBand { display:flex; align-items:end; width:1.2rem; height:3.8rem; }
+.rcBand i { display:block; width:100%; height:var(--volume); background:var(--bar); border-radius:.25rem .25rem 0 0; }
+.rcStack[aria-pressed=true] .rcBand i { background:var(--accent); }
+@container rangeChart (max-width:34rem) {
+  .rcBars { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.3rem; }
+  .rcBand { height:2rem; }
 }

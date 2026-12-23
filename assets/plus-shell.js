@@ -44,7 +44,7 @@ function drawRibbons(){
  }
 }
 drawRibbons();
-new ResizeObserver(()=>{iframe.style.transform='scale('+frame.clientWidth/1200+')';iframe.tabIndex=innerWidth<760?-1:0}).observe(frame);
+new ResizeObserver(()=>{iframe.style.transform='scale('+frame.clientWidth/1280+')';iframe.tabIndex=innerWidth<760?-1:0}).observe(frame);
 const topnav=$('.a-top nav'),toggle=$('.burger');
 function open(v){toggle.setAttribute('aria-expanded',v?'true':'false');topnav.classList.toggle('open',v)}
 toggle.onclick=()=>open(!topnav.classList.contains('open'));

@@ -40,7 +40,35 @@ function journal() {
     return `<svg class="bookMark" aria-hidden="true" viewBox="0 0 96 52" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${signs[part - 1]}</svg>`;
   }
 
-  function entry(group, previous) {
+  // 纸面上方的两组等高线，取主题强调色。窄窗时给数值让位。
+  function landscape() {
+    const contours = (count, line, shade, density) =>
+      Array.from({length: count}, (_, i) =>
+        `<path data-ridge pathLength="1" d="${line(i)}" fill="none" stroke="${shade}" stroke-width=".86" opacity="${(density - i * .017).toFixed(3)}"/>`).join('');
+    const far = i => `M0 ${115+i*3} Q39 ${111+i*4} 81 ${89+i*4}T162 ${80+i*4} C243 ${110+i*5} 302 ${43+i*5} 385 ${54+i*3.2}`;
+    const near = i => `M0 ${82+i*4} C97 ${71+i*3} 186 ${148+i*2} 252 ${113+i*3} S339 ${81+i*3} 385 ${74+i*4}`;
+    // 位移、远近与振翅分层，保持两笔翼尖的粗细和山脊的位置稳定。
+    const bird = (plane, scale) => `<g class="bookFlight ambient ${plane}" opacity="0">
+      <g transform="scale(${scale})"><path class="bookWing ambient" fill="var(--ink)"
+        d="M-11 -3 Q-4 -4 0 0 Q4 -4 10 -3 Q4 -2 0 2 Q-4 -2 -11 -3Z"/></g></g>`;
+    return `<div class="bookScene" aria-hidden="true">
+    <svg class="bookAir" viewBox="0 0 385 154">
+      <defs><radialGradient id="bookAureole">
+        <stop offset=".54" stop-color="var(--bar)"/><stop offset="1" stop-color="var(--bar)" stop-opacity="0"/>
+      </radialGradient></defs>
+      <circle class="bookDawn ambient" cx="239" cy="66" r="63" fill="url(#bookAureole)" opacity="0"/>
+      <circle cx="239" cy="66" r="38" fill="var(--bar, var(--accent))" opacity=".83"/>
+      ${bird('bookDistant', .63)}${bird('bookNear', 1)}
+    </svg>
+    <svg class="bookHills" viewBox="0 0 385 154">
+      <path d="${far(0)}V155H0Z" fill="var(--canvas)"/>
+      ${contours(12, far, 'var(--bar, var(--accent))', .68)}
+      <path d="${near(0)}V155H0Z" fill="var(--canvas)"/>
+      ${contours(17, near, 'var(--muted)', .56)}
+    </svg></div>`;
+  }
+
+  function entry(group, previous, max) {
     const used = total(group.list);
     const time = group.e - group.s < 1 ? exactClock : clock;
     const range = time(group.s) + ' – ' + time(group.e);
@@ -69,6 +97,7 @@ function journal() {
         aria-haspopup="dialog" title="${range} · 使用 ${exactDuration(used)} · 查看明细">
         <span class="bookWhen"><time>${range}</time>${pause > 0 ? '<span class="bookPause">距上一段 ' + duration(pause) + '</span>' : ''}</span>
         <span class="bookApps">${lines}</span>
+        <span aria-hidden="true" class="bookMeasure"><i style="width:${100 * used / max}%"></i></span>
         ${note ? '<span class="bookNote">' + note + '</span>' : ''}
         <strong class="bookAmount">${duration(used)}</strong>
       </button>
@@ -84,27 +113,29 @@ function journal() {
         aria-controls="bookBody-${i}" aria-expanded="${chosen === i}" ${lead ? '' : 'disabled'}
         aria-label="${partNames[part]} · ${lead ? duration(minutes) + ' · ' + entries.length + ' 段 · ' + title : '没有记录'}">
         <strong>${lead ? duration(minutes) : '没有记录'}</strong>
-        ${lead ? `<span class="bookLead" title="${title}">${icon(lead.key)}<span>${esc(name(lead.key))}</span><small>${duration(lead.m)}</small></span>` : ''}
+        ${lead ? `<span class="bookLead" title="${title}"><span>${esc(name(lead.key))}</span><small>${portions[i]}</small></span>` : ''}
       </button>
     </div>`;
   }
 
   function body({ part, minutes, entries, from, to }, i) {
     if (!entries.length) return `<section id="bookBody-${i}" hidden></section>`;
-    const list = entries.map((group, j) => entry(group, entries[j - 1]));
+    const max = entries.reduce((m, group) => Math.max(m, total(group.list)), 0);
+    const list = entries.map((group, j) => entry(group, entries[j - 1], max));
     const first = entries[0].s, last = entries.at(-1).e;
     const format = last - first < 1 ? exactClock : clock;
     return `<section class="bookBody" id="bookBody-${i}" aria-labelledby="bookTitle-${i}" ${i === chosen ? '' : 'hidden'}>
       <header class="bookHeading">
-        <strong>${partNames[part]} · ${format(first)} – ${format(last)}</strong>
-        <span>${entries.length} 段 · ${portions[i]}</span>
+        <strong>${partNames[part]}</strong>
+        <span>${format(first)} – ${format(last)}　·　${entries.length} 段</span>
         ${overviewDeltas.period(minutes, Math.max(from, lo), Math.min(to, hi))}
+        ${overviewReview(first)}
       </header>
       <ol class="bookEntries" aria-label="${partNames[part]}记录">${list.join('')}</ol>
     </section>`;
   }
 
-  const lead = apps[0];
+
   const previousBody = previous?.querySelector('.bookBody:not([hidden])');
   const top = previousBody?.querySelector('.bookEntries').scrollTop;
   // 给今天的首次打开定位到最新段落。重绘时避免在阅读过程中自动滚动。
@@ -115,24 +146,24 @@ function journal() {
   return `<article class="bookPage" aria-label="时间手札" data-book-context="${esc(context)}">
     <div class="bookMast">
       <div class="bookIntro">
+        <div class="bookCaption">${scopeLabel()}${comparison.cutoff ? ' · 同步至 ' + comparison.cutoff : ''}</div>
         <button class="bookTotal big" data-total aria-haspopup="dialog" title="查看使用明细 · ${exactDuration(minutes)}">${duration(minutes, true)}</button>
-        <div class="bookCaption">${scopeLabel()}${comparison.cutoff ? ' · 同步至 ' + comparison.cutoff : ''}${compare ? ' · ' + compare : ''}</div>
+        ${compare ? `<button class="bookCaption" data-analysis aria-haspopup="dialog">${compare}</button>` : ''}
       </div>
-      <div class="bookStory">
-        <button data-app="0" aria-haspopup="dialog" title="${esc(name(lead.key))} · ${exactDuration(lead.m)}">
-          最常用 <strong>${esc(name(lead.key))}</strong> ${duration(lead.m)}
-        </button>
-        ${overviewDeltas.peakButton()}
-      </div>
-      <div class="bookTools">
+      <div class="bookStory">${overviewLeader()}${overviewDeltas.peakButton(undefined, '整点高峰')}</div>
+      ${landscape()}
+    </div>
+    <div class="bookChapters">
+      <div class="bookIndex" role="group" aria-label="选择章节">
+        <div class="bookTitle"><h2>时段目录</h2><span>${Number(currentDate.slice(5, 7))} 月 ${Number(currentDate.slice(-2))} 日</span></div>
+        ${chapters.map(heading).join('')}
+        <div class="bookTools">
         <button type="button" data-details aria-haspopup="dialog">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg>查找记录
         </button>
-        ${selector}
+          ${selector}
+        </div>
       </div>
-    </div>
-    <div class="bookChapters">
-      <div class="bookIndex" role="group" aria-label="选择章节">${chapters.map(heading).join('')}</div>
       ${chapters.map(body).join('')}
     </div>
   </article>`;
@@ -146,14 +177,14 @@ document.addEventListener('click', ({ target }) => {
     const previous = $('.bookToggle[aria-expanded=true]');
     previous.setAttribute('aria-expanded', 'false');
     const old = document.getElementById(previous.getAttribute('aria-controls'));
-    old.getAnimations().forEach((animation) => animation.cancel());
+    old.getAnimations({ subtree: true }).forEach((animation) => animation.cancel());
     old.hidden = true;
     toggle.setAttribute('aria-expanded', 'true');
     const next = document.getElementById(toggle.getAttribute('aria-controls'));
     next.hidden = false;
     if (next.animate && root.dataset.motion !== 'reduce') {
-      next.animate({ clipPath: ['inset(0 0 28%)', 'inset(0)'] },
-        { id: 'timetrace', duration: 190, easing: 'ease-out' });
+      next.querySelector('.bookEntries').animate({ opacity: [.35, 1], transform: ['translateY(4px)', 'none'] },
+        { id: 'timetrace', duration: 275, easing: 'cubic-bezier(.2,.75,.22,1)' });
     }
     return;
   }

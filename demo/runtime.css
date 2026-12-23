@@ -27,14 +27,14 @@
   }
 }
 #settings .settingsBrand, #settings .settingsPages {
-  grid-column:1; background:color-mix(in srgb, var(--canvas) 80%, var(--bg));
+  grid-column:1; --brand-surface:color-mix(in srgb, var(--canvas) 80%, var(--bg)); background:var(--brand-surface);
   padding-inline:clamp(9px, 1.4vw, 15px); border-right:1px solid var(--line); scrollbar-gutter:auto;
 }
 #settings .settingsBrand {
   display:flex; align-items:center; justify-content:center; gap:.65rem;
   font-weight:650; font-size:1.15rem; letter-spacing:.06em;
 }
-.settingsBrand .sign { color:var(--accent); width:1.6rem; height:auto; }
+.settingsBrand .sign { color:var(--brand-ink); width:1.6rem; height:auto; }
 #settings .sheetHead, #settings .sheetBody { grid-column:2; padding-inline:var(--panel-pad) var(--panel-end); }
 #settings .sheetHead { gap:.45rem; border-bottom:1px solid var(--line); }
 #settingsTitle { font-size:1.2rem; font-weight:650; margin:0 auto 0 0; outline:none; }
@@ -47,8 +47,8 @@
   min-height:2.85rem; white-space:nowrap; font-size:.95rem; font-weight:550; color:var(--muted);
   border-radius:var(--field-radius);
 }
-#settings .settingsPages button:hover { background:var(--hover); }
-#settings .settingsPages button[aria-pressed=true] { color:var(--accent); background:var(--wash); font-weight:650; }
+#settings .settingsPages button:hover { color:var(--accent); background:none; }
+#settings .settingsPages button[aria-pressed=true] { color:var(--accent); background:none; font-weight:680; }
 #settings .settingsPages svg, .schemeSettings svg { width:1.12rem; height:1.12rem; }
 #settings .sheetBody { padding-block:1.25rem; min-height:0; }
 #settings .sheetBody .serviceGroup { margin:1.15rem 0 .5rem; }
@@ -68,8 +68,9 @@
   color:var(--muted); font-size:var(--small); border-radius:var(--item-radius); min-height:var(--control);
   white-space:nowrap;
 }
+.schemeSettings button:hover:not(:disabled), #syncMinutes button:hover:not(:disabled) { color:var(--accent); background:none; }
 .schemeSettings [aria-pressed=true] {
-  color:var(--accent); background:var(--bg); font-weight:600; box-shadow:0 1px 4px #10192312;
+  color:var(--accent); font-weight:700;
 }
 #syncMinutes button { text-align:center; color:var(--muted); font-weight:550; }
 @container settings (min-width:26rem) {
@@ -160,8 +161,7 @@
   font-size: var(--small);
 }
 #syncMinutes button[aria-pressed='true'] {
-  background: var(--bg); color: var(--accent);
-  box-shadow: 0 1px 4px #10192312;
+  color: var(--accent); font-weight: 700;
 }
 #runtimeSettings .option:has(:disabled) { cursor: default; }
 #runtimeSettings:not(:has(#awOptions)) .option:has(#automatic) { min-height: 0; }

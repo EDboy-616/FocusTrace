@@ -1,70 +1,79 @@
 'use strict';
 
-// 同一列的累计边界使用相同的缓动比例，保证各层不会穿插。点选按原始时间桶裁剪。
+// 横向保留真实活跃区间，高度和点选共用同一组分时读数。
 const overview = (() => {
   let bins = [];
   let peak = 0, peakCount = 0, latest = 0, home = 0, current = -1;
   let lastContext = '', previewing = false;
   const screen = document.getElementById('screen');
   const label = (bin) => clock(bin.from) + ' – ' + clock(bin.to);
-  const center = (index) => ((index + 0.5) * 100) / bins.length;
   function calculate() {
     const [l, r] = extent();
     return timeBins(events, l, r, step).map(({ s: from, e: to, rows, value }) => {
-      const levels = [0, 0, 0, 0, 0];
-      for (const row of rows) levels[Math.min(row.app.index, 4)] += elapsedMs(row) / 60000;
-      for (let i = 1; i < levels.length; i++) levels[i] += levels[i - 1];
-      return { from, to, rows, levels, value };
+      // 游标对准本格最长的连续区间，避免落到该格内部的空闲处。
+      const spans = sessions(rows, 0);
+      const longest = spans.reduce((best, span) => !best || span.e - span.s > best.e - best.s ? span : best, null);
+      const marker = longest ? ((longest.s + longest.e) / 2 - from) * 100 / step : 50;
+      return { from, to, rows, spans, marker, value };
     });
   }
 
-  function waves(items) {
-    const point = (n) => Number(n.toFixed(3));
-    const layers = items.map((app, i) => {
-      const y = bins.map((bin) => point(100 - (bin.levels[i] * 100) / step));
-      const span = 100 / bins.length;
-      let path = 'M0 ' + y[0] + 'H' + point(center(0));
-      for (let j = 1; j < bins.length; j++) {
-        const x = point(span * j);
-        path += ' C' + x + ' ' + y[j - 1] + ' ' + x + ' ' + y[j] + ' ' + point(center(j)) + ' ' + y[j];
+  function waves() {
+    const round = n => +n.toFixed(5);
+    const x = t => round((t - bins[0].from) * 100 / (step * bins.length));
+    let outline = '', last = null;
+    // 每个有记录的小段都经过本格的实际读数。相邻等值点保持平台，
+    // 仅相接时连接；空闲即使发生在同一格中间，也要分别落到基线。
+    function endRun() {
+      if (!last) return;
+      const edge = x(last.e);
+      const dx = edge - last.x;
+      outline += `C${round(last.x + dx * .55)} ${last.y} ${round(edge - dx * .4)} 100 ${edge} 100`;
+      last = null;
+    }
+    for (const bin of bins) {
+      const y = round(100 - bin.value * 100 / step);
+      for (const span of bin.spans) {
+        const start = x(span.s), mid = x((span.s + span.e) / 2);
+        if (last && last.e !== span.s) endRun();
+        if (last) {
+          const edge = round((last.x + mid) / 2);
+          outline += `C${edge} ${last.y} ${edge} ${y} ${mid} ${y}`;
+        } else {
+          const dx = mid - start;
+          outline += `M${start} 100C${round(start + dx * .4)} 100 ${round(mid - dx * .55)} ${y} ${mid} ${y}`;
+        }
+        last = { x: mid, y, e: span.e };
       }
-      const surface = i === items.length - 1 ? ' id="tideSurface"' : '';
-      return `<g fill="${color(i)}"><path data-layer="${i}"${surface} d="${path} H100 V100 H0Z"/></g>`;
-    });
-    // 直接复用最外层的累计边界，反光在空档和零用量处随水面一同消失。
+    }
+    endRun();
     return `<svg class="tideWater" preserveAspectRatio="none" viewBox="0 0 100 100" aria-hidden="true">
       <defs>
         <linearGradient id="tideLight" x2="0" y2="1">
-          <stop stop-color="white" stop-opacity=".28"/>
-          <stop offset=".35" stop-color="white" stop-opacity="0"/>
-          <stop offset="1" stop-color="#0f296d" stop-opacity=".12"/>
+          <stop stop-color="var(--bar, var(--c0))" stop-opacity=".7"/>
+          <stop offset=".48" stop-color="var(--blue, var(--bar))" stop-opacity=".26"/>
+          <stop offset="1" stop-color="var(--bar, var(--c0))" stop-opacity=".37"/>
         </linearGradient>
-        <pattern id="tideGlints" width="19" height="37" patternUnits="userSpaceOnUse">
-          <g stroke="white" stroke-linecap="round" stroke-width=".5">
-            <path d="M1 2h2.5m.8 0h.5 M10 4h4 M3 9h3 M2 11h1 M13 14h2.5 M6 17h1.4
-              M9 22h1m.8 0h2.2 M4 26h3 M15 32h3 M1 35h1.5" opacity=".2"/>
-            <path d="M13 2h1 M16 8h2 M5 10.8h4 M1 19h3 M9 27h5 M4 32h1 M8 34h3" opacity=".12"/>
+        <path id="tideSurface" d="${outline}" vector-effect="non-scaling-stroke"/>
+        <clipPath id="tideBoundary"><use href="#tideSurface"/></clipPath>
+        <pattern id="tideRipple" width="23" height="110" patternUnits="userSpaceOnUse">
+          <path d="M0 39 Q6 56 11.5 39 T23 39V110H0Z" fill="var(--accent)" opacity=".078"/>
+          <path d="M0 68 Q6 48 11.5 68 T23 68V110H0Z" fill="var(--bar)" opacity=".22"/>
+          <g stroke="white" fill="none" opacity=".44">
+            ${Array.from({length:11}, (_,i)=>`<path vector-effect="non-scaling-stroke" stroke-width=".75" d="M0 ${34+7*i}q4.5 12 11.5 0t11.5 0"/>`).join('')}
           </g>
         </pattern>
       </defs>
-      ${layers.reverse().join('')}
+      <use data-layer="0" href="#tideSurface" fill="var(--c0)" opacity=".19"/>
       <use href="#tideSurface" fill="url(#tideLight)"/>
-      <use href="#tideSurface" fill="url(#tideGlints)"/>
+      <g clip-path="url(#tideBoundary)" pointer-events="none">
+        <rect class="tideCurrent ambient" x="-23" width="123" height="100" fill="url(#tideRipple)"/>
+      </g>
+      <use href="#tideSurface" fill="none" stroke="var(--accent)" stroke-width="1.42"/>
     </svg>`;
   }
 
-  // 边栏底纹独立于时段详情，移动游标时保持静止。
-  const currents = `<svg class="tideCurrents" viewBox="0 0 320 116" preserveAspectRatio="none" aria-hidden="true">
-    <path d="M0 21 C115 140 217 -28 320 32 V116 H0Z" fill="var(--c1)" opacity=".09"/>
-    <path d="M0 46 C90 -4 194 145 320 9 V116 H0Z" fill="var(--accent)" opacity=".055"/>
-    <g fill="none" stroke="var(--accent)" stroke-width=".85" opacity=".22">
-      ${Array.from({ length: 10 }, (_, i) =>
-        `<path pathLength="1" d="M0 ${21 + 8 * i} C115 ${140 - 6 * i} 217 ${-28 + 14 * i} 320 ${32 + 4 * i}"/>`
-      ).join('')}
-    </g>
-  </svg>`;
-
-  function chart(items, hour) {
+  function chart(hour) {
     const sections = step === 5 ? 5 : step === 60 ? 4 : 3;
     const yGrid = Array.from({ length: sections + 1 }, (_, i) => {
       const tick = (step * (sections - i)) / sections;
@@ -97,14 +106,15 @@ const overview = (() => {
           bin,
           i,
         ) => `<button class="tideHit" data-tide="${i}" tabindex="${i === current ? 0 : -1}" aria-pressed="${i === current}"
-      aria-label="${label(bin)} · ${exactDuration(bin.value)}" style="--level:${(bin.value * 100) / step}%">${i === current ? '<span class="tideMarker" aria-hidden="true"><i></i></span>' : ''}</button>`,
+      aria-label="${label(bin)} · ${exactDuration(bin.value)}" style="--level:${(bin.value * 100) / step}%;--pin:${bin.marker}%">${i === current ? '<span class="tideMarker" aria-hidden="true"><i></i></span>' : ''}</button>`,
       )
       .join('');
     const position = (minute) => (minute - bins[0].from) * 100 / (step * bins.length);
     const start = Math.max(0, position(hour.s)), end = Math.min(100, position(hour.e));
     return `<div class="tideChart"><div class="tideInner">${yGrid}
       <span class="tidePeakBand" style="left:${start}%;width:${end - start}%" aria-hidden="true"></span>
-      ${waves(items)}
+      <span class="tidePeakLabel" style="left:clamp(3.4rem, ${(start+end)/2}%, 100% - 3.4rem)" aria-hidden="true">${clock(hour.s)} – ${clock(hour.e)}</span>
+      ${waves()}
       <div class="tideCursor" role="group" aria-label="用时起伏，用左右键切换时段">${buttons}</div>
       <div class="tideX">${xLabels}</div></div></div>`;
   }
@@ -141,18 +151,22 @@ const overview = (() => {
   }
 
   function legend(items) {
-    const cells = items
-      .map((app) => {
-        const title = app.more ? '其余 ' + app.count + ' 个应用' : name(app.key);
-        const action = app.more ? 'data-others' : 'data-app="' + app.index + '"';
-        return `<button class="tideKey" data-tint="${app.index}" ${action} aria-haspopup="dialog" style="--tone:${color(app.index)}"
-        title="${esc(title)} · ${exactDuration(app.m)} · ${app.pct}"><span class="tideKeyTitle">${icon(app.key)}
-        <span>${esc(title)}</span></span><span class="tideKeySum"><i></i><strong>${duration(app.m)}</strong><em>${app.pct}</em></span></button>`;
-      })
-      .join('');
-    return `<section class="tideLegend" aria-label="其他应用用时">
-      <div class="tideKeys" style="--count:${items.length}">${cells}</div>
-      <button class="link forward" data-more aria-haspopup="dialog">全部 ${apps.length} 个应用</button></section>`;
+    const cells = items.filter(a => !a.more).map(app => {
+      const title = esc(name(app.key));
+      return `<button class="tideKey" data-app="${app.index}" aria-haspopup="dialog" title="${title} · ${exactDuration(app.m)} · ${app.pct}">
+        <span class="tideKeyTitle">${icon(app.key)}<span>${title}</span></span>
+        <strong>${duration(app.m)}</strong>
+        <span class="tideMeter"><i style="width:${100 * app.m / items[0].m}%"></i></span>
+      </button>`;
+    });
+    const more = items.find(a => a.more);
+    return `<section class="tideLegend" aria-label="常用应用">
+      <div class="tideLegendHead"><h2>常用应用</h2>
+        ${more ? `<button class="tideOthers" data-others aria-haspopup="dialog">其余 ${more.count} 个 · ${duration(more.m)}</button>` : ''}
+        <button class="link forward" data-more aria-haspopup="dialog">全部 ${apps.length} 个应用</button>
+      </div>
+      <div class="tideKeys" style="--count:${cells.length}">${cells.join('')}</div>
+    </section>`;
   }
 
   function inspect(index, { focus = false, animate = true } = {}) {
@@ -252,7 +266,7 @@ const overview = (() => {
   });
 
   return function overview() {
-    const [lead, ...others] = aggregate();
+    const items = aggregate();
     const hour = overviewDeltas.peakHour();
     const compare = compareLabel(true);
     // 只保留正在用键盘查看的时段，鼠标滑过的旧列不应阻止新记录跟进。
@@ -281,21 +295,22 @@ const overview = (() => {
     return `<div class="tide">
       <section class="tidePanel">
         <div class="tideMain">
-          <div class="tideHeader"><div><span class="tideScope">${scopeLabel()}${comparison.cutoff ? ' · 同步至 ' + comparison.cutoff : ''}</span>
-            <div class="tideMetric"><button class="big" data-total aria-haspopup="dialog" title="全部明细 · ${exactDuration(minutes)}">${duration(minutes, true)}</button>
-            ${compare ? '<span>' + compare + '</span>' : ''}</div>
-          </div>${picker}</div>
-          <div class="tideHighlights">
-            <button class="tideLeader" data-app="0" title="最常用 · ${esc(name(lead.key))} · ${exactDuration(lead.m)}" aria-haspopup="dialog">
-              ${icon(lead.key)}<strong>${esc(name(lead.key))}</strong><span>${duration(lead.m)}</span><em>${lead.pct}</em>
-            </button>
+          <div class="tideHeader">
+            <div class="tideTotal">
+              <span class="tideScope">${scopeLabel()}${comparison.cutoff ? ' · 同步至 ' + comparison.cutoff : ''}</span>
+              <div class="tideMetric">
+                <button class="big" data-total aria-haspopup="dialog" title="全部明细 · ${exactDuration(minutes)}">${duration(minutes, true)}</button>
+                ${compare ? `<button class="tideChange" data-analysis aria-haspopup="dialog">${compare}</button>` : ''}
+              </div>
+            </div>
+            ${overviewLeader()}
             ${overviewDeltas.peakButton(hour, '整点高峰')}
           </div>
-          ${chart([lead, ...others], hour)}
+          ${chart(hour)}
+          <div class="tideSettings">${picker}<span>纵轴为每格实际用时，空闲时断开</span>${overviewReview()}</div>
         </div>
         <aside class="tideDetail" aria-label="分时用量">${detail(bins[current])}</aside>
-        ${currents}
-      </section>${others.length ? legend(others) : ''}
+      </section>${legend(items)}
     </div>`;
   };
 })();

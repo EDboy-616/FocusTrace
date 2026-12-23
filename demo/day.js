@@ -59,7 +59,12 @@ function appShares(nums, limit = 5) {
   return [...labels, ...shares(tail, points)];
 }
 // 这些图片仅用于示例。本机记录只使用当前设备解析出的图标。
-
+const sampleIcons = {
+  wps: 'wps',
+  msedge: 'edge',
+  weixin: 'weixin',
+  potplayermini64: 'pot',
+};
 let localApps = new Map();
 const periods = [
   [0, 1440],
@@ -70,7 +75,12 @@ const periods = [
 const partNames = ['全天', '上午', '下午', '晚上'];
 const sampleDate = '2026-12-19';
 const estimateSwitch = $('#includeEstimates');
-estimateSwitch.checked = read('includeEstimates') === 'yes';
+const allowEstimates = !window.timeTrace?.desktop?.macOS;
+estimateSwitch.checked = allowEstimates && read('includeEstimates') === 'yes';
+if (!allowEstimates) {
+  estimateSwitch.disabled = true;
+  estimateSwitch.closest('.option').hidden = true;
+}
 let coverage = null;
 // 沿用用户原来的启动视图，此后记住最后选定的界面主题。
 const savedStart = read('startup');
@@ -81,8 +91,8 @@ if (['a', 'b', 'c', 'd'].includes(savedStart)) {
 const initialView = read('view');
 let view = ['a', 'b', 'c', 'd'].includes(initialView) ? initialView : 'd';
 const params = new URLSearchParams(location.search);
-// 预加载失败时只允许示例，不尝试连接网页服务。
-const desktop = location.protocol === 'timetrace:';
+// 网页仅使用内置示例，不提供本机数据源。
+const desktop = false;
 const sampleOnly = true;
 const localOnly = false;
 let sample = true;
@@ -199,7 +209,18 @@ function icon(k) {
   const background = sample ? '' : localApps.get(k)?.background || '';
   const label = k === '其他' ? '⠿' : Array.from(name(k))[0]?.toUpperCase() || '?';
   const image = src ? `<img alt="" data-background="${esc(background)}" src="${esc(src)}">` : '';
-  return `<span class="icon" aria-hidden="true">${esc(label)}${image}</span>`;
+  // 离线示例用文字和简笔图形区分应用，实际记录沿用本机图标。
+  const example = sample && !src && Object.hasOwn(sampleIcons, k) && sampleIcons[k];
+  const line = example && ({
+    edge: 'M18 12a6 6 0 1 0-1.5 4M6 12h12',
+    weixin: 'M7 15 4 16l.8-3A5.8 5.8 0 0 1 3 9c0-3 3-5 6.5-5S16 6 16 9M20 16l.7 3-3-1c-4 1-8-1-8-4.5S12 9 15.6 9s6 2 6 4.5c0 1-.6 2-1.6 2.5Z',
+    pot: 'M7 5v14l12-7Z',
+  })[example];
+  const glyph = line
+    ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="${line}"/></svg>`
+    : esc(label);
+  const hint = example ? ` data-example="${example}"` : '';
+  return `<span class="icon" aria-hidden="true"${hint}>${glyph}${image}</span>`;
 }
 document.addEventListener(
   'error',
@@ -232,7 +253,7 @@ async function loadAppIcons(id, checkOnly = false, attempt = 0) {
     for (const { exe, name: product, png, background } of entries) {
       const key = appBase(exe).toLowerCase();
       // 保留中文系统名和产品别名，其他应用可以用本机版本信息纠正进程名。
-      const label = ['weixin', 'wechat', 'explorer', 'windowsterminal', 'searchhost', 'wps', 'focustrace'].includes(key)
+      const label = ['weixin', 'wechat', 'explorer', 'windowsterminal', 'searchhost', 'wps', 'hourink'].includes(key)
         ? ''
         : product;
       const old = localApps.get(key);
@@ -274,7 +295,7 @@ function records(list, estimated = false) {
 function dayRows(dayData) {
   const original = records(dayData?.events);
   const measured = dayCompare.timeline(original);
-  const estimates = records(dayData?.sampling?.estimates, true);
+  const estimates = allowEstimates ? records(dayData?.sampling?.estimates, true) : [];
   const combined =
     estimateSwitch.checked && estimates.length ? measured.concat(estimates).sort((a, b) => a.s - b.s) : measured;
   return { measured, estimates, combined, overlap: dayData?.overlapMs || measured !== original };
@@ -301,7 +322,7 @@ function prepare() {
   all = confirmed(current.combined);
   events = fullDay() ? all : byRange(all, ranges);
   coverage = null;
-  if (data.sampling && !sample) {
+  if (allowEstimates && data.sampling && !sample) {
     const selected = (rows) => fullDay() ? confirmed(rows) : byRange(confirmed(rows), ranges);
     coverage = dayCompare.coverage(
       selected(data.sampling.active.map(([s, e]) => ({ s, e }))),
@@ -531,6 +552,9 @@ function emptyRange(model) {
 }
 function emptyDay() {
   const todayEmpty = currentDate === today() && !sample;
+  if (todayEmpty && fullDay() && data.sync?.authorized === false && window.timeTrace?.desktop?.macOS)
+    return blankState('尚未连接 ActivityWatch','允许读取后，这里会显示本机记录。已保存的历史仍可按日期查看。',
+      '<button class="link forward" data-connect>打开数据与同步</button>');
   const headline = !fullDay() ? '这个时段没有记录' : todayEmpty ? '今天还没有使用记录' : '这一天没有使用记录';
   const note = !fullDay()
     ? ''
@@ -555,6 +579,7 @@ function emptyDay() {
 let windowMoving = false, redrawAfterMove = false, refreshAfterMove = false;
 function setWindowMoving(moving) {
   windowMoving = moving;
+  $('#screen').toggleAttribute('data-moving', moving);
   if (moving) return;
   const draw = redrawAfterMove, read = refreshAfterMove;
   redrawAfterMove = refreshAfterMove = false;
@@ -583,6 +608,7 @@ function drawScreen(reason, action) {
   const focusId = $('#screen').contains(active) ? active.id : '';
   updateStatus();
   const screen = $('#screen');
+  const resumeArt = dayMotion.ambient(screen);
   screen.inert = false;
   screen.removeAttribute('aria-busy');
   if (!data) {
@@ -605,6 +631,7 @@ function drawScreen(reason, action) {
           : { a: overview, b: journal, c: tracks, d: distribution }[view]();
   for (const field of screen.querySelectorAll('select')) pickers.sync(field);
   if (atlas) sunAtlas.restore(atlas);
+  resumeArt?.();
   if (focusId) document.getElementById(focusId)?.focus({ preventScroll: true });
   else if (reason === 'silent' && active.matches('[data-tide]'))
     $('[data-tide][aria-pressed=true]')?.focus({ preventScroll: true });
@@ -951,6 +978,7 @@ $('#details').onclose = () => {
   });
 };
 estimateSwitch.onchange = () => {
+  if (!allowEstimates) { estimateSwitch.checked = false; return; }
   save('includeEstimates', estimateSwitch.checked ? 'yes' : 'no');
   offset = null;
   render('estimates');
@@ -978,6 +1006,7 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b || b.disabled) return;
   const d = b.dataset;
+  if ('connect' in d) return $('#sourceLabel').click();
   if ('analysis' in d) return openAnalysis();
   if ('total' in d) return openDetails(events, '使用明细');
   if (d.view) return workspace.changeTheme(d.view);

@@ -21,18 +21,16 @@ function showApplications(panel, { state, model, selectedDay: day, scope, go, ch
   let inspect = view === 'c' && panel.querySelector('.ap-c [data-dial]')?.ariaExpanded === 'true';
   const rows = day.rows.filter((r) => r.key === key);
   const totalDay = total(rows);
-  const dayValue = totalDay ? duration(totalDay) : day.status || '未见该应用';
   const title = esc(name(key));
-  const tone = (i) => view === 'd' && i >= 4 ? 'var(--ap-tone-' + (i - 4) % 5 + ')' : color(i);
+
   const share = used ? esc(percent(used, model.minutes)) : '—';
   // 周、月里选中的某一天可能没有该应用。回看时定位到范围内最近的有记录日。
   const browseDay = totalDay ? day : usedDays.at(-1);
   const browse = `<button class="link forward" data-browse ${browseDay ? '' : 'disabled'}
-    title="${browseDay ? '回看' + short(browseDay.date) + '的' + title + '记录' : '所选范围内没有记录'}">回看此应用</button>`;
+    title="${browseDay ? '回看' + short(browseDay.date) + '的' + title + '记录' : '所选范围内没有记录'}">回看此应用${browseDay && !totalDay ? ' · ' + short(browseDay.date) : ''}</button>`;
   const scopeText = [];
   if (!single) scopeText.push(period === 'week' ? '近 7 天累计' : '月内累计', '使用 ' + usedDays.length + ' 天');
   if (scope !== '全天') scopeText.push(esc(scope));
-  if (used && view !== 'd') scopeText.push('占总用时 ' + share);
   const facts = `<p class="apFacts">${scopeText.map((x) => `<span>${x}</span>`).join('')}</p>`;
   const value = `<div class="big apValue" title="${used ? exactDuration(used) : ''}">${used ? duration(used, true) : '—'}</div>`;
   const heading = `<h2>${icon(key)}<span title="${title}">${title}</span></h2>`;
@@ -48,57 +46,59 @@ function showApplications(panel, { state, model, selectedDay: day, scope, go, ch
     const entries = model.apps.map((a, i) => {
       const text = esc(name(a.key));
       const hint = text + ' · ' + exactDuration(a.m) + ' · ' + esc(percent(a.m, model.minutes));
-      const mark = view === 'b' ? `<small>${pad(i + 1)}</small>` : icon(a.key);
-      return `<button class="apProgram" data-program data-key="${esc(a.key)}" aria-pressed="${a.key === key}" title="${hint}" style="--tone:${tone(i)}">
+      const mark = (view === 'a' ? '' : `<small>${pad(i + 1)}</small>`) + (view === 'b' ? '' : icon(a.key));
+      return `<button class="apProgram" data-program data-key="${esc(a.key)}" aria-pressed="${a.key === key}" title="${hint}">
         ${mark}<span class="name">${text}</span><span>${duration(a.m)}</span></button>`;
     });
     const list = `<div class="programList" data-scroll-id="apps-${view}">${entries.join('')}
       <span class="muted" id="noProgram" role="status" hidden>没有匹配的应用</span></div>`;
     return `<div class="apIndex">
       <div class="apSearch"><h3>${label} <small id="programCount">${model.apps.length}</small></h3>
-        <input id="findProgram" type="search" autocomplete="off" aria-label="搜索应用" placeholder="搜索名称或进程" value="${esc(query)}"></div>
+        <input id="findProgram" type="search" autocomplete="off" aria-label="搜索应用" placeholder="搜索应用或进程" value="${esc(query)}"></div>
       ${view === 'a' ? strip(list, '应用') : list}</div>`;
   }
 
   function dates() {
     if (single) return '';
+    const max = Math.max(1 / 60000, ...model.days.map(amount));
     const entries = model.days.filter((d) => d.status !== '未来日期').map((d) => {
       const m = amount(d);
       const text = m ? duration(m) : d.status || '未见该应用';
       const label = short(d.date) + ' ' + weekday(d.date) + ' · ' + (m ? exactDuration(m) : text);
       return `<button data-day="${d.date}" aria-pressed="${day.date === d.date}"
-        title="${label}" aria-label="${label}"><span>${short(d.date)}</span><b>${text}</b></button>`;
+        title="${label}" aria-label="${label}"><span>${+d.date.slice(5, 7)}/${+d.date.slice(8)} ${weekday(d.date)}</span>
+        ${view === 'a' ? '' : `<span class="apDailyBar"><i style="height:${m * 100 / max}%"></i></span>`}
+        <b>${!m && !d.status ? '—' : text}</b></button>`;
     });
     return strip(`<div class="apDates" role="group" aria-label="选择日期">${entries.join('')}</div>`, '日期');
   }
 
   // 片段已扣除空闲，回看时按原记录编号和真实起点定位。手札只展示前后应用，不读取窗口标题。
+  const longest = rows.reduce((n,r) => Math.max(n, elapsedMs(r)), 1);
   function record(r) {
     const time = day.clock.label(r.s, 'seconds') + ' – ' + day.clock.label(r.e, 'seconds');
     const length = exactDuration(r.e - r.s) + (r.estimated ? ' · 估算' : '');
     let detail = '';
-    if (view === 'b') {
+    if (view === 'b' || view === 'd') {
       const before = day.original[r.index - 1],
         after = day.original[r.index + 1];
       const neighbor = (item, label) => (item ? `<span><em>${label}</em>${esc(name(item.key))}</span>` : '');
-      detail = `<span class="apContext">${neighbor(before, '前一条')}${neighbor(after, '后一条')}</span>`;
+      detail = `<span class="apContext">${before ? neighbor(before, '上一条') : '当日首条'}${view === 'b' ? neighbor(after, '下一条') : ''}</span>`;
     }
-    if (view === 'd') {
-      const ratio = elapsedMs(r) / Math.round(totalDay * 60000);
-      detail = `<span class="apMeasure"><i style="width:${ratio * 100}%"></i></span>`;
-    }
+    detail += `<span class="apMeasure"><i style="width:${elapsedMs(r) * 100 / longest}%"></i></span>`;
     return `<button class="apRecord" data-record="${r.index}" data-at="${r.s}" data-stop="${r.e}" title="回看这条记录和前后应用">
-      <time>${time}</time><b>${length}</b>${detail}<span class="apRead forward">回看</span></button>`;
+      <time>${time}</time>${detail}<b>${length}</b><span class="apRead forward">回看</span></button>`;
   }
 
   function picked(body) {
-    const title = single ? '使用记录' : short(day.date) + '　' + weekday(day.date);
-    const heading = view === 'b' ? `<span class="apStamp">${title}</span>　前后应用` : title;
-    const count = rows.length + ' 条';
+    const title = single ? '使用记录' : short(day.date);
+    const heading = view === 'b' ? `<span class="apStamp">${title}</span>` : title;
     const selected = `<div class="apDateTitle"><h3>${heading}</h3>
-      ${single ? '' : `<strong>${dayValue}</strong>`}${rows.length ? `<small>${count}</small>` : ''}
-      <button class="link forward" data-open-day>当天总览</button></div>`;
-    return `<section class="pickedDay"${inspect ? ' hidden' : ''}>${selected}${rows.length ? body : ''}</section>`;
+      ${single ? '' : `<small>${weekday(day.date)}</small>`}
+      ${rows.length ? `<small>${rows.length} 条记录</small>` : ''}
+      <button class="link forward" data-open-day>当天总览</button>${browse}</div>`;
+    return `<section class="pickedDay"${inspect ? ' hidden' : ''}>${selected}${rows.length ? body :
+       `<div class="apAbsent">${day.status ? esc(day.status) : '当天没有使用该应用的记录'}</div>`}</section>`;
   }
   // 保持从早到晚的原始顺序，只让今天可滚动的明细默认贴到末条。
   const live = !sample && day.date === today();
@@ -113,54 +113,42 @@ function showApplications(panel, { state, model, selectedDay: day, scope, go, ch
       const chunk = items.slice(i, i + size).map(record).join('');
       html += i && i + size < items.length ? `<div class="apBatch" style="--count:${size}">${chunk}</div>` : chunk;
     }
-    return view === 'a' ? html : recordList(html);
+    return recordList(html);
   }
   const chart = (days = model.days, mode = period, dayContent = '') =>
     rangeCharts({ view, days, date: day.date, period: mode, key, hour: state.hour, dayContent, inspect });
 
+  const mast = `<div class="apMast"><div>${heading}${facts}</div>
+    <div><span>${single ? '当日用时' : '累计用时'}</span>${value}</div>
+    <div class="apRatio"><span>占总用时</span><strong>${share}</strong></div></div>`;
   function tide() {
-    // 仅在这个视图按当地时段拆开跨章片段；共同的起止边界保证三段之和等于当日用时。
-    const parts = periods.slice(1).map((wall, i) => {
-      const pieces = byRange(rows, day.clock.period(wall));
-      if (!pieces.length) return '';
-      return `<section><h4>${partNames[i + 1]}${pieces.length > 1 ? ` <span>${duration(total(pieces))}</span>` : ''}</h4>
-        ${records(pieces)}</section>`;
-    });
     return `${programs('应用')}
-      <div class="apSurf tide"><div class="apCoast">${heading}${value}${facts}${browse}</div>
-        ${chart([day], 'day')}</div>${dates()}
-      ${picked(recordList(parts.join(''), 'apRecords apPhases'))}`;
+      <div class="apCoast">${mast}${dates()}</div>
+      <div class="apSurf tide">${chart([day], 'day')}${picked(records())}</div>`;
   }
-
-  const mast = `<div class="apMast"><div>${heading}${facts}</div>${value}${browse}</div>`;
   function journal() {
-    return `${programs('应用索引')}
-      <article class="apArticle">
-        ${mast}${dates()}${picked(records())}
-      </article>`;
+    return `${programs('应用索引')}<article class="apArticle">${mast}${dates()}${picked(records())}</article>`;
   }
-
   function orbit() {
-    return `${programs('应用')}<div class="apSky">
-      ${mast}
-      ${chart(model.days, period, picked(records()))}</div>`;
+    return `${programs('应用排行')}<div class="apSky">${mast}${chart(model.days, period, picked(records()))}</div>`;
   }
-
   function mosaic() {
-    // 所有应用按同一分母分配宽度。搜索只过滤下方的应用名，不重算色块。
-    const band = model.apps.map((a, i) => {
-      const hint = esc(name(a.key)) + ' · ' + esc(percent(a.m, model.minutes)) + ' · ' + exactDuration(a.m);
-      return `<button data-key="${esc(a.key)}" data-share tabindex="-1" aria-label="${hint}" title="${hint}"
-        aria-pressed="${key === a.key}" style="width:${(100 * a.m) / model.minutes}%;--tone:${tone(i)}">${key === a.key ? sunPatterns.forApp(a.key) : ''}</button>`;
-    });
-    return `<div class="apPalette">
-      <div class="apRatio">${heading}<div><strong title="占同期全部应用" aria-label="占同期全部应用 ${share}">${share}</strong>${value}</div>${facts}${browse}</div>
-      <div><div class="apRibbon" role="group" aria-label="各应用用时份额">${band.join('')}</div>
-        ${programs('全部应用')}</div></div>
-      <div class="apBreakdown">${chart()}${picked(records())}</div>`;
+    return `${programs('应用排行')}<div class="apPalette">${mast}
+      ${period === 'week' ? dates() : chart()}${picked(records())}</div>`;
   }
-
+  // 只在同一组日期中更换应用时接续当前柱高，静默同步、选日和换肤均不重播。
+  const prior = panel.querySelector('.ap-' + view + ' .apProgram[aria-pressed=true]')?.dataset?.key;
+  const heights = new Map();
+  if (prior && prior !== key && root.dataset.motion !== 'reduce')
+    for (const node of panel.querySelectorAll('.apDailyBar i')) heights.set(node.closest('[data-day]').dataset.day, getComputedStyle(node).height);
   panel.innerHTML = `<div class="apPage">${notice}<div class="apLayout ap-${view}">${{ a: tide, b: journal, c: orbit, d: mosaic }[view]()}</div></div>`;
+  if (heights.size) {
+    for (const node of panel.querySelectorAll('.apDailyBar i')) {
+      const previous = heights.get(node.closest('[data-day]').dataset.day);
+      if (previous) node.animate({height: [previous, node.style.height]},
+        {id: 'timetrace', duration: 285, easing:'cubic-bezier(.2,.72,.24,1)'});
+    }
+  }
   // 用户已经向上浏览时，workspace 会在重绘后恢复原位置。
   for (const list of panel.querySelectorAll('[data-follow-latest]')) restoreScroll(list, list.scrollHeight);
   const input = panel.querySelector('#findProgram');
@@ -224,7 +212,7 @@ function showApplications(panel, { state, model, selectedDay: day, scope, go, ch
     function fitStrip(left = list.scrollLeft) {
       // 按整项翻动，避免两侧只露出半个日期或被截断的应用名。
       const rem = parseFloat(getComputedStyle(root).fontSize);
-      const width = list === index ? (strip.clientWidth / rem < 27 ? 8.8 : 10.6) : 7;
+      const width = list === index ? (strip.clientWidth / rem < 27 ? 7.9 : 9.15) : 6.1;
       const items = [...list.querySelectorAll('button:not([hidden])')];
       const count = items.length;
       const fits = count * width <= strip.clientWidth / rem;
@@ -322,10 +310,8 @@ function showApplications(panel, { state, model, selectedDay: day, scope, go, ch
     if ('record' in d)
       return go('review', { focus: { date: day.date, at: +d.at, from: +d.at, to: +d.stop } });
     if ('key' in d) {
-      // 在日轮色带选中未显示的应用时，让下方索引同步回到选中项。
-      if ('share' in d) input.value = '';
+      if (!inspect && event.target.closest('button')?.getAttribute?.('aria-pressed') === 'true') return;
       select({ key: d.key, focus: null, hour: d.key === key ? state.hour : null });
-      if ('share' in d) reveal(panel.querySelector('.programList'));
     }
   });
 }

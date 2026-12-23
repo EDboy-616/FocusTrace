@@ -121,10 +121,19 @@ const sunPatterns = (() => {
   const pool = [];
   const rest = Symbol('其他应用');
   const prints = new Map();
+  // 把日月、放射几何和横向线纹交错发出，避免首屏全是近似的圆盘。
+  function shuffle() {
+    const groups = [[0, 5, 7, 11], [1, 3, 4, 9], [2, 6, 8, 10]];
+    const take = list => list.splice(Math.floor(Math.random() * list.length), 1)[0];
+    while (groups[0].length) {
+      const round = groups.slice();
+      while (round.length) pool.push(take(take(round)));
+    }
+  }
   function base(key) {
     if (!chosen.has(key)) {
-      if (!pool.length) pool.push(...designs.keys());
-      const [family] = pool.splice(Math.floor(Math.random() * pool.length), 1);
+      if (!pool.length) shuffle();
+      const family = pool.pop();
       chosen.set(key, family * variants + Math.floor(Math.random() * variants));
     }
     return chosen.get(key);
@@ -147,14 +156,37 @@ const sunPatterns = (() => {
       return id;
     });
   }
-  function draw(id) {
-    if (prints.has(id)) return prints.get(id);
+  // 只有总览首块有常驻动效。把入场与循环分在两层，避免重写彼此的变换。
+  function movingPrint(texture, family, x, y, id) {
+    // 原画 240 × 240，四侧各留 48 个单位，旋转和横移时仍覆盖卡片边缘。
+    const pct = value => (100 * value / 336) + '%';
+    const shift = (x, y) => `translate(${pct(x)},${pct(y)})`;
+    let motion;
+    switch (family) {
+      case 0: case 5: case 11: motion = 'scale(1.115)'; break;
+      case 2: motion = shift(0, -12); break;
+      case 6: motion = shift(-10, -8); break;
+      case 8: motion = shift(0, 13); break;
+      case 10: motion = shift(-6, 10); break;
+      default: motion = 'rotate(18deg)';
+    }
+    return `<span class="sunArt" data-pattern="${id}" aria-hidden="true">
+      <span class="sunWheel" style="--sun-pivot:${pct(x + 48)} ${pct(y + 48)};--sun-travel:${motion}">
+        <svg class="ambient sunSweep" viewBox="-48 -48 336 336" aria-hidden="true" focusable="false"
+          fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">${texture}</svg>
+      </span>
+    </span>`;
+  }
+  function draw(id, moving = false) {
+    const key = moving ? 'hero-' + id : id;
+    if (prints.has(key)) return prints.get(key);
     const v = id % variants;
     const x = [177, 203, 189, 218, 168][v];
     const y = [116, 145, 92, 119, 139][v];
-    const texture = designs[Math.floor(id / variants)](v, x, y);
-    const svg = `<svg class="sunArt" data-pattern="${id}" viewBox="0 0 240 240" preserveAspectRatio="xMaxYMid slice" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">${texture}</svg>`;
-    prints.set(id, svg);
+    const family = Math.floor(id / variants);
+    const texture = designs[family](v, x, y);
+    const svg = moving ? movingPrint(texture, family, x, y, id) : `<svg class="sunArt" data-pattern="${id}" viewBox="0 0 240 240" preserveAspectRatio="xMaxYMid slice" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">${texture}</svg>`;
+    prints.set(key, svg);
     return svg;
   }
   // 应用本身沿用总览的图案。细分日期或时段时，每块跨五类，七日内不重复。

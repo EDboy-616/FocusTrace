@@ -87,11 +87,10 @@
   border-radius: 0.8rem; border: 1px solid var(--line);
   text-align: center;
 }
+.viewChoices button:hover:not(:disabled) { background: transparent; color: var(--accent); }
 .viewChoices button[aria-pressed='true'] {
   color: var(--accent);
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 6%, var(--bg));
-  box-shadow: inset 0 0 0 0.5px;
+  background: transparent;
 }
 .viewChoices button[aria-pressed='true']::before, .viewChoices button[aria-pressed='true']::after {
   content: '';
@@ -193,7 +192,7 @@
 }
 .sizes .choices { background: var(--soft); padding: 4px; gap: 0; }
 #settings .sizes span { min-height: var(--control); border-radius: var(--item-radius); }
-.sizes input:checked + span { background: var(--bg); box-shadow: 0 1px 5px #12162612; }
+.sizes input:checked + span { color: var(--accent); font-weight: 700; }
 .sizes label:nth-child(1) span { font-size: 14px; }
 .sizes label:nth-child(2) span { font-size: 16px; }
 .sizes label:nth-child(3) span { font-size: 18px; }

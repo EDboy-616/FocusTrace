@@ -53,9 +53,7 @@ const workspace = (() => {
     return promise;
   }
 
-  // 桌面端连续快速操作时合并超出频率的中间状态，防止 Chromium 丢弃最后一次导航。
-  let burstStart = 0, writes = 0, pendingHistory;
-  function remember() { /* Keep the host page history unchanged. */ }
+  function remember() { /* 不向官网浏览历史写入预览内的页面切换。 */ }
   function scrollBack() {
     if (!pendingScroll) return;
     for (const el of panel.querySelectorAll('[data-scroll-id]')) {
@@ -259,7 +257,7 @@ const workspace = (() => {
     const { page, period, date } = state;
     if (root.dataset.page !== page) {
       root.dataset.page = page;
-      document.title = 'FocusTrace · ' + pages[page];
+      document.title = 'HourInk · ' + pages[page];
       dayMotion.navigate($('#pages'), page);
     }
     if (root.dataset.view !== view) {
@@ -298,7 +296,16 @@ const workspace = (() => {
     $('#calendar').title = '选择日期 · ' + zone;
     const prefix = overview() && !sample && date === today() ? '今天 · ' : '';
     const caption = prefix + dateCaption([from, to], period, maxDay());
-    $('#dateLabel').textContent = caption;
+    const label = $('#dateLabel');
+    const shortDay = period === 'day' && caption.length <= 10 && caption.includes('　');
+    label.textContent = caption;
+    label.classList.toggle('shortDay', shortDay);
+    if (shortDay && label.replaceChildren) {
+      const [md, weekday] = caption.split('　');
+      const suffix = document.createElement('small');
+      suffix.textContent = weekday;
+      label.replaceChildren(md, suffix);
+    }
     $('#dateLabel').classList.toggle('compact', caption.length > 12);
     $('#dateLabel').classList.toggle('numeric', caption.includes('/'));
     $('#range').hidden = $('#part').selectedIndex !== 4;
@@ -543,7 +550,6 @@ const workspace = (() => {
     }
     history.scrollRestoration = 'manual';
     window.addEventListener('popstate', (e) => {
-      clearTimeout(pendingHistory);
       if (e.state?.timeTrace) restore(e.state);
     });
     if (history.state?.timeTrace) restore(history.state);
@@ -576,6 +582,7 @@ const workspace = (() => {
       return render('view');
     },
     range,
+    go,
     source,
     detailLinks,
     validRange(wall) {
@@ -618,3 +625,17 @@ const workspace = (() => {
   };
 })();
 workspace.init();
+
+// 只把当前主题标识同步给同站点的官网。切换主题时保留日期、页面和选中项。
+if (parent !== window) {
+  const host = location.protocol === 'file:' ? '*' : location.origin;
+  const postTheme = () => parent.postMessage({ hourInkView: document.documentElement.dataset.view }, host);
+  new MutationObserver(postTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-view'] });
+  window.addEventListener('message', event => {
+    if (event.source !== parent || event.origin !== (host === '*' ? 'null' : host)) return;
+    const { hourInkView, hourInkPaused } = event.data || {};
+    if (typeof hourInkPaused === 'boolean') dayMotion.setWindowHidden(hourInkPaused);
+    if (['a', 'b', 'c', 'd'].includes(hourInkView)) workspace.changeTheme(hourInkView);
+  });
+  postTheme();
+}

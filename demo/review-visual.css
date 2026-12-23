@@ -1,186 +1,128 @@
-/* 回看主图。时间刻度用实际分钟定位。 */
-.rvFigure [data-seek] { cursor: crosshair; touch-action: pan-y pinch-zoom; user-select: none; }
-.rvFigure [data-seek='orbit'] { border-radius: 50%; touch-action: pinch-zoom; }
-.rvNeedle { transform-origin: center; }
-.rvClock[data-preview] .rvReading { font-size: 12px; }
-.rvClock[data-preview] .rvCaption { display: none; }
-.rvFigure :is(.rvStrip, .rvDay)::before { content: ''; position: absolute; inset: -0.4rem 0; }
-.rvHeading:has(+ [data-preview], + .rvLocal [data-preview]) [data-reading],
-.rvOrbitInfo:has([data-preview]) strong {
-  color: var(--accent);
-  font-weight: 650;
-}
+/* 两种线性时间轴和钟盘共用小时标尺。游标与命中坐标都基于真实日长。 */
 .rvFigure {
-  --rv-other: color-mix(in srgb, var(--accent) 38%, var(--soft));
-  margin-block: 1.15rem;
-  container: review-visual / inline-size;
-  font-size: var(--small);
+  --rv-other:color-mix(in srgb,var(--blue) 80%,var(--muted));
+  container:review-visual / inline-size;
+  font-size:var(--small);
 }
-.rvHeading, .rvLegend {
-  display: flex; gap: 0.75rem;
-  align-items: center;
-  color: var(--muted);
+.rvFigure [data-seek] { cursor:crosshair; touch-action:pan-y pinch-zoom; user-select:none; }
+.rvFigure [data-seek=orbit] { border-radius:50%; touch-action:pinch-zoom; }
+.rvMosaic,.rvTide { padding:clamp(.75rem,1.85dvh,1.4rem) var(--review-pad) .84rem; }
+.waveReview > .rvFigure {
+  background:linear-gradient(102deg,color-mix(in srgb,var(--bar) 4%,var(--paper)),var(--paper) 54%);
 }
-.rvHeading { justify-content: space-between; }
-.rvHeading strong, .rvOrbitInfo strong { font-weight: 600; color: var(--ink); text-align: right; }
-.rvHeading, .rvScale { font-variant-numeric: tabular-nums; }
-.rvStrip, .rvDay, .rvWave { position: relative; }
-.rvDay, .rvStrip { background: var(--soft); border-radius: 0.34rem; }
-.rvDay svg, .rvStrip svg, .rvWave svg {
-  display: block;
-  height: 100%; width: 100%;
-  border-radius: inherit;
-}
-.rvFigure [data-seek] i { position: absolute; left: var(--preview-at, var(--at)); }
-.rvTide i, .rvOrbit i {
-  inset-block: -0.24rem;
-  width: 2px;
-  margin-left: -1px;
-  background: var(--ink);
-  box-shadow: 0 0 0 1px var(--bg);
-}
-.rvTide i::after, .rvOrbit i::after {
-  content: '';
-  position: absolute; top: -0.22rem;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 0.46rem; height: 0.46rem;
-  border-radius: 50%;
-  background: inherit;
-  box-shadow: 0 0 0 2px var(--bg);
-}
-.rvLocal { container: review-hour / inline-size; }
-.rvScale, .rvHours { position: relative; font-size: var(--caption); color: var(--muted); }
-.rvScale {
-  margin-top: 0.45rem;
-  height: 1.6rem;
-  line-height: 1.6rem;
-  white-space: nowrap;
-}
-.rvHours { height: 1.8rem; }
-:is(.rvScale, .rvHours) > * { position: absolute; }
-:is(.rvScale, .rvHours) button:not(:first-child) { transform: translateX(-50%); }
-:is(.rvScale, .rvHours) span { right: 0; }
-.rvScale button:hover, .rvScale button:focus-visible { color: var(--accent); }
-.rvScale button:nth-child(2) { left: 25%; }
-.rvScale button:nth-child(3) { left: 50%; }
-.rvScale button:nth-child(4) { left: 75%; }
-@container review-hour (max-width: 19rem) {
-  .rvScale button:nth-child(even) { display: none; }
-}
-@container review-hour (max-width: 11rem) {
-  .rvScale button:nth-child(3) { display: none; }
-}
-
-.waveDetail .rvFigure { margin-block: 0.7rem 0.1rem; }
-.rvWave {
-  margin: 0.58rem 0 0.3rem;
-  height: clamp(2.9rem, 8.75vh, 6.7rem);
-  background: repeating-linear-gradient(to top, var(--line) 0 1px, transparent 1px 50%);
-}
-.rvWave i { background: var(--accent); }
-.rvTide .rvHeading { white-space: nowrap; }
-.rvTide .rvLocal { margin-top: 0.62rem; }
-.rvTide .rvStrip { height: 0.78rem; }
-.rvTide .rvScale { margin-top: 0.3rem; }
-@container review-visual (max-width: 15rem) {
-  .rvHours button:nth-child(even) { display: none; }
-}
-
-/* 手札翻页的透视会把右侧页角推过视口，限制在书页边缘，避免出现临时滚动条。 */
-.folioReview .rvFigure { overflow: clip; overflow-clip-margin: 0.25rem; }
-.rvJournal {
-  display: grid; grid-template-columns: clamp(4.3rem, 18cqi, 7.5rem) minmax(0, 1fr);
-  border-block: 3px double var(--line);
-  background: color-mix(in srgb, var(--accent) 3%, var(--bg));
-  font-family: Cambria, 'Times New Roman', var(--serif);
-}
-.rvLeaf {
-  display: grid; justify-items: center;
-  align-content: start;
-  border-right: 1px solid color-mix(in srgb, var(--accent) 29%, var(--line));
-  gap: 0.35rem;
-  color: var(--accent);
-}
-.rvLeaf i {
-  width: 1.4rem; height: 2.45rem;
-  background: var(--accent);
-  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 73%, 0 100%);
-  margin-bottom: 0.6rem;
-}
-.rvLeaf strong { font-size: 1.4rem; letter-spacing: 0.1em; }
-.rvMemo {
-  display: grid; align-content: center;
-  grid-template-columns: minmax(0, 1fr); gap: 0.65rem;
-  min-height: 9.7rem;
-  margin-inline: clamp(0.75rem, 4cqi, 2rem); padding-block: 0.75rem;
-  color: var(--muted);
-}
-.rvMemo time {
-  display: block;
-  color: var(--ink);
-  border-bottom: 1px solid var(--line);
-  font-size: clamp(0.9rem, 5cqi, 2rem); line-height: 1.35;
-  padding-bottom: 0.55rem;
-}
-.rvLegend { font-size: var(--caption); }
-.rvLegend b {
-  color: var(--accent);
-  font-weight: 550;
-  white-space: nowrap; overflow: hidden;
-  text-overflow: ellipsis;
-}
-.rvLegend span { white-space: nowrap; }
-
-.orbitReview .rvFigure { margin-block: 0.7rem; }
-.rvOrbit { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.6rem; }
-.rvClock {
-  display: block;
-  width: min(100%, clamp(11rem, calc(var(--review-space) - 15.5rem), 23rem));
-  margin: auto;
-  fill: var(--muted);
-  font-size: 9px; text-anchor: middle;
-}
-.rvReading { fill: var(--accent); font-size: 19px; font-weight: 600; }
+.rvTop,.rvHeading,.rvLegend,.rvZoom { display:flex; align-items:center; gap:.85rem; color:var(--muted); }
+.rvTop { justify-content:space-between; gap:1rem; }
+.rvHeading { flex-wrap:wrap; gap:.2rem .7rem; }
+.rvHeading b { font-size:1.02rem; color:var(--ink); }
+.rvHeading strong,.rvZoom strong { font-weight:600; color:var(--ink); }
+.rvHeading [data-reading],.rvLegend { font-size:var(--caption); }
+.rvHeading [data-reading] { min-width:6.2em; }
+.rvLegend b { color:var(--accent); font-size:inherit; font-weight:550; }
 .rvLegend > *::before {
-  content: '';
-  display: inline-block;
-  width: 0.55rem; height: 0.55rem;
-  margin-right: 0.38rem;
-  border-radius: 50%;
-  background: var(--rv-other);
+  content:''; display:inline-block; width:.58em; height:.58em;
+  border-radius:50%; margin-right:.4em; background:var(--rv-other);
 }
-.rvLegend b::before { background: var(--accent); }
-.rvOrbit .rvStrip { height: 1rem; border-radius: 1rem; }
-.rvOrbit .rvLegend { flex-wrap: wrap; gap: 0.2rem 0.85rem; }
-.rvOrbitInfo {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center; gap: 0.3rem;
+.rvLegend b::before { background:var(--bar); }
+.rvZoom { flex:0 1 31rem; font-size:var(--caption); gap:.65rem; }
+.rvZoom > :is(strong,span) { white-space:nowrap; }
+.rvZoom > strong { min-width:6.95em; font-variant-numeric:tabular-nums; }
+.rvZoom:has([data-preview]) strong,.rvTop:has(+ [data-preview]) [data-reading] { color:var(--accent); }
+.rvLocal { flex:1; container:review-hour / inline-size; margin-left:.45rem; }
+.rvStrip,.rvDay,.rvWave { position:relative; }
+.rvDay,.rvStrip { background:var(--soft); border-radius:.33rem; }
+.rvDay svg,.rvStrip svg,.rvWave svg { display:block; height:100%; width:100%; border-radius:inherit; }
+.rvFigure :is(.rvStrip,.rvDay)::before { content:''; position:absolute; inset:-.45rem 0; }
+.rvStrip { height:.72rem; margin-top:.3rem; }
+.rvStrip,.rvLocal { --rv-other:color-mix(in srgb,var(--blue) 47%,var(--paper)); }
+.rvDay { margin:1rem 0 .32rem; height:clamp(1.26rem,3.5dvh,2.05rem); }
+.rvFigure [data-seek] i { position:absolute; left:var(--preview-at,var(--at)); pointer-events:none; }
+.rvDay i {
+  top:-.62rem; transform:translateX(-50%); width:0; height:0;
+  border:.3rem solid transparent; border-top:.38rem solid var(--ink);
 }
-.rvOrbit .rvLocal { grid-column: 1 / -1; margin-top: 0.3rem; }
-@container review-visual (max-width: 23rem) {
-  .rvTide .rvLegend { display: grid; gap: 0.2rem; min-height: calc(3em + 0.2rem); }
-  .rvOrbitInfo { font-size: var(--caption); }
+.rvStrip i,.rvWave i {
+  inset-block:-.18rem;
+  width:1.5px; transform:translateX(-50%);
+  background:var(--ink); box-shadow:0 0 0 1px var(--paper);
 }
-@container review-visual (max-width: 22rem) {
-  .rvOrbitInfo { grid-template-columns: minmax(0, 1fr); }
-  .rvOrbitInfo strong { text-align: left; }
+.rvStrip i::after,.rvWave i::after {
+  content:''; position:absolute; top:-.22rem; left:50%;
+  transform:translateX(-50%); width:.4rem; height:.4rem;
+  border-radius:50%; background:inherit; box-shadow:0 0 0 1.4px var(--paper);
+}
+.rvScale,.rvHours { position:relative; font-size:var(--caption); color:var(--muted); height:1.34rem; line-height:1.34rem; }
+.rvScale { margin-top:.16rem; }
+:is(.rvScale,.rvHours) > * { position:absolute; }
+:is(.rvScale,.rvHours) button:not(:first-child) { transform:translateX(-50%); }
+:is(.rvScale,.rvHours) span { right:0; }
+.rvScale button:nth-child(2) { left:25%; }
+.rvScale button:nth-child(3) { left:50%; }
+.rvScale button:nth-child(4) { left:75%; }
+@container review-hour (max-width:17.5rem) {
+  .rvScale button:nth-child(even) { display:none; }
+}
+@container review-hour (max-width:10rem) {
+  .rvScale button:nth-child(3) { display:none; }
+}
+.rvWave {
+  margin:1.25rem 0 .3rem 2.72rem;
+  height:clamp(3rem,8.55dvh,6.3rem);
+  background:repeating-linear-gradient(to top,var(--line) 0 1px,transparent 1px 50%);
+}
+.rvWave::before,.rvWave::after { position:absolute; right:calc(100% + .5rem); color:var(--muted); font-size:var(--caption); white-space:nowrap; }
+.rvWave::before { content:'15分'; top:-.54em; }
+.rvWave::after { content:'0'; bottom:-.4em; }
+.rvWave path[stroke] { vector-effect:non-scaling-stroke; stroke-width:1.35; }
+.rvWave i { background:var(--accent); }
+.rvTide .rvHours { margin-left:2.72rem; }
+.folioReview .rvFigure { container:none; }
+.rvLeaf { display:flex; align-items:center; flex-wrap:wrap; gap:.38rem .8rem; }
+.rvLeaf strong { color:var(--accent); font-family:var(--serif); font-weight:550; font-size:1.3rem; }
+.rvLeaf i {
+  position:absolute; top:0; right:1.25rem;
+  width:1.95rem; height:3.6rem; background:var(--accent);
+  clip-path:polygon(0 0,100% 0,100% 100%,50% 80%,0 100%);
 }
 
-.rvDay { margin: 0.85rem 0 1.25rem; height: 1.15rem; }
-.rvMosaic .rvLocal { margin-top: 0.85rem; }
-.rvMosaic .rvStrip { height: 1.75rem; }
-.rvMosaic i {
-  top: -0.6rem;
-  transform: translateX(-50%);
-  width: 0; height: 0;
-  border: 0.3rem solid transparent; border-top: 0.38rem solid var(--ink);
+.orbitReview > .rvFigure { container-type:size; min-height:17rem; }
+.rvOrbit { height:100%; display:flex; align-items:center; flex-direction:column; justify-content:center; gap:.75rem; padding:.55rem 1.35rem .85rem; }
+.rvClock {
+  width:min(100%,calc(100cqh - 5rem),29rem); aspect-ratio:1;
+  fill:var(--ink); font-size:7.1px; font-weight:650; text-anchor:middle; display:block;
 }
-@media (max-height: 780px), (max-width: 70rem) {
-  .waveDetail .rvFigure { margin-block: 0.34rem 0; }
-  .rvWave { height: clamp(2.2rem, 5.6vh, 3.5rem); }
-  .rvHours { height: 1.45rem; }
-  .rvTide .rvLocal { margin-top: 0.46rem; }
-  .folioReview .rvFigure { margin-block: 0.55rem; }
-  .rvMemo { min-height: 7.8rem; gap: 0.45rem; }
+.rvNeedle { transform-origin:center; }
+.rvSelectedArc { filter:drop-shadow(0 0 1px color-mix(in srgb,var(--accent) 30%,transparent)); }
+.rvCaption { fill:var(--muted); font-size:7.1px; font-weight:500; }
+.rvReading { letter-spacing:-.24px; }
+.rvClock[data-preview] .rvReading { font-size:11.5px !important; fill:var(--accent); }
+.rvClock[data-preview] .rvCaption { display:none; }
+.rvOrbitInfo { display:flex; justify-content:center; align-items:center; gap:.85rem; width:100%; }
+.rvOrbitInfo .rvZoom { flex:1; gap:.25rem; }
+.rvOrbitInfo .rvZoom > span { display:none; }
+.rvOrbitInfo .rvLegend { gap:.2rem; flex-direction:column; align-items:start; }
+@container review-visual (max-width:59rem) {
+  .rvHeading .rvLegend { gap:.75rem; }
+  .rvZoom { flex-basis:25rem; }
+  .rvTop { gap:.55rem; }
+}
+@container review-visual (max-width:43rem) {
+  .rvTop { display:grid; grid-template-columns:minmax(0,1fr); }
+  .rvHours button:nth-child(even) { display:none; }
+  .rvZoom { flex-wrap:wrap; gap:.2rem .6rem; }
+  .rvLocal { min-width:min(9rem,100%); }
+}
+@container review-visual (max-width:24rem) {
+  .rvHours button:nth-child(4n + 3) { display:none; }
+  .rvLegend { flex-wrap:wrap; }
+  .rvZoom .rvLocal { flex-basis:100%; margin:0; }
+  .rvOrbitInfo .rvLegend { display:none; }
+  .rvClock,.rvCaption { font-size:8.5px; }
+}
+@media (max-height:780px), (max-width:70rem) {
+  .rvMosaic,.rvTide { padding-block:.6rem; }
+  .rvDay { margin-top:.75rem; }
+  .rvWave { margin-top:.75rem; height:clamp(2.62rem,6.6dvh,4rem); }
+}
+@media (max-width:53rem) {
+  .orbitReview > .rvFigure { height:clamp(19rem,52vh,27rem); }
 }

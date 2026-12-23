@@ -3,8 +3,9 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>FocusTrace · 总览</title>
-    <meta http-equiv="Content-Security-Policy" content="connect-src 'none'; object-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'; img-src data: blob:; font-src 'none'" />
+    <title>HourInk · 总览</title>
+    <link rel="icon" href="../assets/favicon.svg" />
+    <meta http-equiv="Content-Security-Policy" content="connect-src 'none'; object-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'; img-src 'self' data: blob:; font-src 'none'" />
     <script src="appearance.js"></script>
     <link rel="stylesheet" href="day.css" />
     <link rel="stylesheet" href="appearance.css" />
@@ -29,20 +30,18 @@
     <script defer src="orbit.js"></script>
     <script defer src="sun-patterns.js"></script>
     <script defer src="mosaic.js"></script>
-
     <script defer src="day.js"></script>
     <script defer src="analysis.js"></script>
     <script defer src="interaction.js"></script>
     <script defer src="period-data.js"></script>
     <script defer src="pickers.js"></script>
     <script defer src="workspace.js"></script>
-
     <script defer src="brand.js"></script>
   </head>
   <body>
     <header>
       <div class="bar">
-        <!-- brand:identity --><button id="identity" type="button" title="重播开场" aria-label="FocusTrace · 重播开场"><svg class="sign" viewBox="0 0 109 100" fill="currentColor" aria-hidden="true"><path d="M30 32C35 11 43 1 60 1C71 1 78 9 75 17C73 24 62 23 62 16C62 12 58 11 55 14C51 17 49 22 47 30C68 29 84 24 98 19C108 16 113 29 102 34C94 37 87 39 79 41L73 73C72 80 74 83 80 81C89 77 95 83 91 91C88 97 80 100 73 99C58 98 53 89 56 72L61 44L44 46L38 76C35 91 27 100 14 99C4 99 -2 94 1 85C3 79 9 75 15 78C20 80 22 76 23 70L27 48C20 49 15 52 11 56C4 63 -3 57 2 47C7 38 17 34 30 32Z"/></svg><svg class="word" viewBox="0 0 438 62" fill="none" stroke="currentColor" stroke-width="10.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M7 54V16Q7 8 15 8H44M7 33H35M58 23H72Q80 23 80 31V46Q80 54 72 54H58Q50 54 50 46V31Q50 23 58 23ZM124 23H102Q94 23 94 31V46Q94 54 102 54H124M138 23V46Q138 54 146 54H160Q168 54 168 46V23M210 23H189C178 23 178 38 189 38H203C215 38 215 54 203 54H181"/><path stroke="var(--trace)" d="M221 8H261M241 8V54M265 54V31Q265 23 273 23H289M302 23H322Q330 23 330 31V54H308C297 54 297 39 308 39H329M373 23H352Q344 23 344 31V46Q344 54 352 54H373M428 54H397Q388 54 388 45V32Q388 23 397 23H421Q431 23 431 32V38H389"/></svg></button><!-- /brand:identity -->
+        <!-- brand:identity --><button id="identity" type="button" title="重播开场" aria-label="HourInk · 重播开场"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" class="sign" aria-hidden="true"><path d="M9 63C1 28 39 19 58 44L62 30L76 38L89 30C93 48 99 71 72 71C58 71 50 65 54 51M66 78C47 94 8 86 9 63C10 38 47 36 47 57C47 76 21 69 29 58" stroke="currentColor" stroke-width="5.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M62 54Q65 58 69 54M79 53Q82 57 85 53" stroke="currentColor" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path class="moon" d="M50 3A10.7 10.7 0 1 0 63 13Q51 16 50 3Z" fill="#E3A02C" fill-rule="evenodd"/></svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="-3 -20 496 180" class="word" aria-hidden="true"><g fill="currentColor"><g transform="rotate(-5 240 70)"><g fill="none" stroke="currentColor" stroke-width="6.1" stroke-linejoin="round" stroke-linecap="round"><path d="M12 38C-3 8 83 -20 56 37L21 103M5 83C35 58 94 63 117 30C135 2 103 2 92 40C58 144 106 103 118 83"/><path d="M149 62C145 43 117 69 116 88C116 116 158 89 155 63C153 49 139 73 157 74C172 76 181 63 188 55C175 74 167 117 194 89L222 56C213 71 200 123 239 83C270 50 265 29 253 43C246 51 257 58 276 52C251 93 263 106 301 70"/><path d="M270 31C294 19 344 22 373 15M331 23L292 102M261 110Q291 94 340 99"/><path d="M338 62L319 99C342 65 383 28 361 72C338 119 385 97 414 49C443 -2 416 3 402 36L373 103C390 68 419 47 427 60C434 74 414 79 394 81Q435 122 481 84"/><path d="M166 132Q266 107 396 118"/></g></g></g></svg></button><!-- /brand:identity -->
         <nav id="pages" aria-label="页面">
           <button data-page="overview" aria-current="page">
             总览<span class="pageMark" aria-hidden="true"></span>
@@ -230,7 +229,6 @@
       </div>
       <div class="settingsPages" role="group" aria-label="设置分类">
         <button id="appearanceTab" aria-pressed="true" aria-controls="displaySettings">外观与数据</button>
-
       </div>
       <div class="sheetBody" id="displaySettings">
         <fieldset class="layouts">
@@ -322,7 +320,6 @@
         <div class="option">
           <label for="sourceTrigger">数据来源</label>
           <select id="source" aria-label="数据来源" hidden>
-            
             <option value="sample">示例数据</option>
           </select>
         </div>
@@ -331,14 +328,10 @@
           <input type="checkbox" role="switch" id="includeEstimates" />
         </label>
       </div>
-
     </dialog>
     <!-- brand:stage -->
     <div id="ft-stage" hidden>
       <svg id="paths" viewBox="0 0 1440 860" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-        <defs>
-          <linearGradient id="fg1"><stop stop-color="#58caff" stop-opacity="0"/><stop offset=".68" stop-color="#58caff" stop-opacity=".7"/><stop offset="1" stop-color="#1be5b0"/></linearGradient>
-        </defs>
         <g id="threads"></g>
       </svg>
       <div id="ft-center">
@@ -346,7 +339,7 @@
           <div id="ft-figure"></div>
           <div id="ft-name"></div>
         </div>
-        <p id="ft-motto">See where your attention goes.</p>
+        <p id="ft-motto">看见时间的去向</p>
       </div>
       <button id="ft-skip" type="button">跳过　Esc</button>
     </div>

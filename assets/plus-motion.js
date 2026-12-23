@@ -152,6 +152,7 @@ function dynamic(t){
  c.globalAlpha=1;
 }
 function resize(){
+ if(!host.clientWidth)return;
  W=host.clientWidth;Y=glass.offsetTop;phone=W<=760;
  R=phone?W*.492:min(W*.454,glass.offsetWidth*.5+max(168,min(280,(W-1100)*.295)));cx=W/2;
  scale=phone?min(1,W/536):min(1.26,max(.74,W/1440));V=phone?min(190,W*.265):min(396,R*.542);
@@ -185,7 +186,8 @@ function update(t){
 }
 function play(){
  cancelAnimationFrame(raf);last=0;
- const still=paused||motion.matches;host.classList.toggle('paused',still);document.documentElement.classList.toggle('still',still);
+ const reduced=paused||motion.matches,still=reduced||document.documentElement.hasAttribute('data-site-modal');
+ host.classList.toggle('paused',still);document.documentElement.classList.toggle('still',reduced);
  if(!still&&visible&&!document.hidden)raf=requestAnimationFrame(update)
 }
 host.addEventListener('pointermove',e=>{if(!fine.matches||motion.matches)return;mx=e.clientX/W-.5;my=e.clientY/innerHeight-.5},{passive:true});
@@ -193,6 +195,7 @@ host.addEventListener('pointerleave',()=>{mx=my=0});
 $('.motion').onclick=e=>{paused=!paused;const b=e.currentTarget;b.title=paused?'播放动效':'暂停动效';b.setAttribute('aria-label',b.title);play()};
 new IntersectionObserver(([s])=>{visible=s.isIntersecting;play()}).observe(host);
 new ResizeObserver(resize).observe(host);
+new MutationObserver(play).observe(document.documentElement,{attributes:true,attributeFilter:['data-site-modal']});
 document.addEventListener('visibilitychange',play);motion.addEventListener('change',play);
 resize();play();
 })();
