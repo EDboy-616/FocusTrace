@@ -45,20 +45,19 @@ async function palette() {
           }[view]();
           return {
             view, skin, theme, chart, accent: rgb('--accent'), primary: rgb('--c0'),
-            canvas: css('body').backgroundColor, ink: rgb('--ink'), focus: css('#identity .word path').fill, rim: css('#identity .sign .base').fill,
-            stage: css('#ft-figure .sign .band').fill, intro: rgb('--accent'),
-            marks: [css('#identity .sign .band').fill, css('#ft-figure .sign').color,
-              css('#pages [aria-current]').color, css('#analyze').color, css('#themeToggle').color],
+            header: css('body > header').backgroundColor, canvas: css('body').backgroundColor, ink: rgb('--ink'), brand: ['#identity .word path','#identity .sign path','#ft-name .word path','#ft-figure .sign path'].map(sel=>css(sel).stroke),
+            moons: [css('#identity .moon').fill,css('#ft-figure .moon').fill],
+            marks: [css('#pages [aria-current]').color, css('#analyze').color, css('#themeToggle').color],
           };
         });
         const { accent, chart, primary, canvas } = result;
         const id = [view, skin, mode].join('/');
         assert.deepEqual([result.view, result.skin, result.theme], [view, skin, mode], id);
         assert.deepEqual(selected, { skin, mode, ring: accent }, id);
+        assert.equal(result.header,canvas,id);
         assert.ok(result.marks.every(color => color === accent), id);
-        assert.equal(result.focus, result.ink, id);
-        assert.equal(result.rim, result.ink, id);
-        assert.equal(result.stage, result.intro, id);
+        assert.ok(result.brand.every(color=>color===(mode==='dark'?'rgb(255, 255, 255)':'rgb(0, 0, 0)')),id);
+        assert.ok(result.moons.every(color=>color==='rgb(227, 160, 44)'),id);
         if (view !== 'd' || mode === 'light') assert.equal(chart, 'ad'.includes(view) ? primary : accent, id);
         colors.set(id, { accent, chart, canvas });
         await click('#settingsButton');
@@ -367,6 +366,32 @@ async function delayedCalendar() {
 
 try {
   await page.goto(new URL('../design/today-v4.html?demo', import.meta.url).href);
+  await page.waitForSelector('#identity .sign');
+  const contrasts = await page.evaluate(() => {
+    const root = document.documentElement;
+    const css = selector => getComputedStyle(document.querySelector(selector));
+    const y = rgb => rgb.match(/\d+/g).slice(0,3).reduce((sum,x,i) => {
+      const v = Number(x)/255;
+      return sum + [.2126,.7152,.0722][i]*(v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
+    },0);
+    const result = [];
+    const previous=root.style.getPropertyValue('--canvas');
+    for(const color of ['#fff','#000','#757575','#767676','#e3a02c','#1061ce','#9ed88a','#7c249c','#f3bf90']) {
+      root.style.setProperty('--canvas',color);
+      const bg=css('body > header').backgroundColor;
+      const ink=css('#identity .sign path').stroke;
+      const word=css('#identity .word path').stroke;
+      const moon=css('#identity .moon');
+      const ratio=(y(bg)+.05)/(y(ink)+.05);
+      if(bg!==css('body').backgroundColor || ink!==word || moon.fill!=='rgb(227, 160, 44)') throw Error(color);
+      if(color==='#e3a02c' && (moon.stroke==='none' || moon.stroke.includes('/ 0)'))) throw Error('Missing gold outline');
+      result.push(Math.max(ratio,1/ratio));
+    }
+    root.style.setProperty('--canvas',previous);
+    return result;
+  });
+  console.log('最低对比度', Math.min(...contrasts));
+  assert(Math.min(...contrasts)>4.5);
   await palette();
   await schemeReveal();
   await transitions(false);

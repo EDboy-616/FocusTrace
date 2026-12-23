@@ -155,8 +155,9 @@ async function checkColors(app,page) {
         const canvas=getComputedStyle(document.documentElement).getPropertyValue('--canvas').trim();
         const rgb=canvas.slice(1).match(/../g).map(hex=>parseInt(hex,16)).join(', ');
         const logo=getComputedStyle(document.querySelector('#identity .sign')).color;
-        const trace=getComputedStyle(document.querySelector('#identity .sign path:last-child')).fill;
-        return [bg==='rgb('+rgb+')',logo===trace,document.getAnimations().filter(a=>a.transitionProperty?.includes('color')).length];
+        const trace=getComputedStyle(document.querySelector('#identity .sign path')).stroke;
+        const moon=getComputedStyle(document.querySelector('#identity .moon')).fill;
+        return [bg==='rgb('+rgb+')',logo===trace && moon==='rgb(227, 160, 44)',document.getAnimations().filter(a=>a.transitionProperty?.includes('color')).length];
       },[theme,skin]);
       assert.deepEqual(result,[true,true,0],view+'/'+theme+'/'+skin);
       await compare(view,theme,skin);

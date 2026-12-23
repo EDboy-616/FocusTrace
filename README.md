@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="docs/images/hourink.svg" width="310" alt="HourInk">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/hourink-dark.svg">
+    <img src="docs/images/hourink.svg" width="310" alt="HourInk">
+  </picture>
 </p>
 
 <p align="center">

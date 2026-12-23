@@ -6,8 +6,8 @@
 
 - 产品统一写作 **HourInk**，英文大写 H 和 I。中文界面使用「看见时间的去向」。不加 ®，不宣称拥有相关域名或得到其他厂商认证。
 - GitHub 按仓库名检索 HourInk 未见同名结果。搜索范围有限，已有 [Hourlink 计时项目](https://github.com/kentahgoo3-del/Hourlink)。侧对话初查的 WIPO 文字结果只作线索。新加坡 our.ink（40202629432V）需按号复核，尚未独立确认其最新状态。
-- [WIPO 全球品牌数据库](https://www.wipo.int/en/web/global-brand-database/index)与[国际检索指引](https://www.wipo.int/en/web/madrid-system/how_to/search/index)可作为起点。中国境内文字、读音、图形及类似商品尚未完整查验。公开推广前可在[中国商标网](https://sbj.cnipa.gov.cn/)核对 HourInk、Hour Ink、HourLink、our.ink、近音拼写和 圆日与三条上扬曲线组成的图形。先按可下载软件核对第 9 类，如提供在线软件服务，再按实际服务核对第 42 类。申请与否需权利人决定。
-- [矢量生成源](../desktop/tools/marks.mjs)以路径绘制符号及七个字母。印刷与网页组合不依赖外部字体轮廓。图形取自日轮、潮汐和书写的笔触，字标采用自绘无衬线轮廓，未使用旧 ft 图形或下载图标。独立绘制本身无法排除近似商标。
+- [WIPO 全球品牌数据库](https://www.wipo.int/en/web/global-brand-database/index)与[国际检索指引](https://www.wipo.int/en/web/madrid-system/how_to/search/index)可作为起点。中国境内文字、读音、图形及类似商品尚未完整查验。公开推广前可在[中国商标网](https://sbj.cnipa.gov.cn/)核对 HourInk、Hour Ink、HourLink、our.ink、近音拼写及蜷睡猫、螺旋尾巴、月牙和手写字标的组合图形。先按可下载软件核对第 9 类，如提供在线软件服务，再按实际服务核对第 42 类。申请与否需权利人决定。
+- [08 图形原稿和定稿](brand/HourInk-E08/README.md)与[E 字标溯源](brand/HourInk-E/README.md)保存用户提出的方向、AI 辅助绘制的 SVG 曲线及选款记录。[生成脚本](../desktop/tools/marks.mjs)验证路径并输出应用资源。猫与手写字标不依赖外部字体、旧 ft 图形或下载图标。尚未完成国内文字和图形近似检索。
 - 原有 [MIT 声明](../LICENSE)与 © 2026 EDboy-616 保留。Windows 属性采用 EDboy-616。安装包没有数字签名，发行者字段无法代替证书。
 
 ## ActivityWatch

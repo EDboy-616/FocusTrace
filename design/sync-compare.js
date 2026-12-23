@@ -264,7 +264,7 @@ function select(key) {
   $('#examples').dataset.state = key;
   for (const panel of panels) {
     panel.dataset.state = key;
-    panel.querySelector('b').textContent = key==='paused' ? 'FocusTrace' : 'ActivityWatch';
+    panel.querySelector('b').textContent = key==='paused' ? 'HourInk' : 'ActivityWatch';
     panel.querySelector('.serviceState').textContent = label;
     const button = panel.querySelector('button');
     button.disabled = key==='retry';

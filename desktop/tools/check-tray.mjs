@@ -86,7 +86,7 @@ try {
     assert.deepEqual(info.slice(0,4),[16560000,-2160000,'undefined','undefined']);
     await wait(550);
     assert.ok(await q.evaluate(()=>document.body.offsetHeight<=innerHeight+1 && document.documentElement.scrollWidth<=innerWidth+1));
-    if (!process.argv.includes('--source'))
+    if (!process.argv.includes('--source') || process.env.HOURINK_CAPTURE==='1')
       await q.screenshot({path:fileURLToPath(new URL('../dist/quick-'+v+'.png',import.meta.url)),scale:'css'});
     if (v==='d') await q.keyboard.press('Escape');
     else if (v==='a') await q.locator('#apps button').nth(1).click();

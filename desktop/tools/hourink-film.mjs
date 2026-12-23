@@ -5,22 +5,17 @@ import { once } from 'node:events';
 import { join,resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { copyFileSync,writeFileSync,readFileSync } from 'node:fs';
+import { letters, cat } from './signature.mjs';
 import { score } from './hourink-score.mjs';
 const root=fileURLToPath(new URL('../../',import.meta.url)), site=resolve(process.argv[2]||join(root,'../HourInk-site'));
 const dir=join(root,'desktop/dist/hourink/media'), web=join(site,'assets');
 const sources=Object.fromEntries(Object.entries({d:web+'/d.png',a:web+'/a.png',b:web+'/b.png',c:web+'/c.png',quick:web+'/tray.png',review:dir+'/review.png',trends:dir+'/trends.png',
   light:root+'/design/hourink/lockup-light.svg',dark:root+'/design/hourink/lockup-dark.svg'}).map(([k,f])=>{
   const svg=f.endsWith('.svg');
-  const bytes=svg?Buffer.from(readFileSync(f,'utf8').replace('<svg ','<svg width="1724" height="400" ')):readFileSync(f);
+  const bytes=svg?Buffer.from(readFileSync(f,'utf8').replace('<svg ','<svg width="1944" height="540" ')):readFileSync(f);
   return [k,'data:image/'+(svg?'svg+xml':'png')+';base64,'+bytes.toString('base64')];
 }));
-// Share the exact four contours and colours with the desktop and website.
-const artwork=Object.fromEntries(['light','dark'].map(key=>{
-  const svg=readFileSync(join(root,'design/hourink/mark-'+key+'.svg'),'utf8');
-  const parts=Object.fromEntries([...svg.matchAll(/<path class="(\w+)" fill="([^"]+)" d="([^"]+)"/g)]
-    .map(([,key,fill,d])=>[key,{fill,d}]));
-  return [key,parts];
-}));
+const artwork={letters,cat};
 const browser=await chromium.launch({executablePath:process.env.PREVIEW_BROWSER||undefined});
 const page=await browser.newPage();
 await page.evaluate(async ({sources,artwork})=>{
@@ -54,19 +49,32 @@ await page.evaluate(async ({sources,artwork})=>{
     ctx.rotate(t*.37+.64);ctx.globalAlpha=alpha;
     box(-10,-r-8,20,20,10,color);ctx.restore();
   }
-  function daybreak(x,y,w,t,end){
-    const logo=artwork[end?'dark':'light'];
-    ctx.save();ctx.translate(x,y);ctx.scale(w/100,w/100);
-    ['base','band','tide'].forEach((key,i)=>{
-      const progress=ease((t-.092*i)/.44);
-      ctx.save();ctx.beginPath();ctx.rect(0,0,100*progress,100);ctx.clip();
-      ctx.globalAlpha=progress;ctx.fillStyle=logo[key].fill;
-      ctx.fill(new Path2D(logo[key].d));ctx.restore();
-    });
-    const rise=ease((t-.245)/.46);
-    ctx.globalAlpha=rise;ctx.fillStyle=logo.sun.fill;
-    ctx.translate(27,22+20*(1-rise));ctx.scale(.25+.75*rise,.25+.75*rise);ctx.translate(-27,-22);
-    ctx.fill(new Path2D(logo.sun.d));ctx.restore();
+  const tracks=artwork.letters.map((d,i)=>{
+    const line=document.createElementNS('http://www.w3.org/2000/svg','path');
+    line.setAttribute('d',d);
+    const [start,duration]=[[130,255],[355,365],[688,190],[838,337],[1140,190]][i];
+    return {start,duration,path:new Path2D(d),length:line.getTotalLength()+12};
+  });
+  const [body,eyes,moon]=artwork.cat.map(d=>new Path2D(d));
+  function signature(x,y,w,t,end){
+    ctx.save();ctx.translate(x,y);ctx.scale(w/648,w/648);
+    ctx.strokeStyle=end?'#FFFFFF':'#000000';
+    ctx.lineCap=ctx.lineJoin='round';
+    ctx.save();ctx.translate(0,18);ctx.scale(1.32,1.32);
+    ctx.globalAlpha=ease(t/.41);ctx.lineWidth=5.2;ctx.stroke(body);
+    ctx.globalAlpha=ease((t-.22)/.18);ctx.lineWidth=3.5;ctx.stroke(eyes);
+    ctx.globalAlpha=ease((t-.32)/.44);ctx.translate(0,(1-ctx.globalAlpha)*8);
+    ctx.fillStyle='#E3A02C';ctx.fill(moon,'evenodd');ctx.restore();
+    ctx.translate(155+240,20+70);ctx.rotate(-Math.PI/36);ctx.translate(-240,-70);
+    ctx.lineWidth=6.1;
+    for(const {path,length,start,duration} of tracks){
+      const progress=clamp((t*1000-start)/duration);
+      if(!progress)continue;
+      ctx.setLineDash([length,length]);
+      ctx.lineDashOffset=length*(1-progress);
+      ctx.stroke(path);
+    }
+    ctx.restore();
   }
   const copy={
     d:['日轮','时间花在哪？','4 小时 36 分','色块越大，用时越长。','#1558D4','#EEF4FF'],
@@ -85,17 +93,14 @@ await page.evaluate(async ({sources,artwork})=>{
     const entry=cover||i===0?1:ease(u/.56);
     const end=key==='end',intro=key==='intro';
     if(intro||end){
-      const bg=end?ink:paper,fg=end?sky:blue;
+      const bg=end?'#000':'#fff',fg=end?'#E3A02C':blue;
       box(0,0,W,H,0,bg);
       clock(W/2,H/2,Math.min(W,H)*.45,t,fg,.47);
       const size=tall?162:185;
       const x=(W-size*4.31)/2,y=H/2-size*.79;
-      const a=ease((u-.5)/.55);
-      daybreak(x+(1-a)*size*1.66,y,size,u*1.33,end);
-      ctx.save();ctx.beginPath();ctx.rect(x+size*1.1,y,size*3.3*ease((u-.71)/.64),size);ctx.clip();
-      art(end?'dark':'light',x,y,size*4.31);ctx.restore();
-      ctx.save();ctx.globalAlpha=ease((u-.92)/.46);
-      label(end?'看见时间的去向':'一笔一画，写下一天',W/2,H/2+size*.73,48,500,end?'#F6FEFC':ink,'center');
+      signature(x,y-size*.10,size*4.31,u,end);
+      ctx.save();ctx.globalAlpha=ease((u-1.14)/.42);
+      label(end?'看见时间的去向':'一笔一画，写下一天',W/2,H/2+size*.83,48,500,end?'#F6FEFC':ink,'center');
       if(end) label('Windows x64     /     免费开源',W/2,H/2+size*1.42,29,500,fg,'center');
       ctx.restore();
     }else{
@@ -104,7 +109,7 @@ await page.evaluate(async ({sources,artwork})=>{
       if(cover){chapter='看见时间的去向';title='看见时间的去向';big='';sub='四种视图，回看每一小时。';bg=paper;accent=blue}
       box(0,0,W,H,0,bg);
       clock(tall?540:1365,tall?1100:550,tall?650:653,t,accent,.29);
-      art(dark?'dark':'light',tall?76:98,tall?110:75,cover?355:246);
+      art(dark?'dark':'light',tall?76:98,tall?110:75,cover?375:280);
       if(!cover)label('0'+(i+(sequence[0]==='intro'?0:1))+'     /     '+chapter,W-(tall?76:103),tall?137:103,32,600,accent,'right');
       const left=tall?76:98,base=tall?395:407;
       ctx.save();ctx.globalAlpha=entry;

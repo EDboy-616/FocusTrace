@@ -1,10 +1,11 @@
 import {chromium} from 'playwright';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {join,resolve} from 'node:path';
-import {existsSync} from 'node:fs';
+import {mkdirSync} from 'node:fs';
 import assert from 'node:assert/strict';
 const root=fileURLToPath(new URL('../../',import.meta.url)), site=resolve(process.argv[2]||join(root,'../HourInk-site'));
 const dir=join(root,'desktop/dist/hourink/media');
+mkdirSync(dir,{recursive:true});
 const browser=await chromium.launch({executablePath:process.env.PREVIEW_BROWSER||undefined});
 const errors=[];
 try {
@@ -18,12 +19,21 @@ try {
    await p.waitForTimeout(420);
    await p.screenshot({path:join(dir,'site-'+w+'.png')});
    assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
-   await p.locator('[data-get]').first().click();
-   for(const link of await p.locator('dialog a[href^="downloads"]').evaluateAll(a=>a.map(t=>t.href))){
-     assert(existsSync(fileURLToPath(link)));
+   for(const scheme of ['dark','light']){
+     await p.emulateMedia({colorScheme:scheme});
+     const logo=scheme==='dark'?'hourink-dark.svg':'hourink.svg';
+     await p.frameLocator('.shell iframe').locator('html[data-theme='+scheme+'] #identity .sign').waitFor({state:'attached'});
+     await p.waitForFunction(name=>[...document.querySelectorAll('.a-logo img,footer img')].every(i=>i.currentSrc.endsWith(name)&&i.naturalWidth>0),logo);
+     if(scheme==='dark')await p.screenshot({path:join(dir,'site-dark-'+w+'.png')});
+     assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+     await p.locator('[data-get]').first().click();
+     const brand=p.locator('dialog img');
+     await brand.waitFor();
+     assert((await brand.evaluate(i=>i.currentSrc)).endsWith(logo));
+     assert.equal(await p.locator('dialog a[href*=".exe"]').count(),0);
+     assert.equal(await p.locator('dialog a[href$="/releases/latest"]').count(),1);
+     await p.keyboard.press('Escape');
    }
-   assert.equal(await p.locator('dialog a[href^="downloads"]').count(),2);
-   await p.keyboard.press('Escape');
    await p.locator('[data-watch]').first().click();
    const video=p.locator('dialog video');
    await video.waitFor();

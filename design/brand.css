@@ -1,5 +1,6 @@
-/* HourInk · 日出、字标与表盘 */
+/* HourInk · 签名、笔顺与表盘 */
 :root { --trace: var(--accent); }
+
 html:has(#ft-stage:not([hidden])) { scrollbar-gutter: auto; }
 #identity {
   position: relative; display: inline-flex; align-items: center; gap: 4px;
@@ -7,29 +8,30 @@ html:has(#ft-stage:not([hidden])) { scrollbar-gutter: auto; }
   color: var(--ink);
 }
 #identity:hover:not(:disabled) { background: none; }
-#identity .sign, #ft-figure .sign {
-  width: 34px; height: auto; display: block; overflow: visible; color: var(--trace); flex: none;
+#identity .sign { width:30px; height:auto; display:block; color:var(--brand-ink); flex:none; }
+#identity .word { width:112px; height:auto; display:block; flex:none; color:var(--brand-ink); }
+#identity .word path, #identity .sign path { transform-box:fill-box; transform-origin:center; }
+@media (max-width: 1260px) { #identity .word { width:100px; } }
+@media (max-width: 59rem) {
+  #identity .word { display:none; }
+  #identity .sign { display:block; }
 }
-#identity .word { width: 112px; height: auto; display: block; flex: none; }
-#identity .sign path, #ft-figure path { transform-box: fill-box; transform-origin: center; }
-@media (max-width: 1260px) { #identity .word { width: 102px; } }
-/* 网页布局在 912 px 以下才换行；此前先收起字标，避免特大字号挤出标题栏。 */
-@media (max-width: 59rem) { #identity .word { display: none; } }
-
 /* 主窗口打开或点击标识重播时的完整开场。 */
 #ft-stage {
   position: fixed; z-index: 1000; inset: 0; overflow: clip; display: grid; place-items: center;
   --trace: var(--accent);
-  background: color-mix(in srgb, var(--trace) 4%, var(--canvas));
+  --brand-surface:var(--canvas);
+  background:var(--brand-surface);
   color: var(--ink); cursor: pointer;
 }
 #threads { color:var(--trace); }
 #paths { position: absolute; width: 100%; height: 100%; inset: 0; }
 #ft-center { text-align: center; position: relative; transform: translateY(1vh); }
-#ft-lockup { display: flex; align-items: center; justify-content: center; gap: clamp(8px, 1.2vw, 18px); }
-#ft-figure .sign { width: min(11vw, 16vh, 134px); }
-#ft-name { overflow: visible; }
-#ft-name .word { width: min(36vw, 52vh, 437px); height: auto; display: block; }
+#ft-lockup { display:flex; align-items:center; justify-content:center; gap:min(1.6vw,16px); color:var(--brand-ink); }
+#ft-figure .sign { display:block; width:min(13vw,17vh,110px); height:auto; }
+#ft-lockup :is(.sign,.word), #settings .product :is(.sign,.word) { color:var(--brand-ink); }
+#settings .product { --brand-surface:var(--bg); }
+#ft-name .word { width:min(49vw,64vh,414px); height:auto; display:block; }
 #ft-motto {
   font: 400 clamp(15px, 2.05vw, 28px)/1.4 'Segoe UI', sans-serif; letter-spacing: .24em; padding-left:.24em;
   color: var(--muted); margin: clamp(16px, 3.7vh, 44px) 0 0;

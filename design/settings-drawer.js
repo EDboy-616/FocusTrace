@@ -293,7 +293,7 @@ function bindStandalone() {
   trigger.textContent='设置';
   home.inert=true;
   home.after(trigger);
-  $('#product').textContent='FocusTrace';
+  $('#product').textContent='HourInk';
   $('#logo').hidden=true;
   for (const [view,name] of Object.entries({a:'潮汐',b:'手札',c:'星轨',d:'日轮'})) {
     const card=document.createElement('button');

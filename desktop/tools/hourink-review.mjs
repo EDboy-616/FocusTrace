@@ -23,13 +23,12 @@ try{
     window.stageTracks=()=>document.querySelector('#ft-stage').getAnimations({subtree:true});
     for(const a of window.stageTracks())a.pause();
     window.startTracks=window.stageTracks();
-    // Check the sunrise in the rendered opening.
-    const path=document.querySelector('#ft-figure .sign .sun');
-    const shapes=[160,400,620].map(t=>{
+    const nib=document.querySelector('#ft-name .word path');
+    const offsets=[160,230,340].map(t=>{
       for(const a of startTracks)a.currentTime=t;
-      return getComputedStyle(path).transform;
+      return parseFloat(getComputedStyle(nib).strokeDashoffset);
     });
-    if(shapes.some(s=>!s) || new Set(shapes).size!==3)throw Error('Sun is static');
+    if(!(offsets[0]>offsets[1] && offsets[1]>offsets[2]))throw Error('Ink is static');
   });
   for(let j=0;j<51;j++){
     await p.evaluate(t=>{

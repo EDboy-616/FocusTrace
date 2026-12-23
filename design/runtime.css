@@ -27,14 +27,14 @@
   }
 }
 #settings .settingsBrand, #settings .settingsPages {
-  grid-column:1; background:color-mix(in srgb, var(--canvas) 80%, var(--bg));
+  grid-column:1; --brand-surface:color-mix(in srgb, var(--canvas) 80%, var(--bg)); background:var(--brand-surface);
   padding-inline:clamp(9px, 1.4vw, 15px); border-right:1px solid var(--line); scrollbar-gutter:auto;
 }
 #settings .settingsBrand {
   display:flex; align-items:center; justify-content:center; gap:.65rem;
   font-weight:650; font-size:1.15rem; letter-spacing:.06em;
 }
-.settingsBrand .sign { color:var(--accent); width:1.6rem; height:auto; }
+.settingsBrand .sign { color:var(--brand-ink); width:1.6rem; height:auto; }
 #settings .sheetHead, #settings .sheetBody { grid-column:2; padding-inline:var(--panel-pad) var(--panel-end); }
 #settings .sheetHead { gap:.45rem; border-bottom:1px solid var(--line); }
 #settingsTitle { font-size:1.2rem; font-weight:650; margin:0 auto 0 0; outline:none; }

@@ -28,7 +28,7 @@ header { gap:10px; margin-bottom:22px }
 h1, h2, h3 { margin:0; line-height:1.35; font-weight:650 }
 h1, h2 { margin-right:auto }
 h1 { gap:.55em; font-size:clamp(21px,3vw,26px) }
-.sign { color:var(--accent); width:1.34em; height:1.25em }
+.sign { color:inherit; width:1.34em; height:1.25em }
 .icon, .play { height:38px; justify-content:center; border-radius:10px; background:var(--panel); border:1px solid var(--line) }
 .icon { width:38px; color:var(--muted) }
 .play { color:var(--accent); font-size:14px; font-weight:600; gap:7px; padding:0 14px }

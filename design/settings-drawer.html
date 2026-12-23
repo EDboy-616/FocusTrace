@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>FocusTrace · 侧滑设置提案</title>
+  <title>HourInk · 侧滑设置提案</title>
   <link rel="stylesheet" href="pickers.css">
   <link rel="stylesheet" href="settings-drawer.css">
   <link rel="stylesheet" href="sync-symbols.css">
@@ -14,7 +14,7 @@
   <script defer src="settings-drawer.js"></script>
 </head>
 <body>
-  <iframe id="home" title="FocusTrace 示例总览" src="today-v4.html?demo"></iframe>
+  <iframe id="home" title="HourInk 示例总览" src="today-v4.html?demo"></iframe>
   <dialog aria-label="设置">
     <aside>
       <h1><span id="logo"></span>设置</h1>
@@ -64,8 +64,8 @@
       <label class="row">登录 Windows 时启动<input type="checkbox" role="switch" checked></label>
       <label class="row">关闭窗口后保留托盘图标<input type="checkbox" role="switch" checked></label>
       <div class="row">
-        <label for="exitModeTrigger">退出 FocusTrace 时</label>
-        <select id="exitMode" aria-label="退出 FocusTrace 时" hidden>
+        <label for="exitModeTrigger">退出 HourInk 时</label>
+        <select id="exitMode" aria-label="退出 HourInk 时" hidden>
           <option value="ask">每次询问</option><option value="keep">继续记录</option>
           <option value="stop">停止记录</option><option value="linked" selected>随应用启停</option>
         </select>
@@ -105,7 +105,7 @@
       <h3>本机存储</h3>
       <div class="row">记录库大小<span>42.6 MB</span></div>
       <div class="row">已缓存应用图标<span>86 个</span></div>
-      <div class="row path"><span>%LOCALAPPDATA%\TimeTrace\data\events.db</span><button class="action" data-demo="打开目录">打开目录</button></div>
+      <div class="row path"><span>%LOCALAPPDATA%\FocusTrace\data\events.db</span><button class="action" data-demo="打开目录">打开目录</button></div>
       <h3>备份与恢复<button class="link" data-demo="打开备份目录">打开备份目录 ↗</button></h3>
       <div id="list">
         <div class="row"><span>12 月 21 日　09:20</span><button class="link" data-demo="校验备份">校验</button><button class="action" data-confirm="恢复会覆盖当前记录，原记录将先自动备份。">恢复</button></div>
@@ -118,7 +118,7 @@
       <div class="row">使用入门<button class="action" data-demo="重看引导">重看引导</button></div>
       <div class="row">版本更新<button class="link" data-demo="查看发布页">查看发布页 ↗</button></div>
       <h3>开源许可与组件</h3>
-      <div class="row">FocusTrace<span>MIT · © 2026 EDboy-616</span></div>
+      <div class="row">HourInk<span>MIT · © 2026 EDboy-616</span></div>
       <div class="row">ActivityWatch 0.14.4<span>MPL 2.0</span></div>
       <h3>诊断信息<button class="link" data-demo="复制诊断信息">复制信息</button></h3>
       <div class="row">显示环境<span id="size"></span></div>
