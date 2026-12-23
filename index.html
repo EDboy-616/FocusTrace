@@ -2,8 +2,7 @@
 <html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" media="(prefers-color-scheme: light)" content="#F6FAFF">
-<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#101622">
+<meta name="theme-color" content="#fffaf1">
 <meta name="description" content="用 HourInk 统计 Windows 上的应用用时，自动扣除空闲，按天、周、月回看。四种主题可切换，活动记录保存在本机。">
 <title>HourInk · 看见时间的去向</title>
 <link rel="canonical" href="https://edboy-616.github.io/HourInk/">
@@ -15,182 +14,98 @@
 <meta property="og:image" content="https://edboy-616.github.io/HourInk/assets/cover.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="HourInk 1.0.0 日轮总览，按色块大小展示各应用用时占比">
+<meta property="og:image:alt" content="HourInk 从清晨到月下的时间长卷">
 <meta name="twitter:title" content="HourInk · 看见时间的去向">
 <meta name="twitter:description" content="用 HourInk 统计 Windows 上的应用用时，自动扣除空闲，按天、周、月回看。四种主题可切换，活动记录保存在本机。">
 <meta name="twitter:image" content="https://edboy-616.github.io/HourInk/assets/cover.png">
-<meta name="twitter:image:alt" content="HourInk 1.0.0 日轮总览，按色块大小展示各应用用时占比">
+<meta name="twitter:image:alt" content="HourInk 从清晨到月下的时间长卷">
 <meta property="og:site_name" content="HourInk">
 <meta property="og:video" content="https://edboy-616.github.io/HourInk/assets/film.mp4">
 <meta property="og:video:type" content="video/mp4">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="assets/favicon.svg">
-<script src="site.js?v=1.0.0" defer></script>
-<style>
-:root{--ft:#165DE4;--ink:#14203B;--grey:#4c607b;--edge:#dce6f4;--pad:max(5.55vw,24px);scroll-behavior:smooth;scroll-padding-top:31px;-webkit-text-size-adjust:100%}
-*{box-sizing:border-box}
-body{margin:0;background:#fff;color:var(--ink);font-family:Inter,"Segoe UI","PingFang SC","Noto Sans SC","Microsoft YaHei UI",sans-serif;line-height:1.55;-webkit-font-smoothing:antialiased}
-body,main{min-width:0}
-a,button{color:inherit;text-decoration:none;cursor:pointer;font-family:inherit;font-size:inherit;line-height:inherit;background:none;padding:0;border:0;-webkit-tap-highlight-color:transparent}
-button,a,summary{touch-action:manipulation}
-:focus-visible{outline:3px solid #6290f5;outline-offset:5px}
-svg{display:block;flex:none}p,h1,h2,h3,figure{margin:0}
-.bound{max-width:1216px;width:calc(100% - 2 * var(--pad));margin-inline:auto}
-.a-top{position:absolute;left:0;top:0;right:0;z-index:4}
-.a-top .bound{display:flex;align-items:center;justify-content:space-between;height:88px}
-.a-logo{display:block;line-height:0}.a-logo img{display:block;width:143px}
-.a-top nav{display:flex;gap:clamp(24px,3.25vw,52px);padding:0 36px 0 0}
-.a-top nav a{color:#344561;font-size:15px;font-weight:525;letter-spacing:.1px}
-.a-top nav a:hover,.a-top nav .selected{color:var(--ft)}
-.a-top .try,.sub-try{display:inline-flex;align-items:center;justify-content:center;gap:9px;font-size:15px;font-weight:620;color:#183c7e}
-.a-top .try{border-radius:999px;min-height:42px;background:#ffffffab;box-shadow:0 1px 3px #0b398310,inset 0 0 0 1px #1b4a9b32;padding:0 21px}
-.a-top .try:hover{box-shadow:0 3px 15px #293d751c,inset 0 0 0 1px #1b4a9b66}
-.burger{display:none}
-.a-hero{position:relative;isolation:isolate;text-align:center;overflow:hidden;padding:clamp(137px,15.55vh,184px) 0 118px;background:linear-gradient(180deg,#f6faff 0%,#fdfefe 10%,#f7fbff 34%,#bfdcff 63%,#fff 100%)}
-.a-hero:before{position:absolute;inset:0;content:'';z-index:-4;background:radial-gradient(ellipse at 50% 23%,#ffffffed 0%,#ffffff83 27%,transparent 63%),radial-gradient(ellipse at 94% 44%,#bbccff80,transparent 42%),radial-gradient(ellipse at 9% 46%,#aed4ffb0,transparent 51%)}
-.a-hero:after{position:absolute;bottom:0;left:0;right:0;height:28%;content:'';z-index:-1;background:linear-gradient(transparent,#fff 97%)}
-#silk{pointer-events:none;position:absolute;z-index:-3;width:105%;height:min(88vw,1100px);top:4%;left:-2.5%;opacity:.97;transform:translate3d(var(--sx,0),var(--sy,0),0);transition:transform 1.4s cubic-bezier(.19,1,.22,1)}
-.a-hero h1{font-size:clamp(58px,5.7vw,92px);font-weight:790;letter-spacing:-.046em;line-height:1.24;white-space:nowrap;color:#0b1d39}
-.a-hero h1 span{background:linear-gradient(117deg,#0e47eb,#2777ff 52%,#4067f9);background-clip:text;-webkit-background-clip:text;color:transparent}
-.a-hero .desc{font-size:clamp(17px,1.41vw,22px);line-height:1.68;font-weight:450;color:#435776;letter-spacing:.018em;margin:18px auto 0}
-.a-hero .desc span{white-space:nowrap}
-.actions{display:flex;align-items:center;justify-content:center;gap:14px;margin:29px auto 0}
-.prime,.movie{display:inline-flex;align-items:center;justify-content:center;gap:11px;border-radius:999px;height:55px;transition:.22s;font-size:17px;font-weight:595}
-.prime{color:white;padding:0 29px;background:linear-gradient(180deg,#2f75ff,#0e54f5);box-shadow:inset 0 1px 1px #7dbeff,inset 0 -1px 0 #023dcf,0 6px 10px -6px #1848e169,0 15px 35px -16px #1161ff85}
-.movie{color:#152d54;background:#ffffffbc;padding:0 24px 0 22px;box-shadow:0 3px 5px #123e7610,inset 0 0 0 1px #9caed457;backdrop-filter:blur(6px)}
-.movie small{font-size:14px;font-weight:490;letter-spacing:.3px;opacity:.64}
-.prime:hover,.movie:hover{transform:translateY(-2px);filter:brightness(1.05)}
-.prime:active,.movie:active{transform:scale(.976)}
-.hero-stage{width:min(71vw,1010px);margin:clamp(50px,6.2vh,75px) auto 0;position:relative;text-align:left}
-.shell{position:relative;padding:9px;background:linear-gradient(153deg,#ffffffd6,#d2e7ff90 24%,#fff9 76%,#8baff7a8);box-shadow:inset 0 0 0 1px #ffffffeb,0 2px 3px #0f469524,0 19px 30px -17px #2259a448,0 45px 94px -38px #073b935e;backdrop-filter:blur(11px);border-radius:26px}
-.light-edge{position:absolute;pointer-events:none;left:11%;right:11%;top:-1px;height:2px;overflow:hidden}
-.light-edge:before{position:absolute;content:'';top:0;width:33%;height:100%;background:linear-gradient(90deg,transparent,#ffffff,transparent);animation:shine 7s infinite ease-in-out}
-@keyframes shine{0%{left:-35%}55%,100%{left:115%}}
-.shell-frame{aspect-ratio:1280/820;position:relative;background:#f5f9ff url('assets/d.png') center/cover;overflow:hidden;border-radius:18px;box-shadow:0 0 0 1px #4574a51f}
-.shell-frame iframe{width:1280px;height:820px;border:0;position:absolute;top:0;left:0;transform-origin:0 0}
-.demo-link{margin:26px auto 0;display:inline-flex;gap:7px;color:#2a5cba;align-items:center;font-size:15px;font-weight:550}
-.demo-link svg{transition:transform .18s}.demo-link:hover svg{transform:translateX(3px)}
-.mobile-overlay{display:none}
-.a-views{width:min(1152px,90vw);margin:4px auto 123px;scroll-margin-top:34px}
-.a-section{text-align:center;margin:0 auto 58px}
-.a-section h2,.trust h2,#faq h2,.get-last h2{font-size:clamp(36px,3.55vw,56px);line-height:1.22;font-weight:720;letter-spacing:-.045em}
-.a-section p{font-size:18px;color:var(--grey);margin-top:16px}
-.theater{display:grid;grid-template-columns:265px 1fr;gap:46px;align-items:center;--ink2:#08765b;--veil:#d0f9ea}
-.theater-list{display:flex;flex-direction:column}
-.theater-list button{display:grid;grid-template-columns:48px 1fr 16px;gap:13px;align-items:center;text-align:left;transition:.18s;margin:0;padding:23px 0;border-bottom:1px solid var(--edge);color:#44536b}
-.theater-list button:first-child{border-top:1px solid var(--edge)}
-.theater-list button svg{width:44px}
-.theater-list button:hover,.theater-list button[aria-pressed=true]{color:var(--color)}
-.theater-list button strong{font-size:23px;letter-spacing:1px}
-.theater-list button small{display:block;color:#526881;font-size:14px;margin-top:4px}
-.theater-list button:after{content:"";width:10px;height:10px;border:solid currentColor;border-width:2px 2px 0 0;transform:rotate(45deg);opacity:0}
-.theater-list button[aria-pressed=true]:after{opacity:1}
-.theater-v{padding:clamp(24px,3.5vw,59px);border-radius:34px;display:grid;position:relative;gap:32px;transition:background-color .4s;background-color:var(--veil);overflow:hidden;isolation:isolate}
-.theater-v:before{content:"";position:absolute;z-index:-1;inset:0;background:radial-gradient(ellipse at 75% 13%,#ffffffb2,transparent 64%),linear-gradient(123deg,#ffffff5c,transparent 60%)}
-.theater-v img{display:block;width:100%;height:auto;border-radius:15px;box-shadow:0 20px 36px -18px #11293980,0 0 0 1px #0002}
-.sub-try{justify-self:center;color:var(--ink2);font-weight:640;font-size:16px}
-.trust{background:linear-gradient(145deg,#eff5ff,#f6f9ff);padding:104px 0;overflow:hidden}
-.trust .bound{max-width:1050px;display:grid;grid-template-columns:47% 1fr;align-items:center;gap:6%}
-.trust h2{margin-bottom:24px}.trust p{font-size:17px;line-height:1.95;color:var(--grey);max-width:485px}
-.trust .act{display:inline-flex;gap:9px;align-items:center;margin-top:25px;color:#1352d7;font-weight:600}
-.privacy-art{position:relative;display:grid;place-items:center;isolation:isolate}
-.privacy-art img{width:74%;display:block;filter:drop-shadow(0 22px 20px #0a363234);transform:rotate(-4deg);border-radius:5%}
-.privacy-art:before{content:"";position:absolute;width:118%;aspect-ratio:1;z-index:-1;background:repeating-radial-gradient(circle at center,transparent 0 31px,#366cd636 32px,transparent 33px);mask-image:radial-gradient(ellipse,#000 25%,transparent 73%)}
-.privacy-art .badge{position:absolute;background:linear-gradient(150deg,#4086ff,#1348ea);width:22%;aspect-ratio:1;border-radius:30%;box-shadow:inset 1px 2px 3px #adcfffce,0 10px 35px #124ae945;color:white;display:grid;place-items:center;right:6%;bottom:5%;transform:rotate(8deg)}
-.privacy-art svg{width:65%}
-#faq{max-width:1024px;margin:118px auto;display:grid;grid-template-columns:33% 1fr;gap:6%;padding-top:20px}
-#faq p a,footer a:hover{text-decoration:underline;text-underline-offset:3px}
-#faq details{border-bottom:1px solid var(--edge)}
-#faq summary{display:flex;justify-content:space-between;align-items:center;padding:22px 0;cursor:pointer;font-weight:600;font-size:19px;list-style:none}
-#faq details:first-child summary{padding-top:4px}
-summary::-webkit-details-marker{display:none}summary:after{content:'+';color:#205fed;font-size:23px;font-weight:400}details[open] summary:after{content:'−'}
-#faq p{padding:0 37px 23px 0;color:var(--grey);line-height:1.94}
-.get-last{text-align:center;padding:90px 0;background:radial-gradient(ellipse at center,#fff,#e4edff);border-radius:33px}
-.get-last p{margin:14px 0 29px;color:var(--grey)}
-footer.bound{display:flex;justify-content:space-between;padding:47px 0 40px;align-items:center;color:#566a88;font-size:14px}
-footer a:first-child img{width:130px;display:block}
-@media(max-width:980px){.a-top nav{gap:20px;padding:0}.a-top .bound{height:76px}.a-logo img{width:148px}.hero-stage{width:84vw}.a-hero{padding-bottom:98px}.theater{grid-template-columns:207px 1fr;gap:28px}.theater-list button{padding:15px 0}.theater-list button strong{font-size:20px}.trust .bound{gap:2%;grid-template-columns:45% 1fr}.trust p{font-size:16px}}
-@media(max-width:760px){
- :root{--pad:max(17px,5.2vw)}
- .a-top .bound{height:69px}.a-logo img{width:131px}.a-top .try{margin-left:auto;font-size:13px;min-height:34px;padding:0 13px;gap:5px}.try svg{width:15px}
- .burger{display:flex;margin-left:17px;align-items:center;justify-content:center;width:27px;height:36px}
- .a-top nav{display:none;position:absolute;top:calc(100% - 2px);background:white;border:1px solid #dce7fb;box-shadow:0 14px 28px #0c35691f;right:5%;left:5%;padding:12px;border-radius:16px}
- .a-top nav.open{display:grid;gap:0}.a-top nav a{padding:12px 10px}
- .a-hero{padding-top:117px;padding-bottom:76px}.a-hero h1{font-size:clamp(34px,10.4vw,65px);letter-spacing:-.045em}
- .a-hero .desc{max-width:91vw;font-size:16px;line-height:1.72;margin-top:15px}
- .a-hero .desc span{display:block}.actions{margin-top:24px;gap:9px}
- .prime,.movie{font-size:14px;gap:8px;height:47px;padding:0 18px}.movie small{display:none}.prime svg,.movie svg{width:17px}
- .hero-stage{margin-top:45px;width:90vw}.shell{padding:5px;border-radius:15px}.shell-frame{border-radius:10px}
- .demo-link{font-size:14px;margin-top:20px}
- #silk{width:168%;left:-34%;height:84%;top:16%}
- .mobile-overlay{display:block;position:absolute;inset:0;opacity:0;width:100%;z-index:2}
- .a-views{margin-bottom:75px}.a-section{margin-bottom:30px}.a-section h2,.trust h2,#faq h2,.get-last h2{font-size:clamp(28px,7vw,37px)}
- .a-section p{font-size:15px;margin-top:10px}.theater{display:flex;flex-direction:column;gap:13px}.theater-list{display:flex;flex-direction:row;gap:8px;width:100%;justify-content:space-around}
- .theater-list button,.theater-list button:first-child{flex:1;display:flex;flex-direction:column;align-items:center;padding:10px 5px;gap:5px;border:0;border-radius:14px}
- .theater-list button svg{width:31px;height:27px}.theater-list button[aria-pressed=true]{background:var(--veil)}
- .theater-list button strong{font-size:16px}.theater-list button:after,.theater-list small{display:none!important}
- .theater-v{gap:22px;padding:20px 14px;border-radius:20px}.theater-v img{border-radius:10px}.sub-try{font-size:14px}
- .trust{padding:65px 0}.trust .bound{grid-template-columns:1fr;gap:60px}.privacy-art{order:2;max-width:405px;margin:auto}.trust h2{margin-bottom:16px}
- .trust p{font-size:15px}.trust .act{font-size:15px;margin-top:16px}
- #faq{display:block;margin:53px auto 72px}#faq h2{margin-bottom:24px}#faq summary{font-size:16px;padding:18px 0}#faq p{font-size:15px;padding-right:0}
- .get-last{padding:52px 18px;border-radius:21px}.get-last p{font-size:14px;margin:12px 0 21px}footer.bound{padding:33px 0}footer a:first-child img{width:107px}
-}
-@media(max-width:375px){.a-logo img{width:116px}.a-top .try{padding:0 9px}.a-hero .desc{font-size:14px}.prime,.movie{padding:0 13px}}
-@media(prefers-reduced-motion:reduce){*,html{animation:none!important;scroll-behavior:auto!important;transition:none!important}}
-</style><link rel="stylesheet" href="assets/plus.css"></head><body id="top">
-<svg width="0" height="0" style="position:absolute" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
-<symbol id="a-arr" viewBox="0 0 24 24"><path d="M6 18 18 6M6.5 6H18v11.5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.1"/></symbol>
-<symbol id="a-win" viewBox="0 0 20 20"><path fill="currentColor" d="M0 0h9v9H0zm11 0h9v9h-9zM0 11h9v9H0zm11 0h9v9h-9z"/></symbol></defs></svg>
-<header class="a-top"><div class="bound">
- <a class="a-logo" href="#top"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/hourink-dark.svg"><img src="assets/hourink.svg" alt="HourInk"></picture></a>
- <nav aria-label="网站导航"><a class="selected" href="#top">概览</a><a href="#views">四种主题</a><a href="#local">隐私</a><a href="#faq">常见问题</a></nav>
- <button class="try" data-try="d">在线体验 <svg width="17" height="17"><use href="#a-arr"/></svg></button>
- <button class="burger" aria-label="导航菜单" aria-expanded="false"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M3 8h18M3 16h18"/></svg></button>
-</div></header>
-<main><section class="a-hero">
- <canvas id="silk" width="2400" height="1650" aria-hidden="true"></canvas>
- <div class="celestial" aria-hidden="true"><canvas id="dial" aria-hidden="true"></canvas><canvas id="flight" aria-hidden="true"></canvas></div>
- <div class="planets" aria-label="示例时间点" role="group"></div>
- <h1>看见<span>时间</span>的去向</h1>
- <p class="desc"><span>自动统计每个应用的用时，</span><span>扣除空闲时段，记录只留在本机。</span></p>
- <div class="actions">
- <button class="prime" data-get><svg width="19" height="19"><use href="#a-win"/></svg>下载 Windows 版</button>
- <button class="movie" data-watch aria-label="观看 HourInk 产品短片，40 秒"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65"><circle cx="12" cy="12" r="10.3"/><path d="M10 7.8 16.7 12 10 16.2Z" stroke-linejoin="round" fill="currentColor" stroke-width="1"/></svg>观看短片 <small><time datetime="PT40S">0:40</time></small></button>
- </div>
- <div class="hero-stage">
-  <div class="shell"><div class="shell-frame"><iframe title="HourInk 可操作的示例界面" src="demo/index.html?demo&amp;v=d&amp;system"></iframe><button data-try="d" class="mobile-overlay" aria-label="打开演示"></button></div><div class="light-edge"></div></div>
- </div>
- <div class="motion-settings"><button class="motion" aria-label="暂停动效" title="暂停动效"><svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor"><path class="pause" d="M5 4h3v12H5zm7 0h3v12h-3z"/><path class="play" d="m5 3 12 7-12 7z"/></svg></button></div><button class="demo-link" data-try="d">放大体验示例 <svg width="16" height="16"><use href="#a-arr"/></svg></button>
-</section>
-<section id="views" class="a-views">
- <div class="a-section"><h2>同一天，四种主题</h2><p>切换主题，试试总览、趋势、应用和回看。</p></div>
- <div class="theater">
-  <div class="theater-list" aria-label="切换示例主题">
-   <button data-mode="d" aria-pressed="false" style="--color:#b73f24"><svg viewBox="0 0 48 38" fill="var(--color)"><rect x="3" y="2" width="19" height="34" rx="4"/><rect opacity=".6" x="25" y="2" width="20" height="19" rx="4"/><rect opacity=".34" x="25" y="24" width="20" height="12" rx="3"/></svg><span><strong>日轮</strong><small>按色块大小看用时占比</small></span></button>
-   <button data-mode="a" aria-pressed="true" style="--color:#00776e"><svg viewBox="0 0 48 38" fill="var(--color)"><path d="M1 34C9 -9 13 13 20 18S30 10 34 4Q40 -3 47 34Z"/><path d="M2 34Q14 -9 26 22T46 34" fill="#72eac3" opacity=".6"/></svg><span><strong>潮汐</strong><small>沿时间轴找用时高峰</small></span></button>
-   <button data-mode="b" aria-pressed="false" style="--color:#915622"><svg viewBox="0 0 48 38" fill="var(--color)"><path d="M4 4h6v6H4zm0 12h6v6H4zm0 12h6v6H4z" opacity=".45"/><path d="M16 4h29v6H16zm0 12h20v6H16zm0 12h25v6H16z"/></svg><span><strong>手札</strong><small>按上午、下午和晚上回顾</small></span></button>
-   <button data-mode="c" aria-pressed="false" style="--color:#6248ba"><svg viewBox="0 0 48 38" fill="var(--color)"><g fill="none" stroke="var(--color)" stroke-width="4" stroke-linecap="round"><path d="M19 3a16.5 16.5 0 1 0 15 2"/><path d="M24 10a9 9 0 1 0 9 10"/></g><path d="m31 2 2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></svg><span><strong>星轨</strong><small>看每个应用在何时使用</small></span></button>
+<link rel="stylesheet" href="site.css?v=07">
+<link rel="stylesheet" href="mobile.css?v=07">
+<script src="site.js?v=07" defer></script>
+<noscript><style>#day{height:auto}.prologue{visibility:visible;opacity:1}.story,.read,footer,header nav .more,.endcap,#top img:last-child{display:none}nav .pill{--paper:white}.stage{background:linear-gradient(#fffaf1,#ffce97)}</style></noscript>
+</head>
+<body>
+<main id="day">
+ <div class="stage">
+  <div class="art" aria-hidden="true">
+   <div class="dawn"></div><div class="sky"><div class="air"></div></div>
+   <div class="stars"></div>
+   <div class="orbit"><div class="disc"><div class="noon"></div></div><div class="luna"><svg viewBox="0 0 100 100"><path d="M89 59A42 42 0 1 1 34 10A36 36 0 0 0 89 59Z" fill="#ffe2a9"/></svg></div><svg viewBox="-500 -500 1000 1000" fill="none" stroke="currentColor" class="hours" aria-hidden="true"><circle r="498" opacity=".56" stroke-width="1.4"/><path stroke-width="2.75" d="M479.0 0.0L449.0 0.0M478.3 25.1L467.4 24.5M476.4 50.1L465.4 48.9M473.1 74.9L462.2 73.2M468.5 99.6L457.8 97.3M462.7 124.0L433.7 116.2M455.6 148.0L445.1 144.6M447.2 171.7L436.9 167.7M437.6 194.8L427.5 190.4M426.8 217.5L417.0 212.5M414.8 239.5L388.8 224.5M401.7 260.9L392.5 254.9M387.5 281.5L378.6 275.1M372.3 301.4L363.7 294.5M356.0 320.5L347.8 313.2M338.7 338.7L317.5 317.5M320.5 356.0L313.2 347.8M301.4 372.3L294.5 363.7M281.5 387.5L275.1 378.6M260.9 401.7L254.9 392.5M239.5 414.8L224.5 388.8M217.5 426.8L212.5 417.0M194.8 437.6L190.4 427.5M171.7 447.2L167.7 436.9M148.0 455.6L144.6 445.1M124.0 462.7L116.2 433.7M99.6 468.5L97.3 457.8M74.9 473.1L73.2 462.2M50.1 476.4L48.9 465.4M25.1 478.3L24.5 467.4M0.0 479.0L0.0 449.0M-25.1 478.3L-24.5 467.4M-50.1 476.4L-48.9 465.4M-74.9 473.1L-73.2 462.2M-99.6 468.5L-97.3 457.8M-124.0 462.7L-116.2 433.7M-148.0 455.6L-144.6 445.1M-171.7 447.2L-167.7 436.9M-194.8 437.6L-190.4 427.5M-217.5 426.8L-212.5 417.0M-239.5 414.8L-224.5 388.8M-260.9 401.7L-254.9 392.5M-281.5 387.5L-275.1 378.6M-301.4 372.3L-294.5 363.7M-320.5 356.0L-313.2 347.8M-338.7 338.7L-317.5 317.5M-356.0 320.5L-347.8 313.2M-372.3 301.4L-363.7 294.5M-387.5 281.5L-378.6 275.1M-401.7 260.9L-392.5 254.9M-414.8 239.5L-388.8 224.5M-426.8 217.5L-417.0 212.5M-437.6 194.8L-427.5 190.4M-447.2 171.7L-436.9 167.7M-455.6 148.0L-445.1 144.6M-462.7 124.0L-433.7 116.2M-468.5 99.6L-457.8 97.3M-473.1 74.9L-462.2 73.2M-476.4 50.1L-465.4 48.9M-478.3 25.1L-467.4 24.5M-479.0 0.0L-449.0 0.0M-478.3 -25.1L-467.4 -24.5M-476.4 -50.1L-465.4 -48.9M-473.1 -74.9L-462.2 -73.2M-468.5 -99.6L-457.8 -97.3M-462.7 -124.0L-433.7 -116.2M-455.6 -148.0L-445.1 -144.6M-447.2 -171.7L-436.9 -167.7M-437.6 -194.8L-427.5 -190.4M-426.8 -217.5L-417.0 -212.5M-414.8 -239.5L-388.8 -224.5M-401.7 -260.9L-392.5 -254.9M-387.5 -281.5L-378.6 -275.1M-372.3 -301.4L-363.7 -294.5M-356.0 -320.5L-347.8 -313.2M-338.7 -338.7L-317.5 -317.5M-320.5 -356.0L-313.2 -347.8M-301.4 -372.3L-294.5 -363.7M-281.5 -387.5L-275.1 -378.6M-260.9 -401.7L-254.9 -392.5M-239.5 -414.8L-224.5 -388.8M-217.5 -426.8L-212.5 -417.0M-194.8 -437.6L-190.4 -427.5M-171.7 -447.2L-167.7 -436.9M-148.0 -455.6L-144.6 -445.1M-124.0 -462.7L-116.2 -433.7M-99.6 -468.5L-97.3 -457.8M-74.9 -473.1L-73.2 -462.2M-50.1 -476.4L-48.9 -465.4M-25.1 -478.3L-24.5 -467.4M-0.0 -479.0L-0.0 -449.0M25.1 -478.3L24.5 -467.4M50.1 -476.4L48.9 -465.4M74.9 -473.1L73.2 -462.2M99.6 -468.5L97.3 -457.8M124.0 -462.7L116.2 -433.7M148.0 -455.6L144.6 -445.1M171.7 -447.2L167.7 -436.9M194.8 -437.6L190.4 -427.5M217.5 -426.8L212.5 -417.0M239.5 -414.8L224.5 -388.8M260.9 -401.7L254.9 -392.5M281.5 -387.5L275.1 -378.6M301.4 -372.3L294.5 -363.7M320.5 -356.0L313.2 -347.8M338.7 -338.7L317.5 -317.5M356.0 -320.5L347.8 -313.2M372.3 -301.4L363.7 -294.5M387.5 -281.5L378.6 -275.1M401.7 -260.9L392.5 -254.9M414.8 -239.5L388.8 -224.5M426.8 -217.5L417.0 -212.5M437.6 -194.8L427.5 -190.4M447.2 -171.7L436.9 -167.7M455.6 -148.0L445.1 -144.6M462.7 -124.0L433.7 -116.2M468.5 -99.6L457.8 -97.3M473.1 -74.9L462.2 -73.2M476.4 -50.1L465.4 -48.9M478.3 -25.1L467.4 -24.5"/></svg></div>
+   <div class="flock"><svg viewBox="0 0 210 86" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 58q10 -3 17 5 2 -9 14 -11M74 31q12 -1 19 7 5 -9 18 -10M133 68q8 0 12 5 4 -8 11 -8M163 15q7 1 10 5 3 -7 11 -8M56 14q8 1 11 7 3 -5 10 -6"/></svg></div>
+   <div class="landscape"><canvas></canvas><canvas></canvas><canvas></canvas><canvas></canvas><div class="glimmer"><b style="left:46.4%;width:6px;top:0%;--d:1.4s;--t:-0s"></b><b style="left:49.4%;width:19px;top:17%;--d:3.0999999999999996s;--t:-4.4s"></b><b style="left:52.4%;width:13px;top:34%;--d:2.5s;--t:-2s"></b><b style="left:48.4%;width:7px;top:51%;--d:1.9s;--t:-6.4s"></b><b style="left:51.4%;width:20px;top:68%;--d:3.6s;--t:-4s"></b><b style="left:47.4%;width:14px;top:85%;--d:3s;--t:-1.6s"></b><b style="left:50.4%;width:8px;top:10%;--d:2.4s;--t:-6s"></b><b style="left:46.4%;width:21px;top:27%;--d:1.7999999999999998s;--t:-3.6s"></b><b style="left:49.4%;width:15px;top:44%;--d:3.5s;--t:-1.2000000000000002s"></b><b style="left:52.4%;width:9px;top:61%;--d:2.9s;--t:-5.6000000000000005s"></b><b style="left:48.4%;width:22px;top:78%;--d:2.3s;--t:-3.2s"></b><b style="left:51.4%;width:16px;top:3%;--d:1.7s;--t:-0.8s"></b><b style="left:47.4%;width:10px;top:20%;--d:3.4s;--t:-5.2s"></b><b style="left:50.4%;width:23px;top:37%;--d:2.8s;--t:-2.8000000000000003s"></b><b style="left:46.4%;width:17px;top:54%;--d:2.2s;--t:-0.4s"></b><b style="left:49.4%;width:11px;top:71%;--d:1.5999999999999999s;--t:-4.800000000000001s"></b><b style="left:52.4%;width:24px;top:88%;--d:3.3s;--t:-2.4000000000000004s"></b><b style="left:48.4%;width:18px;top:13%;--d:2.7s;--t:-0s"></b><b style="left:51.4%;width:12px;top:30%;--d:2.0999999999999996s;--t:-4.4s"></b><b style="left:47.4%;width:6px;top:47%;--d:1.5s;--t:-2s"></b><b style="left:50.4%;width:19px;top:64%;--d:3.2s;--t:-6.4s"></b><b style="left:46.4%;width:13px;top:81%;--d:2.5999999999999996s;--t:-4s"></b></div></div>
+   <div class="texture"></div><div class="veil"></div>
   </div>
-  <div class="theater-v"><button aria-label="打开潮汐示例" data-try="a"><img src="assets/a.png" loading="lazy" width="1920" height="1230" alt="潮汐总览示例"></button><button data-try="a" class="sub-try"><span>体验潮汐</span> <svg width="17" height="17"><use href="#a-arr"/></svg></button></div>
+  <header>
+   <button id="top" aria-label="HourInk，回到清晨"><img src="assets/hourink.svg" alt="HourInk"><img src="assets/hourink-dark.svg" alt=""></button>
+   <nav><a class="git" href="https://github.com/EDboy-616/HourInk" target="_blank" rel="noopener">GitHub <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></a><button class="more" aria-label="更多信息" aria-haspopup="dialog"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><circle cx="4" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="20" cy="12" r="1.8"/></svg></button><a class="pill" href="https://github.com/EDboy-616/HourInk/releases/download/v1.0.0/HourInk-Setup-1.0.0-win-x64.exe" download="HourInk-Setup-1.0.0-win-x64.exe" title="下载 HourInk v1.0.0 · Windows x64"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>下载 Windows 版</a></nav>
+  </header>
+  <section class="prologue"><div class="message"><h1>从清晨<i>，</i>到月下</h1><p>HourInk 静静记录应用用时，陪你看见时间的去向。</p></div>
+   <button class="read">向下滑动，展开这一天 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16M5 13l7 7 7-7"/></svg></button>
+  </section>
+  <section class="story">
+   <section class="notes" aria-live="polite" aria-atomic="true">
+     <div class="kicker"><span class="sigil"></span><span class="theme"></span><i></i><span class="mode"></span></div>
+     <h2></h2><p></p><button class="enlarge" type="button"><svg width="18" height="18" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="9" cy="9" r="6.5"/><path d="M6 9h6M9 6v6m2 2 6 6"/></svg>放大界面</button>
+   </section>
+   <div class="display"><button class="frame" aria-label="放大查看示例界面"><span class="slides">
+     <img src="assets/day/d1.webp" srcset="assets/day/d1.webp 1280w, assets/day/d1@2x.webp 2560w" sizes="(max-aspect-ratio: 11/10) 90vw, min(55vw, 100vh)" data-full="assets/day/d1@2x.webp" decoding="async" fetchpriority="high" alt="日轮 · 总览示例">
+     <img src="assets/day/d2.webp" srcset="assets/day/d2.webp 1280w, assets/day/d2@2x.webp 2560w" sizes="(max-aspect-ratio: 11/10) 90vw, min(55vw, 100vh)" data-full="assets/day/d2@2x.webp" decoding="async" fetchpriority="low" alt="日轮 · 展开其他示例">
+     <img src="assets/day/a1.webp" srcset="assets/day/a1.webp 1280w, assets/day/a1@2x.webp 2560w" sizes="(max-aspect-ratio: 11/10) 90vw, min(55vw, 100vh)" data-full="assets/day/a1@2x.webp" decoding="async" fetchpriority="low" alt="潮汐 · 总览示例">
+     <img src="assets/day/a2.webp" srcset="assets/day/a2.webp 1280w, assets/day/a2@2x.webp 2560w" sizes="(max-aspect-ratio: 11/10) 90vw, min(55vw, 100vh)" data-full="assets/day/a2@2x.webp" decoding="async" fetchpriority="low" alt="潮汐 · 趋势示例">
+     <img src="assets/day/b1.webp" srcset="assets/day/b1.webp 1280w, assets/day/b1@2x.webp 2560w" sizes="(max-aspect-ratio: 11/10) 90vw, min(55vw, 100vh)" data-full="assets/day/b1@2x.webp" decoding="async" fetchpriority="low" alt="手札 · 总览示例">
+     <img src="assets/day/b2.webp" srcset="assets/day/b2.webp 1280w, assets/day/b2@2x.webp 2560w" sizes="(max-aspect-ratio: 11/10) 90vw, min(55vw, 100vh)" data-full="assets/day/b2@2x.webp" decoding="async" fetchpriority="low" alt="手札 · 回看示例">
+     <img src="assets/day/c1.webp" srcset="assets/day/c1.webp 1280w, assets/day/c1@2x.webp 2560w" sizes="(max-aspect-ratio: 11/10) 90vw, min(55vw, 100vh)" data-full="assets/day/c1@2x.webp" decoding="async" fetchpriority="low" alt="星轨 · 总览示例">
+     <img src="assets/day/c2.webp" srcset="assets/day/c2.webp 1280w, assets/day/c2@2x.webp 2560w" sizes="(max-aspect-ratio: 11/10) 90vw, min(55vw, 100vh)" data-full="assets/day/c2@2x.webp" decoding="async" fetchpriority="low" alt="星轨 · 应用示例"></span></button></div>
+  </section>
+  <section class="endcap"><img src="assets/hourink-dark.svg" alt="HourInk"><h2>看见时间的去向</h2>
+   <p>记录留在本机，回看属于你的每一天。</p>
+   <a href="https://github.com/EDboy-616/HourInk/releases/download/v1.0.0/HourInk-Setup-1.0.0-win-x64.exe" download="HourInk-Setup-1.0.0-win-x64.exe" title="下载 HourInk v1.0.0 · Windows x64" class="download"><svg viewBox="0 0 20 20" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M0 3l8-1v7H0zm9-1.2L20 0v9H9zM0 10h8v8l-8-1zm9 0h11v10L9 18.3z"/></svg> 下载 Windows 版</a>
+   <div class="stamp">Windows x64　·　免费开源　·　<a href="https://github.com/EDboy-616/HourInk/releases/tag/v1.0.0" target="_blank" rel="noopener">版本说明 ↗</a></div>
+  </section>
+  <footer>
+   <button class="clock" title="回到开场" aria-label="回到开场"><time>06:30</time></button>
+   <div class="rail">
+     <div class="ruler"><div class="pen"></div><b></b></div>
+     <button class="jump" aria-label="跳到日轮" style="left:12.5%"><span>日轮</span></button><button class="jump" aria-label="跳到潮汐" style="left:37.5%"><span>潮汐</span></button><button class="jump" aria-label="跳到手札" style="left:62.5%"><span>手札</span></button><button class="jump" aria-label="跳到星轨" style="left:87.5%"><span>星轨</span></button>
+   </div>
+   <div class="travel"><button class="prior" aria-label="上一段" title="上一段"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16M5 13l7 7 7-7"/></svg></button><button class="next" aria-label="下一段" title="下一段"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16M5 13l7 7 7-7"/></svg></button></div>
+  </footer>
  </div>
-</section>
-<section class="trust" id="local"><div class="bound">
- <div class="privacy-art"><img src="assets/tray.png" loading="lazy" alt="托盘速览示例"><span class="badge"><svg viewBox="0 0 64 64" stroke="currentColor" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M32 5Q19 13 10 14v15q0 19 22 30 22-11 22-30V14Q45 13 32 5Z"/><path d="m21 32 8 8 15-16"/></svg></span></div>
- <div><h2>你的记录，留在本机</h2><p>无需注册。授权后，HourInk 从本机的 ActivityWatch 读取记录，整理成时间线。单击托盘图标，就能查看今日用时和最常用的三个应用。</p><a class="act" href="#faq">了解记录方式 <svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none"><path d="M12 4v15m-7-7 7 7 7-7"/></svg></a></div>
-</div></section>
-<section class="bound" id="faq"><h2>常见问题</h2><div>
- <details><summary>旧版用户如何升级？</summary><p>FocusTrace 更名为 HourInk。使用 v0.9.5 或更早版本的用户，请先备份并退出旧版，在原目录手动覆盖安装一次，无需卸载。已有记录和偏好会保留。升级后可在「设置 → 关于」检查更新，下载后重启安装。</p></details>
- <details><summary>谁开发了 HourInk？</summary><p>© 2026 EDboy-616 · MIT。HourInk 独立开发，未获 ActivityWatch 官方背书。Windows 包含原版 ActivityWatch 0.14.5（MPL 2.0），<a href="https://github.com/ActivityWatch/activitywatch/tree/v0.14.5">查看对应源码</a>。完整声明随安装包提供。</p></details>
- <details open><summary>哪些时间会被计入？</summary><p>HourInk 依据 ActivityWatch 的前台窗口和空闲记录统计用时。离开电脑后的空闲时段会被扣除，后台挂着的应用也不会重复计时。</p></details>
- <details><summary>需要单独安装 ActivityWatch 吗？</summary><p>Windows 安装包会准备官方 ActivityWatch。首次同意读取后，HourInk 会同步最近 48 小时的本机活动，包括窗口标题。</p></details>
- <details><summary>怎样暂停记录？</summary><p>在「设置 → 启动」中选择「停止记录」。只暂停同步时，ActivityWatch 仍会记录。如果你单独启动了 ActivityWatch，也请单独退出它。</p></details>
- <details><summary>可以在手机上使用吗？</summary><p>手机上可以观看短片、试用示例。目前桌面应用提供 Windows x64 版本。</p></details>
-</div></section>
-<section class="bound get-last"><h2>回看今天，从现在开始</h2><p>v1.0.0 · Windows x64 · 免费开源</p><button class="prime" data-get><svg width="19" height="19"><use href="#a-win"/></svg>下载 Windows 版</button></section>
 </main>
-<footer class="bound"><a href="#top"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/hourink-dark.svg"><img src="assets/hourink.svg" alt="HourInk"></picture></a><a href="https://github.com/EDboy-616/HourInk" aria-label="访问 HourInk 的 GitHub 仓库">GitHub ↗</a><a href="#top">返回顶部 ↑</a></footer>
-<script src="assets/plus-shell.js"></script>
-<script src="assets/plus-motion.js"></script>
-<script src="assets/plus-views.js"></script>
+<dialog id="zoom" aria-label="放大界面">
+ <div class="modal">
+  <div class="head"><strong></strong><button id="scale" aria-pressed="false">放大</button><button class="close" aria-label="关闭大图">×</button></div>
+  <div class="viewer" tabindex="0" aria-label="界面预览，放大后可滚动查看"><img alt="界面预览"></div>
+ </div>
+</dialog>
+<dialog id="info" aria-labelledby="info-title">
+ <div class="panel">
+  <div class="head"><h2 id="info-title">关于 HourInk</h2><button class="close" aria-label="关闭更多信息">×</button></div>
+  <div class="actions">
+   <button id="try-demo"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M7 21h10M12 18v3"/></svg>在线体验</button>
+   <button id="play-film"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4Z"/></svg>观看短片</button>
+  </div>
+  <p class="version">v1.0.0 · Windows x64 · 免费开源</p>
+  <div class="links"><a href="https://github.com/EDboy-616/HourInk" target="_blank" rel="noopener">GitHub ↗</a><a href="https://github.com/EDboy-616/HourInk/releases/latest" target="_blank" rel="noopener">版本说明 ↗</a><a href="https://github.com/EDboy-616/HourInk/releases/download/v1.0.0/HourInk-Setup-1.0.0-win-x64.exe.sha256">SHA-256 校验文件</a></div>
+  <p class="notice">安装包尚未签名，Windows 可能提示未知发布者。旧版用户请先备份并退出，再手动覆盖安装一次。</p>
+  <div class="faq">
+   <details><summary>旧版用户如何升级？</summary><p>FocusTrace 更名为 HourInk。使用 v0.9.5 或更早版本的用户，请先备份并退出旧版，在原目录手动覆盖安装一次，无需卸载。已有记录和偏好会保留。升级后可在「设置 → 关于」检查更新，下载后重启安装。</p></details>
+   <details><summary>谁开发了 HourInk？</summary><p>© 2026 EDboy-616 · MIT。HourInk 独立开发，未获 ActivityWatch 官方背书。Windows 包含原版 ActivityWatch 0.14.5（MPL 2.0），<a href="https://github.com/ActivityWatch/activitywatch/tree/v0.14.5">查看对应源码</a>。完整声明随安装包提供。</p></details>
+   <details><summary>哪些时间会被计入？</summary><p>HourInk 依据 ActivityWatch 的前台窗口和空闲记录统计用时。离开电脑后的空闲时段会被扣除，后台挂着的应用也不会重复计时。</p></details>
+   <details><summary>记录存在哪里？</summary><p>无需注册。授权后，HourInk 从本机的 ActivityWatch 读取记录，整理成时间线。单击托盘图标就能查看今日用时和最常用的三个应用。</p></details>
+   <details><summary>需要单独安装 ActivityWatch 吗？</summary><p>Windows 安装包会准备官方 ActivityWatch。首次同意读取后，HourInk 会同步最近 48 小时的本机活动，包括窗口标题。</p></details>
+   <details><summary>怎样暂停记录？</summary><p>在「设置 → 启动」中选择「停止记录」。只暂停同步时，ActivityWatch 仍会记录。如果你单独启动了 ActivityWatch，也请单独退出它。</p></details>
+   <details><summary>可以在手机上使用吗？</summary><p>手机上可以观看短片、试用示例。目前桌面应用提供 Windows x64 版本。</p></details>
+  </div>
+ </div>
+</dialog>
+<dialog id="preview" aria-labelledby="preview-title">
+ <div class="head"><strong id="preview-title"></strong><button class="close" aria-label="关闭预览">×</button></div>
+ <div id="media"></div>
+</dialog>
 </body></html>
-
