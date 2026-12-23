@@ -17,6 +17,8 @@ html{scroll-behavior:auto;overflow-x:clip;background:#100f20}body{overscroll-beh
 header,footer{position:absolute;left:var(--safe);right:var(--safe);display:flex;align-items:center;justify-content:space-between;z-index:5}
 header{top:max(env(safe-area-inset-top),clamp(22px,3.6vh,56px))}#top{width:clamp(130px,11vw,199px);position:relative}#top img{width:100%}#top img:last-child{position:absolute;inset:0;opacity:var(--logo)}#top img:first-child{opacity:calc(1 - var(--logo))}
 nav{display:flex;gap:clamp(22px,2.4vw,50px);align-items:center;font-weight:500}nav a{gap:7px;font-size:clamp(14px,1vw,19px);transition:opacity .25s}nav a:not(.pill):hover{opacity:.65}nav .pill{background:var(--deep);color:var(--paper);font-weight:560;white-space:nowrap;gap:.6em;padding:.79em 1.38em;border-radius:100px;letter-spacing:.02em;transition:transform .28s var(--curve),box-shadow .28s var(--curve)}
+nav .pill[hidden]{display:none}
+.endcap .download:focus-visible{outline-color:#fff4de}
 nav .pill svg{width:1.14em;height:1.14em}nav .pill:focus-visible{outline-color:var(--ink)}.stamp a:hover{text-decoration:underline;text-underline-offset:4px}
 @media(hover:hover){nav .pill:hover{transform:translateY(-2px);box-shadow:0 6px 15px #24181b22}}
 nav .pill:active{transform:translateY(0)}

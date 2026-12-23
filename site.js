@@ -183,6 +183,30 @@ function reveal(el,alpha,hit=true){
  if(el.dataset.on!==String(on))el.dataset.on=String(on);
  if(el.inert!==(!on||!hit))el.inert=!on||!hit;
 }
+const topDownload=$('header .pill'),lastDownload=$('.endcap .download'),nav=$('header nav');
+// The final scene owns the download action. Keep keyboard focus on the same action on return.
+function showEnd(visible){
+ if(end.dataset.on===String(visible))return;
+ const transfer=document.activeElement===(visible?topDownload:lastDownload);
+ const animate=!reduced.matches&&end.hasAttribute('data-on');
+ const left=animate?nav.getBoundingClientRect().left:0;
+ reveal(end,visible);
+ topDownload.hidden=visible;
+ if(animate){
+   const dx=left-nav.getBoundingClientRect().left;
+   for(const item of nav.children){
+     item.getAnimations().filter(a=>a.id==='download-handoff').forEach(a=>a.cancel());
+     if(item!==topDownload){
+       item.animate([{translate:dx+'px 0'},{translate:'none'}],
+         {id:'download-handoff',duration:245,easing:'cubic-bezier(.2,.75,.2,1)'});
+     }else if(!visible){
+       item.animate([{opacity:0},{opacity:1}],
+         {id:'download-handoff',duration:165,delay:145,fill:'backwards'});
+     }
+   }
+ }
+ if(transfer)(visible?lastDownload:topDownload).focus({preventScroll:true});
+}
 const stops=[0,1.5,2.1,3,4.5,5.1,6,7.5,8.1,9,10.5,11.1,12];
 let W=0,H=0,total=1,D=0,cur=0,moonY=.585;
 const ruler=$('.ruler'),skyLayer=$('.sky'),veil=$('.veil'),noon=$('.noon'),stars=$('.stars');
@@ -206,7 +230,7 @@ function render(p){
    const threshold=shot===k*2+1?1.648:1.665;
    setShot(k*2+Number(t>=threshold),Math.abs(cur-p)<.7&&!dragging);
  }
- reveal(open,hero);reveal(end,finish);reveal(story,alpha);
+ reveal(open,hero);showEnd(Boolean(finish));reveal(story,alpha);
  if(lastStep!==k){points.forEach((b,i)=>b.setAttribute('aria-pressed',i===k));lastStep=k}
  if($('.prior').disabled!==(p<.035))$('.prior').disabled=p<.035;
  if($('.next').disabled!==(p>11.97))$('.next').disabled=p>11.97;
