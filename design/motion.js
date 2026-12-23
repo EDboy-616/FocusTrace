@@ -10,6 +10,74 @@ const dayMotion = (() => {
   const pop = { opacity: [0.25, 1], scale: [0.82, 1] };
   const stamp = { opacity: [0.18, 1], clipPath: ['circle(8% at 60% 45%)', 'circle(95% at 60% 45%)'] };
   let lastPage;
+
+  // 只对总览装饰取样。按整个周期步进，保留各段的缓动曲线和方向。
+  // 周期、负延迟都对齐同一帧间隔，避免星点和飞鸟各自唤醒一次渲染。
+  const artFps = 24;
+  function paceArt(effect) {
+    if (!effect?.updateTiming) return;
+    const { duration, delay, easing } = effect.getTiming();
+    if (easing.startsWith('steps(')) return;
+    const frames = Math.max(1, Math.round(duration * artFps / 1000));
+    effect.updateTiming({
+      duration: frames * 1000 / artFps,
+      delay: Math.round(delay * artFps / 1000) * 1000 / artFps,
+      easing: 'steps(' + frames + ')',
+    });
+  }
+  // 在设置里重新开启动效或从窄窗恢复插画时，CSS 动画会重新创建。
+  document.addEventListener('animationstart', ({ animationName, target }) => {
+    if (!animationName.startsWith('hi-') || !target.isConnected) return;
+    paceArt(target.getAnimations().find(a => a.animationName === animationName)?.effect);
+  });
+
+  // 各主题的常驻动画只在总览的插画上播放。离开视口后冻结，返回时沿用原进度。
+  const visibility = typeof IntersectionObserver === 'function' && new IntersectionObserver(entries => {
+    for (const { target, isIntersecting } of entries)
+      target.toggleAttribute('data-offscreen', !isIntersecting);
+  });
+  let windowHidden = false;
+  function background() {
+    const hidden = windowHidden || document.hidden;
+    document.documentElement.toggleAttribute('data-ambient-hidden', hidden);
+    if (!hidden) return;
+    // 窗口收起后下一帧可能在数秒后才到。立即完成 CSS 的待暂停操作，避免恢复时跳帧。
+    for (const a of document.getElementById('screen')?.getAnimations?.({ subtree:true }) || []) {
+      if (a.animationName?.startsWith('hi-') && a.pending && a.playState === 'paused' && a.currentTime != null)
+        a.currentTime = a.currentTime;
+    }
+  }
+  function setWindowHidden(hidden) {
+    windowHidden = hidden;
+    background();
+  }
+  if (document.hidden) background();
+  document.addEventListener('visibilitychange', background);
+
+  // 同步、改字号、切换应用会重建图表。只传递动效时间，不保存原节点或任何使用记录。
+  function ambient(parent) {
+    if (!parent.getAnimations) return;
+    if (visibility) visibility.disconnect();
+    const elapsed = new Map();
+    for (const a of parent.getAnimations({ subtree:true })) {
+      if (a.animationName?.startsWith('hi-') && a.currentTime != null)
+        elapsed.set(a.animationName, a.currentTime);
+    }
+    return () => {
+      if (visibility) {
+        const art = new Set([...parent.querySelectorAll('.ambient')].map(el => el.closest('svg')));
+        for (const svg of art) if (svg) visibility.observe(svg);
+      }
+      if (elapsed.size) {
+        for (const a of parent.getAnimations({ subtree:true })) {
+          if (!elapsed.has(a.animationName)) continue;
+          paceArt(a.effect);
+          a.currentTime = elapsed.get(a.animationName);
+        }
+      }
+    };
+  }
+
   function play(el, frames, duration, delay = 0, ease = easing) {
     if (!el) return;
     el.animate(frames, { id: 'timetrace', duration, delay, easing: ease, fill: 'backwards' });
@@ -21,10 +89,6 @@ const dayMotion = (() => {
   }
   const one = (root, selector, ...args) => play(root.querySelector(selector), ...args);
   const drawStroke = { strokeDasharray: ['1 1', '1 1'], strokeDashoffset: ['1', '0'] };
-  const ripple = [
-    { outline: '2px solid var(--accent)', outlineOffset: '0px' },
-    { outline: '1px solid transparent', outlineOffset: '12px' },
-  ];
   // 本机图标可能先于入场动画返回。等待当前画面实际播完，切换页面会自动结束等待。
   async function settle(root) {
     // 等待期间仍能换肤、展开版图。只等本应用仍在播放的过渡，忽略悬停和滚动条。
@@ -37,36 +101,19 @@ const dayMotion = (() => {
   }
 
   const timeChange = (reason) => ['part', 'start', 'end'].includes(reason);
-  let transition;
-  function cancelTransition() {
-    if (transition) {
-      transition.skipTransition();
-      transition = null;
-      delete document.documentElement.dataset.timeChange;
-    }
-  }
+  // 只合并同一轮的连续输入。直接画新内容，不给旧页面或私密标题留快照。
+  let pending;
+  function cancelTransition() { pending = null; }
   function update(reason, draw) {
-    const root = document.documentElement;
     cancelTransition();
-    // 回看要同步恢复所查时刻，且不应截取含窗口标题的旧画面。
-    if (
-      !timeChange(reason) || !enabled() || root.dataset.page === 'review' ||
-      !document.startViewTransition || document.hidden
-    ) return draw();
-    root.dataset.timeChange = '';
-    const current = document.startViewTransition(() => {
-      // 快速切换时浏览器仍会调用已跳过的回调，只有最后一次操作能重绘。
-      if (transition === current) draw();
+    if (!timeChange(reason) || !enabled() || document.documentElement.dataset.page === 'review' || document.hidden)
+      return draw();
+    const task = pending = {};
+    return Promise.resolve().then(() => {
+      if (pending !== task) return;
+      pending = null;
+      return draw();
     });
-    transition = current;
-    // 跳过还没取完画面的过渡会拒绝 ready，finished 仍负责清理和报告绘制错误。
-    current.ready.catch(() => {});
-    current.finished.finally(() => {
-      if (transition !== current) return;
-      transition = null;
-      delete root.dataset.timeChange;
-    });
-    return current.updateCallbackDone;
   }
 
   // 时段只改变图表内部，不移动工具栏、数字、搜索框及交互热区。
@@ -78,31 +125,38 @@ const dayMotion = (() => {
     } else if (view === 'b') {
       stagger(parent, '.bookEntry,.trLine,.apRecord,.reviewHit', fade, 190, 10, 7);
     } else if (view === 'c') {
-      stagger(parent, '.orbitInner,.orbitOuter,.rcFace .rcDial > g,.rvClock > g:first-of-type',
+      stagger(parent, '.orbitInner,.orbitOuter,.rcDial > .rcTracks',
         sweep.slice(10), 230, 15, 3);
+      stagger(parent, '.rvClock .rvAllArc,.rvClock .rvAppArc', drawStroke, 230, 0, 96);
     } else {
-      stagger(parent, '.sunArt,.trSegments,.apMeasure i,.rvDay svg,.rvStrip svg', reveal, 215, 8, 10);
-      one(parent, '.rail,.apRibbon', fade, 190);
+      stagger(parent, '.sunArt,.trSegments,.apDailyBar i,.rvDay svg,.rvStrip svg', reveal, 215, 8, 10);
+      one(parent, '.rail,.apMeasure i', fade, 190);
     }
   }
 
-  // 页签只在选中位置显现。页面之间的过渡由正文承担。
+  // 先量屏幕上的实际位置，再换父元素。连续切换时从运动中的位置转向。
   function navigate(nav, page) {
     const mark = nav.querySelector('.pageMark');
     const target = nav.querySelector('[data-page="' + page + '"]');
-    if (target === mark.parentElement) return;
+    if (!target || target === mark.parentElement) return;
+    const start = enabled() && mark.getBoundingClientRect?.();
+    for (const a of mark.getAnimations()) a.cancel();
     mark.parentElement.removeAttribute('aria-current');
     target.setAttribute('aria-current', 'page');
     target.append(mark);
-    for (const a of mark.getAnimations()) a.cancel();
-    if (enabled()) play(mark, { opacity: [.3, 1], scale: ['.7 1', '1 1'] }, 180);
+    if (!start?.width) return;
+    const end = mark.getBoundingClientRect();
+    const dx = start.left - end.left + (start.width - end.width) / 2;
+    const dy = start.top - end.top;
+    if (Math.abs(dx) + Math.abs(dy) > .5)
+      play(mark, { translate: [dx + 'px ' + dy + 'px', '0px 0px'] }, 310, 0, 'cubic-bezier(.32,.04,.14,1)');
   }
 
-  // 同时覆盖鼠标、触摸与键盘。宽卡片和图表刻度只加明暗反馈，不缩放命中范围。
+  // 同时覆盖鼠标、触摸与键盘。图表和导航使用各自的局部反馈，避免叠加。
   document.addEventListener('click', event => {
     if (!enabled() || event.target.matches('input')) return;
     const button = event.target.closest('button:enabled, summary, .choices label, [role=option]');
-    if (!button || button.closest('#identity, #ft-stage')) return;
+    if (!button || button.closest('#identity, #ft-stage, #pages, #screen, #explore')) return;
     const small = !button.hasAttribute('aria-expanded') &&
       button.matches('.bar button, .toolbar button, .settingAction, #resetSettings, #randomSkin, #closeSettings, .reviewStep button');
     for (const a of button.getAnimations()) if (a.id === 'press') a.cancel();
@@ -133,53 +187,41 @@ const dayMotion = (() => {
       },
       duration,
     );
-    play(marker.firstElementChild, ripple, 310, duration * .65);
   }
   function tide(root, page, full, action) {
     if (page === 'overview') {
       if (full || action === 'step') {
-        stagger(root, '.tideWater', swell, 285, 0, 4);
-        one(root, '.tideMarker i', { bottom: ['0%', 'var(--level)'] }, 270);
+        stagger(root, '.tideWater', swell, full ? 360 : 225, 0, 4);
+        one(root, '.tideMarker i', { bottom: ['0%', 'var(--level)'] }, full ? 355 : 220);
       }
-    } else if (page === 'trends') {
-      if (full || action === 'key')
-        stagger(root, '.rcSeaPlot > svg,.rcWater > svg', swell, 245, 15, 8);
-      else {
-        one(root, '.rcPoints [aria-pressed=true] i', ripple, 215);
-        stagger(root, '.trMeter i', reveal, 205, 8, 7);
-      }
-    } else if (page === 'apps') {
-      if (action === 'date' && !full) {
-        one(root, '.rcWave[aria-pressed=true] .rcWater svg,.rcDayWave .rcWater svg', swell, 210);
-        one(root, '.apDateTitle h3', fade, 175);
-      } else {
-        stagger(root, '.rcSeaPlot > svg,.rcWater > svg', swell, 255, 12, 8);
-        one(root, '.apProgram[aria-pressed=true] .icon', pop, 205);
-      }
-    } else if (full) one(root, '.rvWave > svg', swell, 250);
-    else one(root, '.reviewHit[aria-pressed=true] .waveMeter i', reveal, 175);
+    } else if (page === 'review') {
+      if (full) one(root, '.rvWave > svg', swell, 340);
+      else one(root, '.rvWave .rvAppWave', fade, 195);
+    } else if (full || action === 'key') {
+      stagger(root, '.rcSeaPlot > svg,.rcWater > svg', swell, full ? 305 : 225, full ? 16 : 9, 8);
+    } else if (action === 'date') {
+      one(root, '.rcWave[aria-pressed=true] .rcWater svg,.rcDayWave .rcWater svg', fade, 190);
+      stagger(root, '.trMeter i', reveal, 200, 8, 7);
+    }
   }
 
-  // 手札只在当前章或当天摘录上展开，不移动行和页码。
-  const seal = [
-    { opacity: .6, scale: '1.08', rotate: '-4deg' },
-    { opacity: 1, scale: '1', rotate: '0deg' },
-  ];
-  const unfold = { clipPath: ['inset(0 0 35% 0)', 'inset(0)'], opacity: [.78, 1] };
+  // 手札沿纸面展开，只翻动新内容，不旋转文字或截取旧记录。
+  const unfold = { clipPath: ['inset(0 0 32% 0)', 'inset(0)'], opacity: [.78, 1] };
   function journal(root, page, full, action) {
     if (page === 'overview') {
       if (action === 'gap') stagger(root, '.bookPause', fade, 170, 12, 8);
-      else one(root, '.bookBody:not([hidden])', unfold, 235);
+      else if (full) {
+        stagger(root, '.bookScene path[data-ridge]', drawStroke, 365, 18, 5);
+        one(root, '.bookBody:not([hidden])', unfold, 255);
+      } else one(root, '.bookBody:not([hidden])', unfold, 210);
     } else if (page === 'trends') {
-      one(root, '.trLine[aria-pressed=true] .trFolio', seal, 190);
-      one(root, '.trOpened > div', unfold, 220);
+      if (full) stagger(root, '.trLine .trRule i', reveal, 285, 15, 12);
+      else one(root, '.trOpened > div', unfold, 215);
     } else if (page === 'apps') {
-      one(root, '.apStamp', seal, 205);
-      stagger(root, '.apRecord .apContext', reveal, 185, 12, 6);
-    } else {
-      if (full) one(root, '.rvLeaf i', lift, 210);
-      one(root, '.reviewHit[aria-pressed=true] .folioNumber', seal, 185);
-    }
+      if (full) stagger(root, '.apDailyBar i', lift, 280, 15, 12);
+      else stagger(root, '.apRecord .apContext', reveal, 180, 12, 6);
+    } else if (full) one(root, '.rvLeaf i', lift, 300);
+    else one(root, '#reviewInfo .reviewPaper', unfold, 275);
   }
   // 星轨：按钟点顺时针扫出实际弧段，表盘数字和点选坐标均不旋转。
   const sweep = Array.from({ length: 25 }, (_, step) => {
@@ -192,108 +234,59 @@ const dayMotion = (() => {
     }
     return { clipPath: 'polygon(' + points.join(',') + ')' };
   });
-  const glint = [
-    { transformBox: 'fill-box', transformOrigin: 'center', opacity: 0.1, scale: '.45' },
-    { transformBox: 'fill-box', transformOrigin: 'center', opacity: 1, scale: '1.42', offset: .46 },
-    { transformBox: 'fill-box', transformOrigin: 'center', opacity: 1, scale: '1' },
-  ];
   function orbit(root, page, full, action) {
     if (page === 'overview') {
-      if (full) one(root, '.orbitOuter', sweep.slice(5), 305);
+      if (full) one(root, '.orbitOuter', sweep, 410);
       if (full || action === 'track') {
-        one(root, '.orbitInner', sweep.slice(6), 260);
+        one(root, '.orbitInner', sweep, full ? 365 : 250, full ? 50 : 0);
         one(root, '.orbitConstellation', drawStroke, 220);
       } else {
         one(root, '.orbitWindow', drawStroke, 210);
         one(root, '.orbitStrip > svg', reveal, 195);
       }
     } else if (page === 'review') {
-      if (full) one(root, '.rvClock > g:first-of-type', sweep.slice(6), 260);
-      one(root, '.rvNeedle circle', glint, 170);
+      if (full) stagger(root, '.rvClock .rvAllArc', drawStroke, 360, 0, 96);
+      stagger(root, '.rvClock .rvAppArc,.rvClock .rvSelectedArc', drawStroke, full ? 360 : 205, 0, 64);
     } else if (action === 'hour') {
       one(root, '.rcSelectedHour', drawStroke, 205);
       one(root, '.rcHours button[aria-pressed=true] i', lift, 180);
-    } else {
-      const arc = full ? '.rcFace .rcDial > g' : '.rcFace .rcDial > g > path:last-child';
-      one(root, arc, sweep.slice(6), 240);
-      if (action === 'date') one(root, '.rcSatellites [aria-pressed=true],.rcDateStrip [aria-pressed=true]', ripple, 215);
-      if (action === 'key') one(root, '.apProgram[aria-pressed=true] .icon,.trSightings [aria-pressed=true] .icon', pop, 180);
-      if (full && page === 'trends') stagger(root, '.trHourStrip .rcHours i', lift, 210, 4, 24);
+    } else if (page === 'apps' && !full && (action === 'key' || action === 'date')) {
+      one(root, '.rcDial > .rcTracks', fade, 220);
+    } else if (full) {
+      one(root, '.rcDial > .rcTracks', sweep, 415);
+      stagger(root, '.rcMini svg', sweep, 300, 16, 7);
     }
   }
-  // 日轮的色面从相邻边缘鼓起，先抵住一边再舒展。按短边计算初始直径，长卡也从圆点起步。
-  // 按钮和文字始终占用最终的矩形，只有底纹和底色参与挤压。
-  function bubbles(root) {
-    const surfaces = Array.from(root.querySelectorAll('.sunMap .sunSurface'), (surface) => ({
-      surface, width: surface.clientWidth || 1, height: surface.clientHeight || 1,
-    }));
-    const labels = root.querySelectorAll('.sunMap .sunContent');
-    for (let i = 0; i < surfaces.length; i++) {
-      const { surface, width, height } = surfaces[i];
-      const seed = Math.min(width, height) * 0.19;
-      const x = i ? -31 : 14;
-      const y = i > (surfaces.length - 1) / 2 ? -23 : 23;
-      const delay = i * 23;
-      const squeeze = width > height ? '1 .86' : '.86 1';
-      const spring = width > height ? '.946 1' : '1 .946';
-      play(surface, [
-        { translate: x + '% ' + y + '%', scale: seed / width + ' ' + seed / height,
-          borderRadius: '50%', opacity: 0, easing: 'cubic-bezier(.35,.03,.22,1)' },
-        { offset: .18, opacity: 1 },
-        { offset: .46, translate: '0% 0%', scale: squeeze, borderRadius: '16% 22% 16% 24% / 24% 16% 22% 15%',
-          easing: 'ease-out' },
-        { offset: .67, scale: spring, borderRadius: '10% 7% 12% 7%', easing: 'ease-in-out' },
-        { offset: .84, scale: width > height ? '1 .982' : '.982 1', easing: 'ease-out' },
-        { translate: '0% 0%', scale: '1 1', borderRadius: 'inherit', opacity: 1 },
-      ], 335, delay, 'linear');
-      play(labels[i], { opacity: [0, 1] }, 112, delay + 176);
-    }
-  }
-  const sunshine = { clipPath: ['circle(0% at 85% 50%)', 'circle(125% at 85% 50%)'] };
-  const fillColumn = [
-    { transformOrigin: '50% 100%', scale: '.8 0', opacity: 0.35 },
-    { transformOrigin: '50% 100%', scale: '1 1', opacity: 1 },
-  ];
+  // 色面和刻度共用最终边界。文字与命中区域从首帧起固定。
   function sun(root, page, full, action) {
     if (page === 'overview' && full) {
-      bubbles(root);
-    }
-    if (page === 'trends') {
+      stagger(root, '.sunMap .sunSurface', { opacity: [.65, 1] }, 260, 12, 12);
+      stagger(root, '.sunMap .sunWheel', { transform: ['rotate(-12deg)', 'rotate(0deg)'] }, 330, 12, 11);
+    } else if (page === 'trends') {
+      if (full) stagger(root, '.trSegments', reveal, 345, 3, 31);
+      else if (action === 'key') stagger(root, '.trSegments', fade, 205, 3, 31);
+    } else if (page === 'apps') {
       if (full) {
-        stagger(root, '.trColumns .trSegments', fillColumn, 215, 16, 7);
-        stagger(root, '.trCalendar .trSegments', reveal, 205, 5, 31);
-      } else if (action === 'key') {
-        one(root, '.trLegend button[aria-pressed=true] > i', pop, 190);
-        stagger(root, '.trSegments', { opacity: [0.58, 1] }, 215, 6, 31);
-      }
-      if (!full) one(root, '.trFeature .sunArt', sunshine, 215);
-      one(root, '.trDisplay [aria-pressed=true] .trDayNumber', stamp, 170);
-    }
-    if (page === 'apps') {
-      if (full || action === 'key') {
-        one(root, '.apRibbon [aria-pressed=true] .sunArt', sunshine, 345);
-        stagger(root, '.rcTile .sunArt', sunshine, 335, 25, 8);
-        stagger(root, '.rcBand i', reveal, 295, 18, 10);
+        stagger(root, '.apDailyBar i', lift, 300, 16, 9);
+        stagger(root, '.rcBand i', reveal, 285, 12, 12);
       } else if (action === 'date') {
-        one(root, '.rcTile[aria-pressed=true] .sunArt', sunshine, 260);
-        one(root, '.rcStack[aria-pressed=true] .rcBand i', reveal, 235);
+        one(root, '[data-day][aria-pressed=true] :is(.apDailyBar,.rcBand) i', fade, 195);
+        stagger(root, '.apMeasure i', reveal, 210, 10, 7);
+        one(root, '.apAbsent', fade, 180);
       }
-      stagger(root, '.apMeasure i', reveal, 300, 20, 10);
-    }
-    if (page === 'review') {
-      if (full) {
-        stagger(root, '.hitTiles .sunArt', sunshine, 400, 34, 4);
-        stagger(root, '.rvMosaic .rvDay svg,.rvMosaic .rvStrip svg', reveal, 410, 60, 2);
-      }
-      const hit = root.querySelector('.sunIndex .reviewHit[aria-pressed=true]')?.dataset?.hit;
-      if (hit != null) {
-        one(root, '.sunIndex .reviewHit[aria-pressed=true] i', reveal, 170);
-        one(root, '.hitStrip [data-hit="' + hit + '"]', { boxShadow: [
-          'inset 0 0 0 8px #fff9', 'inset 0 0 0 0 #fff0',
-        ] }, 320);
-      }
+    } else if (page === 'review') {
+      if (full) stagger(root, '.rvDay svg,.rvStrip svg', reveal, 335, 24, 2);
+      else one(root, '.reviewHit[aria-pressed=true] i', reveal, 170);
     }
   }
+
+  const order = ['overview','trends','apps','review'];
+  const graphics = {
+    overview: '.sunMap .sunArt,.bookScene,.tideWater,.orbitOuter,.orbitInner',
+    trends: '.trSegments,.rcWater > svg,.trLine .trRule i,.rcDial > .rcTracks',
+    apps: '.apDailyBar i,.rcWater > svg,.rcMini svg,.rcDial > .rcTracks',
+    review: '.rvDay svg,.rvWave > svg,.rvLeaf i,.rvClock .rvAllArc',
+  };
   // 只取时间比例，保留原始时段和标题的生命周期。新选中点沿最短路径移动。
   function position(root) {
     const figure = root.querySelector('.rvFigure');
@@ -303,14 +296,15 @@ const dayMotion = (() => {
       day: parseFloat(figure.style.getPropertyValue('--at')),
       hour: strip && parseFloat(strip.style.getPropertyValue('--at')),
       from: strip?.dataset.from,
-      chapter: figure.querySelector('.rvLeaf strong')?.textContent,
+      hit: root.querySelector('.reviewHit[aria-pressed=true]')?.dataset.hit,
     };
   }
   function seek(root, previous) {
     const next = position(root);
     if (!previous || !next) return;
     const delta = previous.day - next.day;
-    if (Math.abs(delta) < 0.09) return;
+    if (previous.hit != null && previous.hit === next.hit && delta === 0) return false;
+    if (Math.abs(delta) < 0.001) return;
     one(root, '.rvWave i,.rvDay i', { left: [previous.day + '%', next.day + '%'] }, 270);
     if (previous.from === next.from)
       one(root, '.rvStrip i', { left: [previous.hour + '%', next.hour + '%'] }, 235);
@@ -325,6 +319,10 @@ const dayMotion = (() => {
     }
     const entering = page !== lastPage || reason === 'view';
     const full = ['load', 'view', 'estimates'].includes(reason);
+    if (full && lastPage && lastPage !== page) {
+      const from = order.indexOf(page) > order.indexOf(lastPage) ? '8px 0' : '-8px 0';
+      stagger(parent, graphics[page], { translate: [from, '0px 0'] }, 235, 0, 40);
+    }
     lastPage = page;
     if (reason === 'calendar') {
       // 同步替换日期和数据，旧图与新图不叠印。只动时段图形，不移动热区。
@@ -350,7 +348,7 @@ const dayMotion = (() => {
     if (full) one(parent, '.empty', fade, 160);
     if (page === 'review' && !full) {
       if (action === 'step') return;
-      seek(parent, prior);
+      if (seek(parent, prior) === false) return;
     }
     if (view === 'b') journal(parent, page, full, action);
     else if (view === 'c') orbit(parent, page, full, action);
@@ -394,7 +392,7 @@ const dayMotion = (() => {
     if (!enabled()) return;
     const [selector, frames] = {
       a: ['.waveMeter i', reveal],
-      b: ['.folioNumber', seal],
+      b: ['.folioNumber', fade],
       c: ['.reviewHit > i', pop],
       d: ['.reviewHit .icon', stamp],
     }[view];
@@ -430,5 +428,5 @@ const dayMotion = (() => {
     stagger(dialog, '.hourPlot i', { transform: ['scaleY(0)', 'scaleY(1)'] }, 480, 18, 26);
     readingRows(dialog, '.reportRow:not(.tableHeader)');
   }
-  return { update, cancelTransition, dismiss, settle, screen, position, navigate, expand, closed, matches, sorted, list, tideCursor, tideDetail, report };
+  return { ambient, setWindowHidden, update, cancelTransition, dismiss, settle, screen, position, navigate, expand, closed, matches, sorted, list, tideCursor, tideDetail, report };
 })();

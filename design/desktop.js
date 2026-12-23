@@ -7,14 +7,15 @@
   if (api.macOS) root.dataset.macos = '';
   new MutationObserver(()=>api.caption(sheet.open?'settings':'back')).observe(sheet,{attributes:true,attributeFilter:['open']});
   function publish() {
-    const {view,theme,motion,skin,font} = root.dataset;
-    api.update({view,theme,motion,skin,font,system:root.dataset.scheme==='system',estimates:estimateSwitch.checked});
+    const {view,theme,motion,skin,palette,font} = root.dataset;
+    api.update({view,theme,motion,skin,palette,font,system:root.dataset.scheme==='system',estimates:estimateSwitch.checked});
   }
   new MutationObserver(publish).observe(root, { attributes:true,
-    attributeFilter:['data-source','data-view','data-theme','data-scheme','data-skin','data-font','data-motion'] });
+    attributeFilter:['data-source','data-view','data-theme','data-scheme','data-skin','data-palette','data-font','data-motion'] });
   estimateSwitch.addEventListener('change',publish);
   const stop = api.listen(({page,key,...at}) => {
     if (page === 'caption' || page === 'closePrompt') controls?.(page,at);
+    else if (page === 'visibility') dayMotion.setWindowHidden(at.hidden);
     else if (page === 'back') { if (sheet.open) $('#closeSettings').click(); }
     else if (page === 'moving' || page === 'settled') {
       setWindowMoving(page === 'moving');

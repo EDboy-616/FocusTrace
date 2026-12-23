@@ -22,7 +22,7 @@ function reviewVisual({ view, day, at, row, colors }) {
     const x = (t) => (((t - s) * 1000) / (e - s)).toFixed(4);
     for (let i = periodData.firstEndingAfter(original, s); i < original.length && original[i].s < e; i++) {
       const r = original[i];
-      const color = view === 'd' ? colors(r.key) : r === row ? 'var(--accent)' : 'var(--rv-other)';
+      const color = view === 'd' ? (r === row ? colors(r.key) : `color-mix(in srgb, ${colors(r.key)} 54%, var(--paper))`) : r === row ? 'var(--accent)' : 'var(--rv-other)';
       const path = `M${x(Math.max(s, r.s))} 0.5H${x(Math.min(e, r.e))}`;
       layers.set(color, (layers.get(color) || '') + path);
     }
@@ -38,24 +38,50 @@ function reviewVisual({ view, day, at, row, colors }) {
       return `<button type="button" data-review-at="${point}" aria-label="定位到 ${text}">${text}</button>`;
     }).join('');
     const range = `<strong data-reading="hour">${clock.label(from)} – ${clock.label(to)}</strong>`;
-    const heading = view === 'c' ? range : `<div class="rvHeading"><span>所在钟点</span>${range}</div>`;
-    return `${heading}<div class="rvLocal">
+    return `<div class="rvZoom"><span>所在钟点</span>${range}<div class="rvLocal">
       <div class="rvStrip" ${seek('hour', '小时内定位', from, to)} style="--at:${position(cursor, from, to)}">${band(from, to)}<i></i></div>
       <div class="rvScale">${ticks}</div>
-    </div>`;
+    </div></div>`;
+  }
+
+  function labels() {
+    return '<div class="rvHours">' + [0,3,6,9,12,15,18,21,24].map((h) => {
+      if (h === 24) return '<span>24:00</span>';
+      const point = clock.period([h * 60, h * 60 + 1])[0]?.[0];
+      if (point == null) return '';
+      return `<button data-review-at="${point}" style="left:${position(point)}">${clock.label(point)}</button>`;
+    }).join('') + '</div>';
+  }
+
+  function heading(id) {
+    const heading = id === 'wave' ? '每 15 分钟' : clock.label(0) + ' – ' + clock.label(end);
+    return `<div class="rvHeading"><b>${periodData.short(day.date)}</b><span>${periodData.weekday(day.date)}</span>
+      <span>全天用时　<strong>${exactDuration(total(original))}</strong></span>
+      ${id === 'wave' ? legend('全部应用','所选应用') : ''}
+      <span data-reading="${id}">${heading}</span></div>`;
   }
 
   function tide() {
-    // 每条记录只累加到它覆盖的 15 分钟格，避免每次定位反复筛选整天记录。
+    // 高度只取每格真实用量。按原始时间区间裁剪两层，空闲与非选中应用均不跨空档连线。
     const bins = Array.from({ length: Math.ceil(end / 15) }, () => ({ all: 0, active: 0 }));
+    const intervals = { all: [], active: [] };
+    function append(list, s, e) {
+      const last = list.at(-1);
+      if (last && last[1] >= s) last[1] = Math.max(last[1], e);
+      else list.push([s, e]);
+    }
     for (const { s, e, key } of original) {
       const until = Math.min(e, end);
+      append(intervals.all, s, until);
+      if (key === row?.key) append(intervals.active, s, until);
       for (let i = Math.max(0, Math.floor(s / 15)); i * 15 < until; i++) {
         const ms = elapsedMs({ s: Math.max(s, i * 15), e: Math.min(until, i * 15 + 15) });
         bins[i].all += ms;
         if (key === row?.key) bins[i].active += ms;
       }
     }
+    const clip = (field) => intervals[field].map(([s,e]) =>
+      `M${(s * 1000 / end).toFixed(5)} 0H${(e * 1000 / end).toFixed(5)}V96H${(s * 1000 / end).toFixed(5)}Z`).join('');
     function curve(field) {
       let path = '', last;
       for (const [i, bin] of bins.entries()) {
@@ -68,38 +94,26 @@ function reviewVisual({ view, day, at, row, colors }) {
       }
       return path + ' H1000 V100 H0Z';
     }
-    const labels = [0, 6, 12, 18, 24]
-      .map((h) => {
-        const at = h === 24 ? end : clock.period([h * 60, h * 60 + 1])[0]?.[0];
-        if (at == null) return '';
-        if (at === end) return '<span>24:00</span>';
-        return `<button data-review-at="${at}" style="left:${position(at)}">${clock.label(at)}</button>`;
-      })
-      .join('');
     return `<div class="rvTide">
-      <div class="rvHeading">${legend('全天记录', '所选应用')}<span data-reading="wave">每 15 分钟</span></div>
-      <div class="rvWave" ${seek('wave', '按全天波形定位')}><svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
-        <path d="${curve('all')}" fill="var(--rv-other)"/>
-        ${row ? `<path d="${curve('active')}" fill="var(--accent)"/>` : ''}
-      </svg><i></i></div><div class="rvHours">${labels}</div>
-      ${local()}
+      <div class="rvTop">${heading('wave')}${local()}</div>
+      <div class="rvWave" ${seek('wave', '按全天波形定位')}><svg viewBox="0 4 1000 92" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <clipPath id="rvAll"><path d="${clip('all')}"/></clipPath>
+          <clipPath id="rvApp"><path d="${clip('active')}"/></clipPath>
+          <linearGradient id="rvSea" x2="0" y2="1"><stop stop-color="var(--rv-other)" stop-opacity=".56"/><stop offset="1" stop-color="var(--rv-other)" stop-opacity=".12"/></linearGradient>
+          <linearGradient id="rvWater" x2="0" y2="1"><stop stop-color="var(--bar)" stop-opacity=".96"/><stop offset="1" stop-color="var(--bar)" stop-opacity=".19"/></linearGradient>
+        </defs>
+        <path d="${curve('all')}" clip-path="url(#rvAll)" fill="url(#rvSea)" stroke="var(--rv-other)"/>
+        ${row ? `<path d="${curve('active')}" class="rvAppWave" clip-path="url(#rvApp)" fill="url(#rvWater)" stroke="var(--accent)"/>` : ''}
+      </svg><i></i></div>${labels()}
     </div>`;
   }
 
   function journal() {
     const chapter = hour < 720 ? 1 : hour < 1080 ? 2 : 3;
     const amount = total(byRange(original, clock.period(periods[chapter])));
-    const interval = row
-      ? `<button data-review-at="${row.s}" title="定位到记录起点"><time>${clock.label(row.s, 'seconds')} – ${clock.label(row.e, 'seconds')}</time></button>
-        <span>本段用时 ${exactDuration(row.e - row.s)}</span>`
-      : '<time>此刻无记录</time>';
-    return `<div class="rvJournal">
-      <div class="rvLeaf"><i aria-hidden="true"></i><strong>${partNames[chapter]}</strong><span>第${'一二三'[chapter - 1]}章</span></div>
-      <div class="rvMemo">
-        <span>本章共 ${duration(amount)}</span>
-        ${interval}
-      </div>
-    </div>`;
+    return `<div class="rvLeaf"><i aria-hidden="true"></i><strong>${partNames[chapter]}</strong>
+      <span>本章共 ${exactDuration(amount)}</span></div>`;
   }
 
   function orbit() {
@@ -111,46 +125,55 @@ function reviewVisual({ view, day, at, row, colors }) {
       if (e - s >= end) return arc(s, end / 2, r) + arc(end / 2, e, r);
       return `M${xy(s, r)}A${r} ${r} 0 ${+(e - s > end / 2)} 1 ${xy(e, r)}`;
     }
-    let ticks = '',
-      labels = '';
+    let ticks = '', minor = '', labels = '';
     for (let h = 0; h < 24; h++) {
       for (const [m] of clock.period([h * 60, h * 60 + 1 / 60])) {
-        ticks += `M${xy(m, 68)}L${xy(m, h % 6 ? 71 : 74)}`;
+        ticks += `M${xy(m, 72)}L${xy(m, h % 6 ? 75 : 77)}`;
         if (h % 6) continue;
-        const [x, y] = xy(m, 82);
+        const [x, y] = xy(m, 83);
         labels += `<text x="${x}" y="${y}" dy=".35em">${clock.label(m, 'hour')}</text>`;
       }
     }
-    const outer = original.map((r) => arc(r.s, r.e, 61)).join('');
+    for (let m = 0; m < end; m += 10) if (clock.wallMinute(m) % 60)
+      minor += `M${xy(m,72)}L${xy(m,73.5)}`;
+    const outer = original.map((r) => arc(r.s, r.e, 64)).join('');
     const selected = row ? original.filter((r) => r.key === row.key) : [];
-    const inner = selected.map((r) => arc(r.s, r.e, 48)).join('');
+    const inner = selected.map((r) => arc(r.s, r.e, 53)).join('');
     const share = row ? esc(percent(total(selected), total(original))) : '—';
-    const [cx, cy] = xy(cursor, 61);
+    const [cx, cy] = xy(cursor, 53);
+    const part = row ? exactDuration(row.e - row.s) : clock.label(inside, 'seconds');
     return `<div class="rvOrbit">
       <svg class="rvClock" viewBox="0 0 180 180" ${seek('orbit', '按钟盘定位，外圈为全天记录，内圈为所选应用')}>
-        ${labels}<g fill="none">
-          <path stroke="var(--muted)" d="${ticks}"/>
-          <circle cx="90" cy="90" r="61" stroke="var(--soft)" stroke-width="8"/>
-          <path d="${outer}" stroke="var(--rv-other)" stroke-width="8"/>
-          <circle cx="90" cy="90" r="48" stroke="var(--wash)" stroke-width="11"/>
-          <path d="${inner}" stroke="var(--accent)" stroke-width="11"/>
+        ${labels}
+        <g fill="none">
+          <circle cx="90" cy="90" r="64" stroke="var(--soft)" stroke-width="8"/>
+          <circle cx="90" cy="90" r="53" stroke="var(--tint)" stroke-width="10"/>
+          <path d="${outer}" class="rvAllArc" pathLength="1" stroke="var(--rv-other)" stroke-width="8"/>
+          <path d="${inner}" class="rvAppArc" pathLength="1" stroke="var(--bar)" opacity=".52" stroke-width="10"/>
+          ${row ? `<path d="${arc(row.s,row.e,53)}" class="rvSelectedArc" pathLength="1" stroke="var(--accent)" stroke-width="10"/>` : ''}
         </g>
+        <path stroke="var(--muted)" opacity=".5" stroke-width=".6" d="${minor}"/>
+        <path stroke="var(--muted)" stroke-width=".8" d="${ticks}"/>
         <g class="rvNeedle">
-        <path d="M${xy(cursor, 36)}L${xy(cursor, 69)}" stroke="var(--ink)" stroke-width="1.5"/>
-        <circle cx="${cx}" cy="${cy}" r="4" fill="var(--accent)" stroke="var(--bg)" stroke-width="2"/>
+          <path d="M${xy(cursor, 44)}L${xy(cursor, 69)}" stroke="var(--ink)" stroke-width=".85"/>
+          <circle cx="${cx}" cy="${cy}" r="3.4" fill="var(--accent)" stroke="var(--bg)" stroke-width="1.7"/>
         </g>
-        <text x="90" y="92" class="rvReading" data-reading="orbit">${share}</text>
-        <text x="90" y="107" class="rvCaption">占全天用时</text>
+        <g stroke="var(--accent)" fill="var(--accent)" stroke-width=".4">
+          <path fill="none" d="M78 70l9-5 8 3 8-4"/>
+          <circle cx="78" cy="70" r="1"/><circle cx="87" cy="65" r="1.15"/><circle cx="103" cy="64" r=".8"/>
+          <path d="M95 64Q95 68 99 68Q95 68 95 72Q95 68 91 68Q95 68 95 64"/>
+        </g>
+        <text x="90" y="93" class="rvReading" style="font-size:${Math.min(14, 82 / part.length)}px">${part}</text>
+        <text x="90" y="108" class="rvCaption">${row ? `应用占全天 <tspan data-reading="orbit">${share}</tspan>` : '没有记录'}</text>
       </svg>
-      <div class="rvOrbitInfo">${legend('外圈 · 全天记录', '内圈 · 所选应用')}${local()}</div>
+      <div class="rvOrbitInfo">${legend('全天记录','所选应用')}${local()}</div>
     </div>`;
   }
-
   function mosaic() {
     return `<div class="rvMosaic">
-      <div class="rvHeading"><span>全天记录</span><span data-reading="day">${clock.label(0)} – ${clock.label(end)}</span></div>
-      <div class="rvDay" ${seek('day', '全天定位')}>${band(0, end)}<i></i></div>
-      ${local()}
+      <div class="rvTop">${heading('day')}${local()}</div>
+      <div class="rvDay" ${seek('day', '全天定位')}>${band(0,end)}<i></i></div>
+      ${labels()}
     </div>`;
   }
   return `<div class="rvFigure" style="--at:${position(cursor)}">${{ a: tide, b: journal, c: orbit, d: mosaic }[view]()}</div>`;
@@ -197,7 +220,7 @@ function dragReviewTime(control, down, clock, commit) {
   const { seek, from, to } = control.dataset;
   const orbit = seek === 'orbit';
   const marker = control.querySelector('.rvNeedle');
-  const reading = control.closest('.rvFigure').querySelector('[data-reading="' + seek + '"]');
+  const reading = orbit ? control.querySelector('.rvReading') : control.closest('.rvFigure').querySelector('[data-reading="' + seek + '"]');
   const original = reading.textContent;
   const origin = Number(control.getAttribute('aria-valuenow'));
   let preview;

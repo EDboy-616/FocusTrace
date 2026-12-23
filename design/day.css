@@ -20,7 +20,7 @@
   --icon: 1.875rem;
   --control: 2.375rem;
   --row: 3.625rem;
-  --serif: 'Songti SC', 'Noto Serif CJK SC', SimSun, serif;
+  --serif: 'Noto Serif SC', 'Songti SC', 'Noto Serif CJK SC', SimSun, serif;
   font-size: 16px;
 }
 /* 主窗口与速览共用一套色板。旧托盘在主窗口首次打开前可能仍传入 auto。 */
@@ -102,6 +102,54 @@
   --hover: oklch(27% .023 var(--hue));
   --c1: oklch(66% .115 calc(var(--hue) + 55));
 }
+/* 四套初始画布。手选、随机与拖动预览仍由色轴决定，不重置已保存的颜色。 */
+:root {
+  --paper: var(--bg);
+  --r: 1.25rem;
+  --bar: color-mix(in srgb, var(--accent) 78%, var(--bg));
+  --tint: color-mix(in srgb, var(--accent) 9%, var(--bg));
+  --blue: var(--c2);
+  --sun-0: var(--c0); --sun-1: var(--c1); --sun-2: var(--c2); --sun-3: var(--c3); --sun-4: var(--c4);
+}
+:root[data-view=b] { --r: .3125rem; }
+:root[data-palette=signature]:not([data-preview-hue])[data-view=d] {
+  --canvas:#faf9f6; --ink:#22262c; --muted:#646770; --line:#e6e4df; --soft:#f0eee9;
+  --hover:#f5f2ee; --accent:#ad4128; --bar:#e78361; --tint:#fae8df;
+  --c0:#ee876c; --c1:#92a1e0; --c2:#75baa6; --c3:#e7b769; --c4:#a5b4c8;
+}
+:root[data-palette=signature]:not([data-preview-hue])[data-view=d][data-theme=dark] {
+  --canvas:#15161a; --bg:#1f2026; --ink:#f7f5f0; --muted:#b2b1b8; --line:#35363c;
+  --soft:#29292f; --hover:#27262b; --accent:#ff9e80; --bar:#e89074; --tint:#442f2a;
+}
+:root[data-palette=signature]:not([data-preview-hue])[data-view=a] {
+  --canvas:#f4faf9; --ink:#102f35; --muted:#527074; --line:#d9e8e5; --soft:#e6f1ef;
+  --hover:#eff8f6; --accent:#08786c; --bar:#33af9a; --tint:#dff3ef;
+  --c0:#0e9f8f; --c1:#65c9b6; --c2:#41a6b8; --c3:#e3b274; --c4:#94acb6;
+}
+:root[data-palette=signature]:not([data-preview-hue])[data-view=a][data-theme=dark] {
+  --canvas:#0c1c20; --bg:#12292d; --ink:#edfbfa; --muted:#a0babb; --line:#284449;
+  --soft:#1a3439; --hover:#1e373b; --accent:#61e0c3; --bar:#51cfb5; --tint:#163e3b;
+  --c0:#50e4bf; --c1:#28b7a3; --c2:#52bad3;
+}
+:root[data-palette=signature]:not([data-preview-hue])[data-view=b] {
+  --canvas:#faf7f0; --bg:#fffdf8; --ink:#332d28; --muted:#716457; --line:#e1d8c9;
+  --soft:#f1eadf; --hover:#f7f2ea; --accent:#a34b2a; --bar:#c17751; --tint:#f6e9dc;
+  --c0:var(--accent); --c1:#d2a568; --c2:#8a7a9e; --c3:#819e8a;
+}
+:root[data-palette=signature]:not([data-preview-hue])[data-view=b][data-theme=dark] {
+  --canvas:#1d1b19; --bg:#25231f; --ink:#f6ede0; --muted:#beb2a2; --line:#433c33;
+  --soft:#302c26; --hover:#2b2824; --accent:#eba780; --bar:#cb8864; --tint:#3c2b22;
+}
+:root[data-palette=signature]:not([data-preview-hue])[data-view=c] {
+  --canvas:#f5f7fc; --ink:#1b2541; --muted:#586881; --line:#dfe5f2; --soft:#e9edf6;
+  --hover:#f1f3fb; --accent:#6449cc; --bar:#8772e8; --tint:#eeeafe;
+  --c0:var(--accent); --c1:#9281f1; --c2:#43a7d8; --c3:#e4a05c;
+}
+:root[data-palette=signature]:not([data-preview-hue])[data-view=c][data-theme=dark] {
+  --canvas:#0c1222; --bg:#131d33; --ink:#f5f7ff; --muted:#aab7d0; --line:#263552;
+  --soft:#1c2944; --hover:#1a263f; --accent:#b19afa; --bar:#a58bf2; --tint:#2b2950;
+  --c2:#66cdf3;
+}
 :root[data-font='small'] { font-size: 14px; }
 :root[data-font='large'] { font-size: 18px; }
 :root[data-font='xl'] { font-size: 20px; }
@@ -110,7 +158,7 @@ body {
   margin: 0;
   color: var(--ink); background: var(--canvas);
   font:
-    var(--size) / 1.5 'Segoe UI',
+    var(--size) / 1.5 'Segoe UI Variable Text', 'Segoe UI', 'Noto Sans SC',
     'Microsoft YaHei UI',
     sans-serif;
   font-variant-numeric: tabular-nums;
@@ -157,6 +205,19 @@ footer {
   font-size: var(--caption);
 }
 #screen { min-height: 58vh; }
+/* 总览的装饰不占点击区。用播放状态冻结当前帧，弹窗消失时不重播。 */
+#screen .ambient { pointer-events:none; }
+:root:is([data-ambient-hidden],[data-intro],:has(dialog[open],#ftGuide)) #screen .ambient,
+#screen:is([data-moving],[inert]) .ambient,
+#screen svg[data-offscreen] .ambient,
+#screen svg.ambient[data-offscreen],
+#screen .orbitShell:not(:has(.orbitChoice[aria-pressed=true]:not([hidden]))) .ambient {
+  animation-play-state:paused !important;
+}
+@media (prefers-reduced-motion: reduce), print {
+  #screen .ambient { animation:none !important; }
+}
+
 h2 {
   font-size: var(--heading);
   color: var(--ink);
@@ -178,7 +239,7 @@ em { font-style: normal; }
 }
 .big b {
   font:
-    650 var(--figure) / 1.17 'Segoe UI',
+    650 var(--figure) / 1.17 'Segoe UI Variable Display', 'Segoe UI',
     sans-serif;
   letter-spacing: -0.055em;
   margin-right: 0.13em;
@@ -196,6 +257,15 @@ em { font-style: normal; }
   background: var(--soft); color: var(--accent);
   font-weight: 700;
 }
+.icon[data-example='wps'] { --example-ink: #b33822; }
+.icon[data-example='edge'] { --example-ink: #006a93; }
+.icon[data-example='weixin'] { --example-ink: #08744a; }
+.icon[data-example='pot'] { --example-ink: #945a00; }
+body .icon[data-example] {
+  color: var(--example-ink); font-family: 'Segoe UI', sans-serif;
+  background: color-mix(in srgb, var(--example-ink) 8%, white);
+}
+.icon[data-example] svg { width: 78%; height: 78%; }
 .icon img {
   position: absolute;
   width: 100%; height: 100%;

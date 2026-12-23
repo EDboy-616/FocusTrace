@@ -210,7 +210,18 @@ function icon(k) {
   const background = sample ? '' : localApps.get(k)?.background || '';
   const label = k === '其他' ? '⠿' : Array.from(name(k))[0]?.toUpperCase() || '?';
   const image = src ? `<img alt="" data-background="${esc(background)}" src="${esc(src)}">` : '';
-  return `<span class="icon" aria-hidden="true">${esc(label)}${image}</span>`;
+  // 离线示例用文字和简笔图形区分应用，实际记录沿用本机图标。
+  const example = sample && !src && Object.hasOwn(sampleIcons, k) && sampleIcons[k];
+  const line = example && ({
+    edge: 'M18 12a6 6 0 1 0-1.5 4M6 12h12',
+    weixin: 'M7 15 4 16l.8-3A5.8 5.8 0 0 1 3 9c0-3 3-5 6.5-5S16 6 16 9M20 16l.7 3-3-1c-4 1-8-1-8-4.5S12 9 15.6 9s6 2 6 4.5c0 1-.6 2-1.6 2.5Z',
+    pot: 'M7 5v14l12-7Z',
+  })[example];
+  const glyph = line
+    ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="${line}"/></svg>`
+    : esc(label);
+  const hint = example ? ` data-example="${example}"` : '';
+  return `<span class="icon" aria-hidden="true"${hint}>${glyph}${image}</span>`;
 }
 document.addEventListener(
   'error',
@@ -569,6 +580,7 @@ function emptyDay() {
 let windowMoving = false, redrawAfterMove = false, refreshAfterMove = false;
 function setWindowMoving(moving) {
   windowMoving = moving;
+  $('#screen').toggleAttribute('data-moving', moving);
   if (moving) return;
   const draw = redrawAfterMove, read = refreshAfterMove;
   redrawAfterMove = refreshAfterMove = false;
@@ -597,6 +609,7 @@ function drawScreen(reason, action) {
   const focusId = $('#screen').contains(active) ? active.id : '';
   updateStatus();
   const screen = $('#screen');
+  const resumeArt = dayMotion.ambient(screen);
   screen.inert = false;
   screen.removeAttribute('aria-busy');
   if (!data) {
@@ -619,6 +632,7 @@ function drawScreen(reason, action) {
           : { a: overview, b: journal, c: tracks, d: distribution }[view]();
   for (const field of screen.querySelectorAll('select')) pickers.sync(field);
   if (atlas) sunAtlas.restore(atlas);
+  resumeArt?.();
   if (focusId) document.getElementById(focusId)?.focus({ preventScroll: true });
   else if (reason === 'silent' && active.matches('[data-tide]'))
     $('[data-tide][aria-pressed=true]')?.focus({ preventScroll: true });

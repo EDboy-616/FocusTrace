@@ -88,9 +88,9 @@ function chart(view,s) {
   if (view !== 'c') plot.setAttribute('aria-label','峰值 '+peak+' 时，'+duration(s.hourly[peak]));
 }
 function draw(state) {
-  const { view, theme, skin, motion, font, material = 'solid', sample, paused, summary:s } = state;
+  const { view, theme, skin, palette = 'custom', motion, font, material = 'solid', sample, paused, summary:s } = state;
   applyHue(skin);
-  Object.assign(document.documentElement.dataset,{view,theme,skin,motion,font,material});
+  Object.assign(document.documentElement.dataset,{view,theme,skin,palette,motion,font,material});
   el('content').hidden = !s;
   el('empty').hidden = !!s;
   if (!s) {

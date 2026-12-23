@@ -65,6 +65,11 @@ try{
     await q.waitForSelector('#amount',{timeout:5000});
     await q.waitForTimeout(550);
     await check(q,'.rail',mode,false);
+    const palette = page => page.evaluate(() => {
+      const root = document.documentElement;
+      return [root.dataset.view, root.dataset.palette, getComputedStyle(root).getPropertyValue('--accent')];
+    });
+    assert.deepEqual(await palette(q), await palette(p), '速览与主窗口的配色应一致');
     await q.screenshot({path:join(output,'tray-'+mode+'.png'),scale:'css'});
     await Promise.all([q.waitForEvent('close'),q.keyboard.press('Escape')]);
     console.log('Verified navigation, wordmark, intro, settings, about and tray',mode);

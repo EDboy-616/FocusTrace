@@ -1,65 +1,31 @@
-/* 潮汐 · 四层应用和长尾共用同一用时标尺。 */
+/* 潮汐。读数、图形与分时选择共用一个面板。 */
 .tidePanel {
-  display: grid;
-  position: relative;
-  grid-template-columns: minmax(0, 1fr) minmax(19rem, 27%);
-  background: var(--bg);
-  border: 1px solid var(--line); border-radius: 1.45rem;
-  overflow: hidden;
+  container: tidePanel / inline-size;
+  background: linear-gradient(157deg,color-mix(in srgb,var(--bar,var(--accent)) 6%,var(--bg)),var(--bg) 56%);
+  border: 1px solid var(--line); border-radius: var(--r,1.25rem);
+  --inset: clamp(1.1rem,3.2vw,2.75rem);
 }
-.tideCurrents {
-  position: absolute;
-  grid-area: 1 / 2;
-  width: 100%; height: clamp(1.85rem, 100% - 25.5rem, 7rem);
-  inset: auto 0 3.1rem;
-  pointer-events: none;
-  mask-image: linear-gradient(black 40%, transparent 100%);
-}
-.tideCurrents g path:nth-child(odd) { vector-effect: non-scaling-stroke; }
-.tideMain, .tideDetail {
-  display: flex; flex-direction: column;
-  justify-content: space-between;
-  min-width: 0;
-  padding: clamp(1.1rem, 2.2vw, 2.4rem);
-}
-.tideHeader, .tideHeading, .tideActions, .tideKeyTitle, .tideKeySum {
+.tideMain { padding: 1.35rem var(--inset) .45rem; }
+.tideHeader, .tideMetric, .tideSettings, .tideActions, .tideLegendHead, .tideKeyTitle, .tideList, .tideApp, .tideRecent {
   display: flex; align-items: center;
-  justify-content: space-between; gap: 0.6rem;
 }
-.tideHeader { align-items: flex-start; }
-.tideHeader > div { flex: 1; min-width: 0; container: tideReadout / inline-size; }
-.tideMetric {
-  display: flex; flex-wrap: wrap;
-  align-items: baseline; justify-content: flex-start;
-  gap: 0.5rem 1.2rem;
-}
-.tideHighlights, .tideLeader { display: flex; align-items: center; }
-.tideHighlights {
-  flex-wrap: wrap; gap: 0.3rem 1.5rem;
-  justify-content: space-between; margin-top: 0.8rem;
-}
-.tideLeader {
-  --icon: 1.55rem;
-  position: relative; max-width: 100%;
-  gap: 0.5rem; padding: 0.3rem 0.2rem 0.3rem 0.75rem;
-  white-space: nowrap;
-}
-.tideLeader::before {
-  content: ''; position: absolute; left: 0; top: 0.38rem; bottom: 0.38rem;
-  width: 0.22rem; border-radius: 1rem; background: var(--c0);
-}
-.tideLeader strong { max-width: 12em; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
-.tideLeader > span:not(.icon) { font-weight: 600; }
-.tideLeader em { color: var(--muted); font-size: var(--small); }
+.tideHeader { gap: 1rem clamp(1.2rem,3.6vw,3.5rem); align-items: center; }
+.tideTotal { margin-right: auto; }
+.tideMetric { gap: 0 1.85rem; flex-wrap: wrap; }
+.tideScope,.tideChange,.tideOthers { color: var(--muted); font-size: var(--small); }
+.tideMetric .big { --figure: clamp(3rem,4.5vw,3.85rem); --unit: calc(var(--figure)*.35); }
+.tideHeader > .overviewLeader { max-width: 31%; }
+.tideHeader > .overviewPeak { border-left: 1px solid var(--line); border-radius: 0; padding-left: clamp(1rem,3.8vw,3.7rem); max-width: 26%; }
 .tidePeakBand {
-  position: absolute; top: -0.5rem; bottom: 0; pointer-events: none;
-  border-top: 2px solid var(--accent); border-radius: 3px;
-  background: linear-gradient(color-mix(in srgb, var(--accent) 11%, transparent), transparent);
+  position: absolute; top: -1rem; height: .34rem;
+  pointer-events: none; border-top: 1.5px solid var(--bar,var(--accent)); border-radius: .13rem;
 }
-.tideMetric > span { font-size: var(--small); color: var(--muted); }
-.tideScope { display: block; color: var(--muted); margin-bottom: 0.25rem; }
-.tideChart { container-type: inline-size; margin: 1.9rem 0.25rem 0.15rem 0; padding: 0 0 2rem 3.15rem; }
-.tideInner { position: relative; height: clamp(9rem, var(--stage-space, 100dvh - 12rem) - 24rem, 19rem); isolation: isolate; }
+.tidePeakLabel {
+  position: absolute; top: -2.24rem; transform: translateX(-50%);
+  font-size: var(--caption); white-space: nowrap; color: var(--accent); font-weight: 600;
+}
+.tideChart { container-type: inline-size; margin: 2.82rem .6rem .32rem 0; padding: 0 0 2.1rem 2.8rem; }
+.tideInner { position: relative; height: clamp(9rem,var(--stage-space,100dvh - 12rem) - 32.25rem,19rem); isolation: isolate; }
 .tideY {
   position: absolute;
   border-top: 1px dashed var(--line);
@@ -80,7 +46,16 @@
   position: absolute; inset: 0;
   width: 100%; height: 100%;
 }
-.tideWater { overflow: visible; }
+.tideWater { overflow: visible; transform-origin: center bottom; }
+/* 裁剪组留在原位。横移一个纹理周期，首尾相接，预留的宽度始终铺满可视区。 */
+:root[data-motion=normal] #screen .tideWater .tideCurrent {
+  transform-box: view-box;
+  animation: hi-tide-flow 24s linear infinite;
+}
+@keyframes hi-tide-flow {
+  from { transform: translateX(0); }
+  to { transform: translateX(23%); }
+}
 .tideCursor { display: flex; }
 .tideHit {
   flex: 1;
@@ -95,12 +70,12 @@
   pointer-events: none;
   z-index: 1;
 }
-.tideMarker::before, .tideMarker i { position: absolute; left: 50%; }
+.tideMarker::before, .tideMarker i { position: absolute; left: var(--pin,50%); }
 .tideMarker::before {
   content: '';
   top: -0.5rem; bottom: 0;
   border-left: 1px dashed var(--ink);
-  filter: drop-shadow(1px 0 #ffffff8c);
+  opacity: .66;
 }
 .tideMarker i {
   bottom: var(--level);
@@ -112,202 +87,96 @@
     0 0 0 6px color-mix(in srgb, var(--accent) 15%, transparent);
   background: var(--accent);
 }
+
+.tideSettings { gap: .4rem 1rem; flex-wrap: wrap; font-size: var(--caption); color: var(--muted); }
+.tideSettings .link { margin-left: auto; }
 .tideDetail {
-  justify-content: flex-start;
-  background: color-mix(in srgb, var(--accent) 5%, var(--bg));
-  border-left: 1px solid var(--line);
+  display: grid; grid-template-columns: 11rem 8rem minmax(0,1fr) 10rem; gap: .24rem .84rem;
+  grid-template-areas: 'heading amount list actions' 'heading portion list actions';
+  min-height: 5.15rem; border-top: 1px solid var(--line);
+  padding: .62rem var(--inset); align-items: center;
 }
-.tideHeading { flex-wrap: wrap; gap: 0.35rem; }
-.tideHeading strong { font-size: 1.1rem; letter-spacing: -0.025em; font-weight: 600; }
-.tideHeading span { color: var(--accent); font-size: var(--caption); font-weight: 600; }
-.tideAmount {
-  color: var(--accent);
-  font-size: clamp(1.45rem, 2.3vw, 2.05rem); font-weight: 650;
-  letter-spacing: -0.03em;
-  margin-top: 0.95rem;
-}
-.tidePortion { color: var(--muted); font-size: var(--small); min-height: 1.55em; }
-.tideCompare {
-  /* 游标移过无同期记录的列时，右栏和曲线保持原位。 */
-  min-height: 3.45em;
-}
-.tideCompare button { display: block; color: var(--accent); padding-top: 0.2em; }
-.tideCompare + .tideList { margin-top: 0.7rem; }
-.tideList {
-  min-height: 8.8rem;
-  margin-top: 1.4rem;
-  border-top: 1px solid var(--line);
-  padding-top: 0.5rem;
-}
-.tideApp {
-  display: grid; grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: 0.7rem; align-items: center;
-  width: 100%; min-height: 2.75rem;
-  --icon: 1.6rem;
-  font-size: var(--small);
-}
-.tideApp span:not(.icon), .tideKeyTitle span:not(.icon) {
-  min-width: 0;
-  overflow: hidden; text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.tideApp strong { font-weight: 550; }
-.tideRecent {
-  display: flex; align-items: baseline;
-  flex-wrap: wrap; gap: .4rem;
-  padding: .75rem 0;
-  width: 100%;
-  color: var(--muted);
-  font-size: var(--small);
-}
-.tideRecent strong { font-weight: 550; color: var(--ink); }
-.tideRecent span { margin-left: auto; color: var(--accent); }
-.tideApp:hover:not(:disabled) { background: var(--bg); }
-.tideActions { margin-top: auto; padding-top: 1.35rem; }
-.tideActions button:last-child { margin-left: auto; }
-.tideLegend {
-  container: tideLegend / inline-size;
-  display: flex; align-items: center; gap: 1.5rem;
-  margin-top: clamp(1rem, 2.8vh, 2rem);
-  border-block: 1px solid var(--line);
-}
-.tideLegend > .link { white-space: nowrap; }
-.tideKeys {
-  flex: 1; min-width: 0; display: grid;
-  grid-template-columns: repeat(var(--count), minmax(0, 1fr));
-  padding-block: 1.15rem;
-}
+.tideHeading, .tideActions { display: grid; gap: .25rem; }
+.tideHeading { grid-area: heading; }
+.tideHeading strong { font-weight: 600; font-size: 1.02rem; }
+.tideHeading span, .tidePortion { font-size: var(--caption); color: var(--muted); }
+.tideAmount { grid-area: amount; align-self: end; font-weight: 640; color: var(--accent); }
+.tidePortion { grid-area: portion; align-self: start; }
+.tidePortion button { display: block; font-size: var(--caption); white-space: nowrap; }
+.tideList { grid-area: list; gap: .52rem 1.1rem; justify-content: center; min-width: 0; }
+.tideApp { min-width: 0; --icon: 1.45rem; font-size: var(--small); gap: .45rem; }
+.tideApp > span:not(.icon), .tideKeyTitle > span:not(.icon) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tideApp strong { font-size: var(--caption); font-weight: 600; white-space: nowrap; }
+.tideRecent { gap: .5rem; font-size: var(--small); flex-wrap: wrap; }
+.tideActions { grid-area: actions; justify-items: end; }
+.tideActions .link { padding: .09rem 0; }
+.tideLegend { margin-top: .76rem; container: tideLegend / inline-size; }
+.tideLegendHead { gap: .2rem 1.5rem; margin-bottom: .68rem; flex-wrap: wrap; }
+.tideLegend h2 { font-size: 1.09rem; }
+.tideLegendHead .link { margin-left: auto; }
+.tideKeys { display: grid; grid-template-columns: repeat(var(--count), minmax(0,1fr)); gap: 1rem; }
 .tideKey {
-  container: tideKey / inline-size;
-  display: flex; flex-direction: column;
-  justify-content: center; gap: 0.52rem;
-  border-radius: 0;
-  padding: 0.1rem clamp(0.6rem, 1.9vw, 1.95rem);
-  min-width: 0;
+  display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center;
+  gap: .95rem .54rem; border-radius: 1rem; padding: 1.01rem 1.26rem;
+  background: var(--bg); border: 1px solid var(--line); font-size: .93rem;
 }
-.tideKey:first-child { padding-left: 0; }
-.tideKey:last-child { padding-right: 0; }
-.tideKey + .tideKey { border-left: 1px solid var(--line); }
-.tideKeys .tideKey:hover:not(:disabled) { background: transparent; color: var(--accent); }
-.tideKeyTitle { width: 100%; justify-content: flex-start; font-weight: 550; }
-.tideKeySum { width: 100%; justify-content: flex-start; gap: 0.64rem; }
-.tideKeySum i {
-  width: 0.85rem; height: 0.85rem;
-  border-radius: 0.25rem;
-  flex-shrink: 0;
-  background: var(--tone);
+.tideKeyTitle { min-width: 0; gap: .58rem; --icon: 1.75rem; }
+.tideKey strong { white-space: nowrap; font-weight: 620; }
+.tideMeter { grid-column: span 2; height: 4px; border-radius: 4px; background: var(--soft); }
+.tideMeter i { display: block; border-radius: 4px; height: 100%; background: var(--bar,var(--accent)); }
+.tidePanel button:not(.tideHit):hover:not(:disabled), .tideLegendHead button:hover:not(:disabled) {
+  color: var(--accent); background: transparent;
 }
-.tideKeySum strong { white-space: nowrap; font-size: 1.12rem; font-weight: 600; }
-.tideKeySum em { color: var(--muted); font-size: var(--small); }
-@media (min-width: 901px) and (max-height: 820px) {
-  .tideMain, .tideDetail { padding-block: 1rem; }
-  .tideChart { margin-top: 1.5rem; }
-  .tideActions { padding-top: 0.65rem; }
-  .tideLegend { margin-top: 1.15rem; }
-  .tideKeys { padding-block: 0.9rem; }
+.tideKey:hover:not(:disabled) { border-color: var(--bar,var(--accent)); color: var(--accent); background: var(--bg); }
+@container tideLegend (max-width: 65rem) {
+  .tideKeys { gap: .68rem; grid-template-columns: repeat(auto-fit,minmax(min(13rem,100%), 1fr)); }
+  .tideKey { padding: .76rem; gap: .67rem; }
 }
-@container (max-width:33rem) {
-  .tideX span:nth-child(even):not(:last-child), .tideX span:nth-last-child(2):not(:first-child) {
-    visibility: hidden;
-  }
+@container tidePanel (min-width: 65rem) {
+  .tideDetail { grid-template-columns: 12rem 16rem minmax(0,1fr) 9rem; }
 }
-@container (max-width: 220px) {
-  .tideX:has(span:nth-child(8)) span:nth-child(4n + 3):not(:last-child) { visibility: hidden; }
+@container tidePanel (max-width: 65rem) {
+  .tideHeader > .overviewPeak { max-width: 32%; }
+  .tideDetail { grid-template-columns: 10rem 13.4rem minmax(0,1fr) 8rem; }
+  .tideList { gap: .64rem; }
+  .tideApp { display: grid; grid-template-columns: auto minmax(0,1fr); gap: .12rem .36rem; }
+  .tideApp strong { grid-column: 1/-1; }
+  .tideApp .forward { display: none; }
 }
-@container tideKey (max-width: 10rem) {
-  .tideKeySum { gap: 0.25rem; }
-  .tideKeySum i { width: 0.56rem; height: 0.56rem; border-radius: 0.15rem; }
-  .tideKeySum strong { font-size: 0.93rem; }
-  .tideKeySum em { font-size: var(--caption); }
+@container tidePanel (max-width: 57rem) {
+  .tideDetail { grid-template-columns: 11rem 1fr 11rem; grid-template-areas:'heading amount actions' 'heading portion actions' 'list list list'; }
+  .tideList { justify-content: start; min-height: 1.8rem; }
+  .tideX span:nth-child(2n):not(:last-child) { visibility: hidden; }
 }
-@media (max-width: 1160px) {
-  .tideKey { padding-inline: 0.7rem; }
+@container tidePanel (max-width: 50rem) {
+  .tideHeader { flex-wrap: wrap; gap: .85rem 2rem; }
+  .tideTotal { width: 100%; }
+  .tideHeader > :is(.overviewLeader,.overviewPeak) { max-width: none; flex: 1 1 12rem; border: 0; padding: 0; }
+  .tideDetail { grid-template-columns: 1fr auto; grid-template-areas:'heading actions' 'amount actions' 'portion portion' 'list list'; }
+  .tideHeading { gap: .12rem; }
+  .tidePortion button { display: inline; margin-left: .4rem; }
 }
-@media (max-width: 1060px) {
-  .tideMain, .tideDetail { padding: 1rem; }
-  .tideKeys { padding-block: 0.8rem; }
-  .tideHighlights { column-gap: 0.7rem; }
-  .tideLeader { font-size: var(--small); }
-  .tideLeader strong { max-width: 9em; }
+@container tidePanel (max-width: 33rem) {
+  .tideMain, .tideDetail { --inset: .92rem; }
+  .tideChart { padding-left: 2.35rem; }
+  .tideSettings > span { order: 3; width: 100%; }
+  .tideX span:not(:first-child,:last-child,:nth-child(5)) { visibility: hidden; }
+  .tideY span { right: calc(100% + .45rem); }
+  .tideHeading strong { font-size: var(--small); }
+  .tidePortion button { white-space: normal; margin: 0; }
+  .tideList { flex-wrap: wrap; }
+  .tideActions .link { font-size: var(--caption); }
 }
-@media (max-width: 960px) {
-  .tidePanel { grid-template-columns: minmax(0, 1fr); }
-  .tideCurrents {
-    grid-area: 2 / 1;
-    height: 3.2rem;
-    bottom: -1.35rem;
-    mask-image: none;
-  }
-  .tideDetail {
-    display: grid; grid-template-columns: minmax(13rem, 40%) minmax(0, 1fr);
-    gap: 0.25rem 1.65rem;
-    border: 0; border-top: 1px solid var(--line);
-  }
-  .tideHeading { justify-content: start; gap: 0.6rem; }
-  .tideAmount { margin-top: 0.2rem; }
-  .tideList {
-    grid-column: 2; grid-row: 1/5;
-    padding: 0 0 0 1.2rem; margin: 0;
-    border: 0; border-left: 1px solid var(--line);
-  }
-  .tideActions { padding-top: 0.35rem; }
-  .tideActions button:last-child { margin: 0; }
-  .tideLegend { gap: 0.85rem; }
-  .tideKey { padding-inline: 0.55rem; }
-  .tideKeyTitle { font-size: var(--small); }
+@container tidePanel (max-width: 20rem) {
+  .tideDetail { grid-template-columns: minmax(0,1fr); grid-template-areas:'heading' 'amount' 'portion' 'list' 'actions'; }
+  .tideActions { justify-content: start; display: flex; gap: .6rem; flex-wrap: wrap; }
+  .tideX span:not(:first-child,:last-child) { display:none; }
 }
-@media (max-width: 790px) {
-  .tideLegend { display: block; }
-  .tideLegend > .link { display: block; margin-left: auto; }
-  .tideKeys { grid-template-columns: 1fr; padding: 0; gap: 0; }
-  .tideKeySum strong { font-size: var(--size); }
-  .tideKeySum em { font-size: var(--small); }
-  .tideKeys .tideKey {
-    display: grid; grid-template-columns: minmax(0, 1fr) auto;
-    gap: 0.8rem;
-    padding: 0.8rem 0;
-    border-left: 0;
-  }
-  .tideKey + .tideKey { border-top: 1px solid var(--line); }
-  .tideKeySum { display: grid; grid-template-columns: auto 5.6em 3.4em; text-align: right; }
-  .tideKeyTitle { min-width: 0; }
-}
-@media (max-width: 600px) {
-  .tideMain, .tideDetail { padding: 1rem; }
-  .tideChart { padding-left: 2.55rem; margin-top: 1.75rem; }
-  .tideInner { height: 10.5rem; }
-  .tideY span { right: calc(100% + 0.4rem); }
-  .tideY span, .tideX span { font-size: min(var(--caption), 12px); }
-  .tideX span:nth-child(even):not(:last-child), .tideX span:nth-last-child(2):not(:first-child) {
-    visibility: hidden;
-  }
-  .tideDetail { display: block; }
-  .tideHeading { justify-content: space-between; }
-  .tideList {
-    min-height: 7.8rem;
-    border: 0;
-    padding: 0; margin-top: 0.65rem;
-  }
-  .tideApp { height: 2.6rem; }
-  .tideScope { font-size: var(--small); }
-  .tideMetric > span { font-size: var(--caption); }
-  .tideKeys .tideKey { gap: 0.4rem; }
-  .tideKeySum { gap: 0.25rem; grid-template-columns: auto auto 2.7em; }
-}
-@media (max-width: 420px) {
-  .tideHeader {
-    display: grid; grid-template-columns: 1fr auto;
-    gap: 0.5rem; align-items: center;
-  }
-  .tideHeader > div { display: contents; }
-  .tideMetric { grid-column: 1/-1; grid-row: 2; }
-  .tideScope { font-size: min(var(--caption), 4.5vw); line-height: 1.25; }
-  .tideKeySum i { display: none; }
-  .tideKeySum { grid-template-columns: auto 2.7em; }
-  .tideKeyTitle { border-left: 4px solid var(--tone); padding-left: 0.45rem; }
-  .tideKeySum strong { font-size: var(--small); }
-}
-@container tideLegend (max-width: 18rem) {
-  .tideKeySum { grid-template-columns: auto; gap: 0; }
-  .tideKeySum em { font-size: var(--caption); }
+
+@media (max-height: 740px) and (min-width: 961px) {
+  .tideMain { padding-top: .85rem; }
+  .tideChart { margin-top: 2.53rem; }
+  .tideInner { height: clamp(7.7rem, var(--stage-space, 100dvh - 12rem) - 28.5rem, 14rem); }
+  .tideLegend { margin-top: .47rem; }
+  .tideLegendHead { margin-bottom: .41rem; }
 }

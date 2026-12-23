@@ -56,9 +56,9 @@ function localOnly(ses = session.defaultSession) {
       let body = await fs.readFile(join(design, file));
       // 速览拿到统计之前就使用主界面的配色，避免异步读库时闪白。
       if (file === 'quick.html' && tray) {
-        const { view, theme, skin, font, motion, material, nativeFrame } = tray.appearance();
+        const { view, theme, skin, palette, font, motion, material, nativeFrame } = tray.appearance();
         body = body.toString().replace('<html lang="zh-CN">', '<html lang="zh-CN" ' +
-          Object.entries({view,theme,skin,font,motion,material,frame:nativeFrame?'native':'custom'}).map(([k,v]) => 'data-'+k+'="'+v+'"').join(' ') + '>');
+          Object.entries({view,theme,skin,palette,font,motion,material,frame:nativeFrame?'native':'custom'}).map(([k,v]) => 'data-'+k+'="'+v+'"').join(' ') + '>');
       }
       if (file === 'today-v4.html')
         body = pageIcon(body.toString(),platform).replace('</head>',desktopHead+'</head>');
@@ -131,10 +131,24 @@ function openMain(blank = false) {
   });
   // Windows may still report the old native bounds/state in a minimize callback.
   // Keep the event state until restore, including across quick-view changes.
-  win.on('minimize', () => { minimized = true; tray?.visibilityChanged(); tray?.release(); });
-  win.on('restore', () => { minimized = false; setImmediate(() => tray?.visibilityChanged()); });
-  win.on('show', () => setImmediate(() => tray?.visibilityChanged()));
-  win.on('hide', () => { tray?.visibilityChanged(); tray?.release(); });
+  // Windows 下最小化或收起到托盘时，页面可见性有时仍为 visible。
+  const notifyVisibility = (hidden = !visible()) => {
+    if (!web.isDestroyed()) web.send('window.navigate', { page:'visibility', hidden });
+  };
+  const resumeWindow = () => setImmediate(() => {
+    notifyVisibility();
+    tray?.visibilityChanged();
+  });
+  const suspendWindow = () => {
+    notifyVisibility(true);
+    tray?.visibilityChanged();
+    tray?.release();
+  };
+  web.on('did-finish-load', () => notifyVisibility());
+  win.on('minimize', () => { minimized = true; suspendWindow(); });
+  win.on('restore', () => { minimized = false; resumeWindow(); });
+  win.on('show', resumeWindow);
+  win.on('hide', suspendWindow);
   win.once('closed', () => {
     main = null;
     displayChanged = null;

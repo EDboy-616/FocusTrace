@@ -21,7 +21,7 @@ module.exports = function createTray({ root, profile, config, icon, quickSession
   data?.pause(prefs.paused);
   const tray = resident ? null : new Tray(nativeImage.createFromPath(icon));
   const sample = !data;
-  let style = { view: 'd', theme: 'light', skin: 'auto', motion: 'normal', font: 'normal', estimates: false };
+  let style = { view: 'd', theme: 'light', skin: 'auto', palette:'custom', motion: 'normal', font: 'normal', estimates: false };
   let followSystem = false, material = 'solid', nativeFrame = false;
   function preferredMaterial() {
     return chooseMaterial(process.platform, process.getSystemVersion(), nativeTheme,
@@ -124,6 +124,8 @@ module.exports = function createTray({ root, profile, config, icon, quickSession
     const previousTheme = style.theme;
     followSystem = input.system === true;
     style = Object.fromEntries(Object.keys(allowed).map(k => [k,input[k]]));
+    // 旧档案和手选色仍用原色轴。与主窗口一样区分定稿配色及相同色相的自定义配色。
+    style.palette = input.palette === 'signature' ? 'signature' : 'custom';
     style.estimates = estimates;
     if (followSystem) style.theme = nativeTheme.shouldUseDarkColors ? 'dark' : 'light';
     if (previousTheme !== style.theme && quick && !quick.isDestroyed()) surface();

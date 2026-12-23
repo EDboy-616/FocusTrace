@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { _electron } from 'playwright';
-import { previewUi } from './preview.mjs';
+import { previewLaunch } from './preview.mjs';
 
 const env = { ...process.env, TIMETRACE_QA:randomUUID().replaceAll('-',''), TIMETRACE_QA_DATA:'0', TIMETRACE_BENCH:'0' };
-const app = await _electron.launch({executablePath:previewUi, cwd:tmpdir(), env});
+const app = await _electron.launch({...previewLaunch(), cwd:tmpdir(), env});
 try {
   const page = await app.firstWindow({timeout:10000});
   const errors = [];

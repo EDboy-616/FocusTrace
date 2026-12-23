@@ -25,6 +25,9 @@ const appearance = (() => {
   const views = ['a', 'b', 'c', 'd'];
   const names = ['潮汐', '手札', '星轨', '日轮'];
   // 旧版固定色及已保存的四主题分配继续使用原色板。色轴以 OKLCH 色相角存储。
+  // 新档案使用随布局切换的定稿配色。复用原顺序格式，已有手选色及随机分配无需迁移。
+  const signature = ['h181', 'h51', 'h286', 'h28'];
+  const isSignature = () => shuffled && signature.every((skin, i) => order[i] === skin);
   const presets = { jade: 165, blue: 262, amber: 38, violet: 302 };
   const hue = skin => presets[skin] ?? Number(skin.slice(1));
   const validSkin = skin => typeof skin === 'string' &&
@@ -67,6 +70,11 @@ const appearance = (() => {
     shuffled = active;
     save('skinShuffle', JSON.stringify({ active, order }));
   }
+  function resetPalette() {
+    order = signature.slice();
+    set('skin', order[views.indexOf(currentView())]);
+    setShuffle(true);
+  }
   const prefs = {};
   for (const [key, values] of Object.entries(choices)) {
     const saved = read(key);
@@ -76,7 +84,7 @@ const appearance = (() => {
       const existing = ['skin','view','startup','theme','font','motion','includeEstimates','intro','guide']
         .some(name => read(name) != null);
       if (existing) set('skin', legacy[currentView()]);
-      else if (!shuffled) shuffle();
+      else if (!shuffled) resetPalette();
     } else prefs[key] = key === 'skin' || values.includes(saved) ? saved : values[0];
   }
 
@@ -96,7 +104,8 @@ const appearance = (() => {
       });
     }
     const finish = motion === 'reduce' && motion !== current.motion;
-    const next = { theme, skin:prefs.skin, font:prefs.font, motion, scheme:prefs.theme };
+    const palette = isSignature() ? 'signature' : 'custom';
+    const next = { theme, skin:prefs.skin, font:prefs.font, motion, scheme:prefs.theme, palette };
     if (current.skin !== prefs.skin && prefs.skin.startsWith('h'))
       html.style.setProperty('--hue', hue(prefs.skin));
     for (const [key,value] of Object.entries(next))
@@ -191,7 +200,7 @@ const appearance = (() => {
     syncColors = () => {
       const index = views.indexOf(currentView());
       const random = sheet.querySelector('#randomSkin');
-      random.setAttribute('aria-pressed', shuffled);
+      random.setAttribute('aria-pressed', shuffled && !isSignature());
       showHue(hue(prefs.skin), shuffled);
       marks.replaceChildren();
       if (shuffled) {
@@ -292,7 +301,7 @@ const appearance = (() => {
     sheet.querySelector('#resetSettings').onclick = () => {
       for (const [key, values] of Object.entries(choices))
         if (key !== 'skin') set(key, values[0]);
-      shuffle();
+      resetPalette();
       update();
     };
   }

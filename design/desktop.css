@@ -55,8 +55,6 @@ body:has(#settings[open]) #caption { display:none; }
   align-items:start; gap:.75rem; padding:.9rem 1rem; border:1px solid var(--line); border-radius:14px;
   background:var(--bg); cursor:pointer; font-size:var(--small); line-height:1.4; }
 #settings .recordModes label:hover { border-color:var(--accent); }
-#settings .recordModes label:has(:checked) { background:color-mix(in srgb,var(--accent) 7%,var(--bg));
-  border-color:var(--accent); box-shadow:inset 0 0 0 .5px var(--accent); }
 #settings .recordModes input { appearance:auto; width:1.08rem; height:1.08rem; accent-color:var(--accent); margin:.12rem 0 0; }
 #settings .recordModes strong { color:var(--ink); font-weight:620; }
 #settings .recordModes :checked + span strong { color:var(--accent); }
@@ -66,7 +64,7 @@ body:has(#settings[open]) #caption { display:none; }
 #settings .recordAction { margin-top:.65rem; }
 :root[data-recording=background] #powerSection { display:none; }
 #settings #recordError { color:var(--ink); }
-:root { --space: clamp(14px, 1.6vw, 30px); }
+:root { --space: clamp(14px, 2.25vw, 40px); }
 html { scrollbar-gutter: auto; }
 body {
   height: 100dvh; overflow: hidden;
@@ -107,15 +105,15 @@ html:has(dialog:modal) body { scrollbar-gutter: auto; }
 }
 .bar :is(button, input, label, .toolPanel) { app-region: no-drag; }
 @media (max-width: 1350px) {
-  #pages { gap: 0.1rem; }
-  #pages button { width: 3.4rem; }
+  #pages { gap: clamp(.1rem, 5vw - 3.1rem, .8rem); }
+  #pages button { width: 3.65rem; }
 }
 @media (max-width: 1240px) {
   :root:is([data-font=large],[data-font=xl]) #sourceLabel { display: none; }
 }
 @media (max-width: 1040px) {
   body > header .bar { display: flex; flex-wrap: wrap; gap: 0; padding-block: 0; }
-  #pages { order: 3; width: 100%; padding: 0; margin: 0; }
+  #pages { order: 3; width: 100%; padding: 0; margin: 0; align-self: auto; }
   #pages::before { display: none; }
   #pages button { width: auto; flex: 1; min-height: 2.25rem; }
   #pages .pageMark { bottom: 0; }
@@ -139,23 +137,10 @@ html:has(dialog:modal) body { scrollbar-gutter: auto; }
   .bar .toolPanel { top: calc(56px + var(--control) + 0.25rem); }
 }
 
-/* 工具按钮收进一个轻量胶囊容器，和右侧原生窗口按钮保持安全距离。 */
-.bar .tools {
-  gap: 2px; flex: none;
-  padding: 3px;
-  min-height: 40px;
-  border-radius: calc(var(--field-radius) + 4px);
-  border: 1px solid color-mix(in srgb, var(--line) 62%, transparent);
-  background: color-mix(in srgb, var(--soft) 66%, transparent);
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--bg) 45%, transparent);
-}
+/* 顶栏与画布共用底色，原生按钮仍留出完整命中范围。 */
+.bar .tools { gap: .34rem; flex: none; min-height: 40px; }
 .bar :is(.toolMenu > button,#settingsButton,#sourceLabel) {
-  border: 1px solid transparent; border-radius: var(--field-radius);
   min-height: 32px; background: transparent;
-}
-.bar :is(.toolMenu > button,#settingsButton,#sourceLabel):is(:hover,[aria-expanded=true]) {
-  background: var(--bg); color: var(--accent);
-  box-shadow: 0 1px 4px color-mix(in srgb, var(--canvas) 30%, transparent);
 }
 .bar #sourceLabel {
   padding-inline: 0.55rem 0.62rem; margin: 0; position: relative;
@@ -173,13 +158,13 @@ html:has(dialog:modal) body { scrollbar-gutter: auto; }
   background: transparent; padding-inline: 0.6rem;
   color: var(--accent);
 }
-.bar #themeToggle:is(:hover, [aria-expanded=true]) { background: var(--bg); }
+
 @media (max-width: 1040px) {
   .bar .tools {
     min-height: 56px; margin-right: max(0px, calc(var(--caption-space) - var(--space)));
     padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none;
   }
-  .bar #themeToggle[aria-expanded=true], .bar .tools button[aria-expanded=true] { background: var(--wash); }
+
 }
 @media (max-width: 440px) {
   .bar .tools { min-height: var(--control); margin: 0 0 0.2rem auto; }
@@ -264,31 +249,14 @@ body:has(#settings[open]) > header { app-region:no-drag; }
   color:var(--bg); background:var(--warning);
 }
 
-/* 工具栏、导航与控件的细节打磨：保持四套主题各自的圆角语言。 */
-.datebar {
-  padding: 3px 4px; gap: 2px;
-  border: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
-  border-radius: calc(var(--field-radius) + 4px);
-  background: color-mix(in srgb, var(--soft) 68%, transparent);
-}
-.datebar #prev, .datebar #next, .datebar #calendar, #today { border-radius: var(--field-radius); }
-.datebar #prev:hover:not(:disabled), .datebar #next:hover:not(:disabled) {
-  background: var(--bg); color: var(--accent);
-  box-shadow: 0 1px 4px color-mix(in srgb, var(--canvas) 28%, transparent);
-}
-.datebar #calendar:hover:not(:disabled) { background: color-mix(in srgb, var(--bg) 72%, transparent); }
-.datebar #today { background: var(--bg); box-shadow: 0 1px 5px color-mix(in srgb, var(--canvas) 28%, transparent); }
-#pages button { border-radius: 10px; }
-#pages button:hover:not(:disabled):not([aria-current='page']) {
-  background: color-mix(in srgb, var(--accent) 8%, transparent);
-}
+/* 不改变可拖拽区域和焦点框，按钮悬停只反馈字色。 */
+#pages button { border-radius: 6px; }
 @media (prefers-reduced-motion: no-preference) {
   :root:not([data-motion='reduce']) #identity :is(.sign,.word) { transition: transform 240ms var(--ease); transform-origin: 42% 56%; }
   :root:not([data-motion='reduce']) #identity:hover :is(.sign,.word) { transform: rotate(-2deg) scale(1.03); }
   :root:not([data-motion='reduce']) :is(#pages button, .bar button, .toolbar button, .settingAction, .periodPicker button) {
     transition: color 160ms var(--ease), background-color 160ms var(--ease), border-color 160ms var(--ease), box-shadow 160ms var(--ease), transform 160ms var(--ease);
   }
-  :root:not([data-motion='reduce']) :is(.bar button, .toolbar button, .settingAction):active:not(:disabled) { transform: translateY(0.5px); }
 }
 
 /* 本机连接状态 */

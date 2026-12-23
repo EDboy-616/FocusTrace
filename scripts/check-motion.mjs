@@ -41,13 +41,15 @@ async function palette() {
             a: () => css('.tideWater [data-layer="0"]').fill,
             b: () => css('.bookMark').stroke,
             c: () => css('.orbitInner path').stroke,
-            d: () => css('.sunTile[data-tone="0"] .sunSurface').backgroundColor,
+            d: () => css('.sunTile[data-tone="0"] .sunSurface').backgroundImage,
           }[view]();
           return {
             view, skin, theme, chart, accent: rgb('--accent'), primary: rgb('--c0'),
+            pigment: view === 'd' && css('.sunTile[data-tone="0"]').getPropertyValue('--pigment').trim(),
+            base: css('html').getPropertyValue('--c0').trim(),
             header: css('body > header').backgroundColor, canvas: css('body').backgroundColor, ink: rgb('--ink'), brand: ['#identity .word path','#identity .sign path','#ft-name .word path','#ft-figure .sign path'].map(sel=>css(sel).stroke),
             moons: [css('#identity .moon').fill,css('#ft-figure .moon').fill],
-            marks: [css('#pages [aria-current]').color, css('#analyze').color, css('#themeToggle').color],
+            marks: [css('#pages [aria-current]').color, css('#themeToggle').color],
           };
         });
         const { accent, chart, primary, canvas } = result;
@@ -58,7 +60,10 @@ async function palette() {
         assert.ok(result.marks.every(color => color === accent), id);
         assert.ok(result.brand.every(color=>color===(mode==='dark'?'rgb(255, 255, 255)':'rgb(0, 0, 0)')),id);
         assert.ok(result.moons.every(color=>color==='rgb(227, 160, 44)'),id);
-        if (view !== 'd' || mode === 'light') assert.equal(chart, 'ad'.includes(view) ? primary : accent, id);
+        if (view === 'd') {
+          assert.match(chart, /linear-gradient/, id);
+          assert.equal(result.pigment, result.base, id);
+        } else assert.equal(chart, view === 'a' ? primary : accent, id);
         colors.set(id, { accent, chart, canvas });
         await click('#settingsButton');
       }
@@ -203,9 +208,9 @@ async function transitions(reduce) {
   await page.waitForSelector('html[data-motion=' + (reduce ? 'reduce' : 'normal') + ']');
   const targets = {
     a: ['.rcWater svg,.rcSeaPlot svg', '.rcWater svg', '.rvWave svg', '.tideWater'],
-    b: ['.trFolio', '.apStamp', '.folioNumber', '.bookBody'],
-    c: ['.rcDial g', '.rcDial g', '.rvClock g', '.orbitInner'],
-    d: ['.trSegments', '.apMeasure i,.sunArt', '.rvDay svg,.rvStrip svg', '.sunSurface'],
+    b: ['.trLine .trRule i', '.apDailyBar i', '.rvLeaf i', '.bookScene path,.bookBody'],
+    c: ['.rcDial .rcTracks', '.rcDial .rcTracks', '.rvClock .rvAllArc', '.orbitInner'],
+    d: ['.trSegments', '.apDailyBar i', '.rvDay svg,.rvStrip svg', '.sunSurface'],
   };
   const local = { a: '[data-tide-peak]', b: '#bookToggle-1', c: '.orbitChoice[aria-pressed=false]', d: '[data-sun-more]' };
   for (const view of views) {
@@ -229,8 +234,8 @@ async function transitions(reduce) {
       }, targets[view][i]);
       assert.deepEqual(state, { page: name, animated: !reduce, unstable: false, ray: 0 }, view + '/' + name);
       await settle();
-      const control = ['.trends [data-day][aria-pressed=false]:enabled', '.apProgram[aria-pressed=false]',
-        '.reviewHit[aria-pressed=false]', local[view]][i];
+      const control = ['.trends [data-day][aria-pressed=false]:enabled:visible', '.apProgram[aria-pressed=false]',
+        '.reviewHit[aria-pressed=false]:visible', local[view]][i];
       await click(control);
       const active = await page.evaluate(() => document.getAnimations().some(a => a.id === 'timetrace'));
       assert.equal(active, !reduce, view + ' ' + control);

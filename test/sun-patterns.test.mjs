@@ -46,6 +46,13 @@ test('日轮总览的每张卡片均有底纹，切换时段再回全天时保�
   const all = patterns();
   assert.equal(all.length, 5);
   assert.equal(new Set(all).size, 5);
+  const groups = [[0, 5, 7, 11], [1, 3, 4, 9], [2, 6, 8, 10]];
+  const group = id => groups.findIndex(types => types.includes(Math.floor(id / 5)));
+  assert.equal(new Set(all.slice(0, 3).map(group)).size, 3);
+  const html = run('distribution()');
+  assert.equal(html.match(/class="ambient sunSweep"/g)?.length, 1);
+  assert.ok(html.indexOf('ambient sunSweep') < html.indexOf('class="sunSide"'));
+  assert.match(html, /<svg class="ambient sunSweep"[^>]*aria-hidden="true"/);
   run("$('#part').selectedIndex=1; prepare()");
   assert.equal(patterns().length, run('aggregate().length'));
   run("$('#part').selectedIndex=0; prepare()");
@@ -62,6 +69,7 @@ test('日轮在小应用占比过低和高度集中的分布下仍用方块并�
     `);
     assert.doesNotMatch(html, /sunLinear|NaN|Infinity/);
     assert.equal(html.match(/class="sunTile"/g).length, weights.length);
+    assert.equal(html.match(/class="ambient sunSweep"/g)?.length, 1);
     for (const n of weights) assert.ok(html.includes('<b>' + n + '%</b>'));
   }
 });

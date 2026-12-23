@@ -67,7 +67,7 @@ test('潮汐从 11:15 高峰跟到系统所在时间格，跨整点和空闲时�
   assert.equal(heading(run('show(905,60)')), '15:00 – 16:00');
   assert.equal(run('Math.round(minutes * 60)'), 1164);
   assert.equal(run('events.at(-1).e'), 841.4);
-  assert.match(run('distribution()'), /最后记录<\/span><strong>14:01/);
+  assert.match(run('distribution()'), /末次记录\s*14:01/);
 });
 
 test('已结束时段按末条定位，整点结束、历史日和自定义起点不落入空格', () => {

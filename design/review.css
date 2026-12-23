@@ -1,484 +1,280 @@
-/* 回看的检索条件共用。选中、悬停只改变字色或定位符，保留数据本身的颜色。 */
-#reviewBar, .reviewChip, #reviewBar label, .reviewDate, .reviewHeading, .reviewStep, .reviewSelection {
-  display: flex; align-items: center;
-  gap: 0.75rem;
-}
-#reviewBar { flex-wrap: wrap; margin: 0 0 clamp(0.65rem, 1.6vh, 1.15rem); }
-.reviewSearch { flex: 1; min-width: min(15rem, 100%); position: relative; }
-.reviewSearch svg, .reviewStep svg {
-  fill: none; stroke: currentColor;
-  stroke-width: 1.8; stroke-linecap: round;
-  pointer-events: none;
-}
-.reviewSearch svg {
-  width: 1.05rem; height: 1.05rem;
-  position: absolute; left: 0.95rem;
-  top: 50%;
-  transform: translateY(-50%);
-  color: var(--muted);
-}
-.reviewSearch:focus-within svg { color: var(--accent); }
-#reviewQuery {
-  display: block;
-  width: 100%;
-  padding-inline: 2.55rem 1rem;
-  cursor: text;
-}
-#reviewBar label {
-  color: var(--muted);
-  font-size: var(--small);
-  cursor: pointer;
-  gap: 0.5rem;
-}
-#reviewPrivate {
-  appearance: none;
-  min-height: 0; width: 2rem;
-  height: 1.15rem;
-  margin: 0; padding: 2px;
-  border: 0;
-  background: var(--muted);
-  border-radius: 1rem;
-}
-#reviewPrivate::before {
-  content: '';
-  display: block;
-  background: var(--bg);
-  height: 100%; aspect-ratio: 1;
-  border-radius: 50%;
-}
-#reviewPrivate:checked { background: var(--accent); }
-#reviewPrivate:checked::before { margin-left: auto; }
-.reviewChip {
-  --icon: 1.4rem;
-  font-size: var(--small);
-  color: var(--accent);
-  padding: 0.42rem 0.75rem;
-  overflow-wrap: anywhere;
-  border: 1px solid var(--line);
-}
-.reviewCount {
-  display: flex; flex-wrap: wrap;
-  align-items: center; gap: 0.4rem 0.9rem;
-  padding-bottom: 0.65rem;
-  color: var(--muted);
-  font-size: var(--small);
-  overflow-wrap: anywhere;
-  text-wrap: balance;
-}
-.reviewAmount { white-space: nowrap; }
-.reviewAmount:first-child { font-weight: 600; color: var(--ink); }
-.reviewHome {
-  margin-left: auto;
-  color: var(--accent);
-  font-size: var(--small);
-  white-space: nowrap;
-}
-.reviewHome:hover:not(:disabled) {
-  background: none;
-  text-decoration: underline; text-underline-offset: 0.24rem;
-}
-#reviewInfo { container: review-info / inline-size; }
-.reviewGrid {
-  --review-space: max(19rem, calc(var(--stage-space, 100dvh - 13rem) - var(--control) - 1.5rem));
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: start;
-}
-.reviewGrid * { min-width: 0; }
-.reviewIndex {
+/* 检索栏常驻，旧结果与私密标题在每次查询前释放。 */
+.page > #explore:has(#reviewBar) {
+  --review-gap: clamp(.75rem,2.1dvh,1.42rem);
+  --review-pad: clamp(1rem,2vw,2rem);
   display: flex;
   flex-direction: column;
-  max-height: var(--review-space);
+  gap: var(--review-gap);
+  min-height: var(--stage-space);
+  margin-block: 0;
+  padding-block:clamp(.25rem,.87dvh,.65rem) clamp(.95rem,3dvh,2rem);
 }
-.reviewIndex .reviewCount { flex: none; }
-.reviewIndex #reviewMatches { max-height: none; min-height: 10rem; }
+#reviewBar, .reviewChip, #reviewBar label, #reviewMeta, .reviewDays, .reviewSummary,
+.reviewCount, .reviewDate, .reviewHeading, .reviewStep, .reviewSelection,
+.reviewTiming, .neighbor > span {
+  display:flex;
+  align-items:center;
+  gap:.75rem;
+}
+#reviewBar, #reviewMeta { flex-wrap:wrap; gap:.4rem clamp(.6rem,1.35vw,1.32rem); font-size:var(--small); }
+#reviewBar { min-height:var(--control); }
+.reviewSearch { width:clamp(13rem,31.5vw,29rem); position:relative; }
+.reviewSearch svg, .reviewStep svg {
+  fill:none; stroke:currentColor; stroke-width:1.8;
+  stroke-linecap:round; stroke-linejoin:round; pointer-events:none;
+}
+.reviewSearch svg {
+  width:1.05rem; height:1.05rem;
+  position:absolute; left:.95rem; top:50%;
+  transform:translateY(-50%); color:var(--muted);
+}
+.reviewSearch:focus-within svg { color:var(--accent); }
+#reviewQuery { display:block; width:100%; padding-inline:2.55rem 1rem; cursor:text; border-radius:min(.65rem,var(--r)); }
+#reviewQuery::placeholder { color:var(--muted); opacity:1; }
+#reviewBar label { color:var(--muted); cursor:pointer; gap:.5rem; }
+#reviewPrivate {
+  appearance:none;
+  min-height:0; width:1.9rem; height:1.08rem;
+  margin:0; padding:2.5px; border:0;
+  background:color-mix(in srgb,var(--muted) 72%,var(--canvas)); border-radius:1rem;
+}
+#reviewPrivate::before { content:''; display:block; background:var(--paper); height:100%; aspect-ratio:1; border-radius:50%; }
+#reviewPrivate:checked { background:var(--accent); }
+#reviewPrivate:checked::before { margin-left:auto; }
+.reviewChip { --icon:1.4rem; max-width:min(28%,16rem); color:var(--accent); padding:.35rem .6rem; overflow-wrap:anywhere; border:1px solid var(--line); }
+#reviewMeta { margin-left:auto; color:var(--muted); }
+#reviewMeta:empty { display:none; }
+.reviewSummary b { color:var(--ink); font-weight:650; }
+.reviewDays { border-left:1px solid var(--line); padding-left:.8rem; gap:clamp(.15rem,.65vw,.8rem); }
+.reviewDays button {
+  color:var(--ink); width:2.15rem; min-height:2rem; text-align:center;
+  position:relative;
+}
+.reviewDays [aria-pressed=true] { color:var(--accent); font-weight:700; }
+.reviewDays [aria-pressed=true]::after { content:''; width:1.2em; height:2px; background:currentColor; position:absolute; bottom:0; left:calc(50% - .6em); }
+#reviewResults { flex:auto; display:flex; flex-direction:column; }
+#reviewResults button:hover:not(:disabled), #reviewBar button:hover:not(:disabled) { background:transparent; color:var(--accent); }
+.reviewGrid {
+  flex:auto; display:grid; min-height:0;
+  grid-template-columns:minmax(0,44fr) minmax(0,54fr);
+  gap:var(--review-gap);
+}
+.reviewGrid * { min-width:0; }
+.reviewGrid:not(.folioReview) > * { background:var(--paper); border-radius:var(--r); border:1px solid var(--line); }
+:is(.waveReview,.sunReview) > .rvFigure { grid-column:1/-1; }
+:is(.waveReview,.sunReview):has(> .rvFigure) { grid-template-rows:auto 1fr; }
+.reviewGrid.reviewNoResults { grid-template-columns:minmax(0,1fr); }
+.reviewEmpty { text-align:center; margin:auto; padding:1rem; }
+.reviewEmpty h3 { font-size:var(--small); color:var(--muted); }
+.reviewMemo,.reviewEmpty p { margin:.3rem 0; font-size:var(--small); color:var(--muted); overflow-wrap:anywhere; }
+.reviewPrivateText { max-height:6em; overflow:auto; }
+
+/* 记录按日期连续翻阅。行高保持稳定，长进程名只在当前列折省。 */
+.reviewIndex {
+  display:flex; flex-direction:column; min-height:14rem;
+  padding:clamp(.95rem,2.6vh,1.75rem) var(--review-pad) clamp(.75rem,1.8vh,1.4rem);
+}
+.reviewCount { color:var(--muted); font-size:var(--small); flex-wrap:wrap; gap:.35rem 1rem; }
+.reviewCount h3 { margin:0 auto 0 0; color:var(--ink); font-weight:650; font-size:1.22rem; }
+.reviewHome { color:var(--accent); }
+.reviewHome:hover,.reviewDate button:hover,.reviewSegment:hover time { text-underline-offset:.2em; text-decoration:underline; }
 #reviewMatches {
-  max-height: min(64vh, 43rem);
-  overflow: auto; scrollbar-width: thin;
-  scrollbar-gutter: stable;
-  overflow-anchor: none;
+  container:review-list / inline-size;
+  flex:1 1 0; height:0; min-height:0; margin:.68rem -.5rem 0 0;
+  overflow:auto; scrollbar-width:thin; scrollbar-gutter:stable; overscroll-behavior:contain;
+  overflow-anchor:none;
+  padding-bottom:.22rem;
 }
-#reviewMatches > .link { padding: 0.6rem; }
-.reviewHeading, .reviewDate { justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; }
-.reviewFocus { flex: 1; display: grid; }
-.reviewHeading h3 {
-  margin: 0;
-  font-size: var(--small); font-weight: 550;
-  color: var(--muted);
+#reviewMatches > .link { padding:.6rem .12rem; }
+#reviewMatches button:not(.reviewHit):focus-visible { outline-offset:-2px; }
+/* 选中由字色和行尾勾标明。键盘焦点跟随应用名，避开贴边的时间和时长。 */
+.reviewHit:focus-visible { outline:none; }
+.reviewHit:focus-visible .reviewText b {
+  text-decoration:underline 2px var(--accent);
+  text-underline-offset:.16em;
+  text-decoration-skip-ink:none;
 }
-.reviewStep {
-  width: min(100%, 17.5rem);
-  justify-content: space-between;
-  white-space: nowrap;
-  color: var(--muted);
-  font-size: min(var(--small), 5cqi);
-  gap: 0.25rem;
+.reviewDate {
+  justify-content:space-between; color:var(--muted);
+  gap:.25rem; padding:.42rem 0; position:relative;
+  font-size:var(--caption); flex-wrap:wrap;
 }
-.reviewStep span { text-align: center; font-size: 0.9em; font-variant-numeric: tabular-nums; }
-.reviewStep button {
-  display: inline-flex; gap: 0.2em;
-  align-items: center; justify-content: center;
-  min-height: 2.25rem;
-  padding-inline: 0.52em;
-  border: 1px solid var(--line);
-  color: var(--accent);
-  font-weight: 550;
+.reviewDate button { color:var(--ink); font-size:var(--small); font-weight:600; }
+.hitStrip { position:absolute; inset:auto auto 0 0; height:2px; background:var(--line); }
+.hitGroup + .hitGroup { margin-top:.8rem; }
+.reviewHit {
+  display:grid; align-items:center;
+  grid-template-columns:9.25em auto minmax(0,1fr) auto 1.1em;
+  grid-template-areas:"time icon app amount mark";
+  width:100%; gap:.2rem .62rem;
+  min-height:clamp(2.72rem,6.35vh,3.62rem);
+  padding:.5rem .27rem .5rem 0;
+  font-size:var(--small); border-radius:0;
+  --icon:1.58rem;
 }
-.reviewStep button:disabled { opacity: 0.55; }
-.reviewStep svg { width: 0.95em; height: 0.95em; }
-.reviewStep [data-step='prev'] svg { transform: rotate(180deg); }
-#reviewResults .reviewStep button:hover:not(:disabled) {
-  background: var(--hover);
-  border-color: var(--accent);
+.reviewHit time { grid-area:time; font-size:.94em; }
+.reviewHit .icon { grid-area:icon; }
+.reviewHit .reviewText { grid-area:app; display:grid; gap:.1rem; }
+.reviewHit strong { grid-area:amount; text-align:right; overflow-wrap:anywhere; }
+.reviewHit i { grid-area:mark; font-style:normal; font-weight:700; text-align:right; visibility:hidden; }
+.reviewHit b,.reviewTitle { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.reviewHit b,.neighbor b { font-weight:500; }
+.reviewHit strong { font-weight:600; }
+.reviewHit[aria-pressed=true] { color:var(--accent); }
+.reviewHit[aria-pressed=true] :is(time,b,strong) { font-weight:650; }
+.reviewHit[aria-pressed=true] i { visibility:visible; }
+.reviewTitle { font-size:var(--caption); color:var(--muted); }
+.reviewHit .icon, .neighbor .icon { font-size:.87rem; }
+
+/* 当前应用和原始段共用同一读数，匹配导航与当天的实际相邻段分开。 */
+#reviewInfo { display:flex; min-width:0; container:review-info / inline-size; }
+.reviewPaper {
+  flex:auto; display:flex; flex-direction:column; justify-content:space-between;
+  gap:clamp(.36rem,.95vh,.9rem);
+  padding:clamp(.92rem,2.55vh,1.85rem) var(--review-pad);
 }
-@container review-info (max-width: 36rem) {
-  .reviewFocus, .reviewStep { flex-basis: 100%; }
-}
-.reviewDate { padding: 0.75rem 0; color: var(--muted); font-size: var(--caption); }
-.reviewDate button { color: var(--ink); font-size: var(--small); font-weight: 600; }
+.reviewHeading { flex-wrap:wrap; color:var(--muted); font-size:var(--small); gap:.4rem .9rem; }
+.reviewHeading .link { margin-left:auto; padding:0; }
+.reviewPart { color:var(--accent); font-weight:600; }
+.reviewStep { gap:.18rem; font-size:var(--caption); }
+.reviewStep button { flex:none; display:grid; width:1.85rem; height:1.85rem; place-items:center; }
+.reviewStep svg { height:1.15em; width:1.15em; }
+.reviewStep [data-step=prev] svg { transform:rotate(180deg); }
 .reviewSelection {
-  font-size: 1.08rem; font-weight: 600;
-  --icon: 1.6rem;
-  gap: 0.6rem;
+  --icon:2.25rem; font-size:clamp(1.15rem,4.2cqi,1.6rem); font-weight:650;
+  gap:.4rem .7rem;
 }
-.reviewSelection strong {
-  white-space: nowrap;
-  flex-shrink: 0;
-  font-variant-numeric: tabular-nums;
-  margin-right: 0.2rem;
-  font-size: clamp(1.55rem, 2.35vw, 2.2rem); font-weight: 600;
-  letter-spacing: -0.035em;
-  color: var(--accent);
+.reviewSelection strong { flex:none; order:2; margin-left:auto; font-size:var(--small); font-weight:500; color:var(--muted); white-space:nowrap; }
+.reviewSelection .icon { font-size:1.28rem; }
+@container review-info (min-width:31rem) {
+  .reviewSelection strong::before { content:'游标'; font-size:var(--caption); margin-right:.45em; }
+  .orbitReview .reviewSelection strong::before { content:none; }
 }
-.reviewIdle { line-height: var(--icon); }
-.reviewMemo, .reviewEmpty p {
-  margin: 0.5rem 0;
-  font-size: var(--small);
-  color: var(--muted);
-  overflow-wrap: anywhere;
-}
-.reviewAdjacent { display: grid; align-content: start; }
-.reviewSegment {
-  min-height: 3rem;
-  display: flex; align-items: center;
-  justify-content: space-between; gap: 0.45rem;
-  border-radius: 0; border-bottom: 1px solid var(--line);
-}
-.reviewSegment time { font-variant-numeric: tabular-nums; }
-.reviewSegment strong { color: var(--accent); font-size: var(--small); font-weight: 600; }
-.reviewSegment:hover:not(:disabled), .rvMemo button:hover:not(:disabled) { background: none; }
-.neighbors { display: grid; grid-template-rows: 1fr 1fr; }
-.reviewGap, .neighborLimit { font-size: var(--caption); color: var(--muted); overflow-wrap: anywhere; }
-.reviewGap { padding-top: 0.5rem; }
-.neighborLimit { display: flex; align-items: center; min-height: 3.9rem; }
-.neighbors > :first-child { border-bottom: 1px solid var(--line); }
-.reviewHit, .neighbor {
-  --icon: 1.55rem;
-  display: grid; align-items: center;
-  width: 100%;
-  gap: 0.2rem 0.7rem;
-  font-size: var(--small);
-  padding: 0.7rem 0;
-  border-radius: 0;
-  overflow-wrap: anywhere;
-}
-.reviewHit b, .reviewHit strong, .neighbor b { font-weight: 550; }
-.reviewText { display: grid; gap: 0.15rem; }
-.reviewText b, .reviewTitle { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
-.reviewHit small, .neighbor small, .neighbor time { font-size: var(--caption); color: var(--muted); }
-.reviewHit small:not(.reviewTitle) { line-height: 1.4; }
-.neighbor { grid-template-columns: auto minmax(0, 1fr) auto; }
-.neighborMeta { display: grid; gap: 0.2rem; }
-.neighborMeta > span { display: flex; gap: 0.6rem; align-items: center; }
-.neighbor small { white-space: nowrap; flex-shrink: 0; }
-.reviewHit[aria-pressed='true'] b { color: var(--accent); font-weight: 700; }
-#reviewResults :is(.reviewHit, .neighbor, .reviewDate button):hover:not(:disabled) {
-  color: var(--accent); background: transparent;
-}
-.reviewSegment:hover:not(:disabled),
-.rvMemo button:hover:not(:disabled),
-#reviewResults :is(.reviewHit, .neighbor):hover:not(:disabled) b {
-  text-decoration: underline; text-underline-offset: 0.22rem;
-}
-#reviewMatches button:focus-visible { outline-offset: -2px; }
+.reviewTiming { justify-content:space-between; flex-wrap:wrap; gap:.3rem; }
+.reviewTiming .big { --figure:clamp(1.25rem,4.5cqi,1.95rem); --unit:var(--small); color:var(--accent); }
+.reviewSegment { font-size:clamp(1.05rem,4.55cqi,2.05rem); font-weight:600; letter-spacing:-.033em; }
+.reviewShare { display:flex; align-items:center; flex-wrap:wrap; gap:.38rem .7rem; color:var(--muted); font-size:var(--small); }
+.reviewShare div { width:100%; height:.3rem; background:var(--soft); border-radius:1rem; }
+.reviewShare i { display:block; height:100%; background:var(--bar); border-radius:inherit; }
+.reviewShare span:last-child { margin-left:auto; }
+.reviewAdjacent { min-height:5.93rem; padding-top:clamp(.56rem,1.8vh,1.32rem); border-top:1px solid var(--line); }
+.neighbors { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.7rem 1rem; }
+.neighbors > * { display:grid; gap:.3rem; align-content:start; font-size:var(--small); }
+.neighbor > span { --icon:1.39rem; gap:.42rem; }
+.neighbor time,.neighbor small,.neighborLimit small,.reviewGap { font-size:var(--caption); color:var(--muted); }
+.neighbor time { flex:none; margin-left:auto; }
+.neighborLimit { color:var(--muted); }
+.neighborLimit small { margin-bottom:.1rem; }
+.reviewGaps { display:flex; flex-wrap:wrap; gap:.1rem .6rem; justify-content:space-between; margin-top:.3rem; }
 
-/* 潮汐：在左侧探查时刻，右侧列表从同一高度开始，换行不推走定位带。 */
-:is([data-view='a'], [data-view='c']) #reviewQuery,
-[data-view='c'] .reviewChip,
-.waveDetail .reviewStep button,
-.orbitReview .reviewStep button {
-  border-radius: 2rem;
-}
-.waveReview {
-  grid-template-columns: minmax(0, 47%) minmax(0, 1fr);
-  gap: clamp(1rem, 2.5vw, 2.25rem);
-}
-.waveReview #reviewInfo {
-  padding: clamp(0.65rem, 1.5vh, 1.25rem) clamp(0.9rem, 1.7vw, 1.6rem);
-  background: var(--bg); border-radius: 1.35rem;
-}
-.waveDetail .reviewHeading { row-gap: 0.25rem; }
-.waveDetail .reviewStep { width: 15rem; }
-.waveDetail .reviewSegment { min-height: 2.5rem; }
-.waveDetail .neighbor { padding: 0.55rem 0; }
-.waveDetail .neighborLimit { min-height: 3.35rem; }
-.waveDetail .reviewGap { padding-top: 0.22rem; }
-.waveDetail .reviewMemo { margin: 0.25rem 0; }
-.waveReview .reviewCount { padding-block: 0.4rem 0.6rem; }
-.waveReview #reviewMatches { container: review-list / inline-size; }
-.waveReview .reviewCount,
-.waveReview .reviewDate,
-.waveReview .reviewHit,
-.folioReview .reviewHit,
-.orbitReview .reviewCount {
-  border-bottom: 1px solid var(--line);
-}
-.waveReview .reviewHit {
-  grid-template-columns: auto auto minmax(5rem, 1fr) minmax(12%, 0.8fr) auto; gap: 0.85rem;
-}
-.waveReview .reviewHit time { white-space: nowrap; }
-.sunIndex .reviewHit strong, .waveReview .reviewHit strong { text-align: right; }
-.waveMeter { height: 0.5rem; border-radius: 1rem; background: var(--line); }
-.waveMeter i {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: color-mix(in srgb, var(--accent) 48%, var(--bg));
-}
-.waveReview [aria-pressed='true'] .waveMeter i { background: var(--accent); }
-.waveReview [aria-pressed='true'] time { color: var(--accent); font-weight: 650; }
-
-/* 手札：左页是按日编排的目录，右页是章签与摘录。 */
-[data-view='b'] #reviewBar { padding: 0.25rem 0; border-block: 3px double var(--line); }
-[data-view='b'] #reviewQuery { border: 0; background: transparent; font-family: var(--serif); }
-.folioReview {
-  --review-space: max(19rem, calc(var(--stage-space, 100dvh - 13rem) - var(--control) - 2.4rem));
-  grid-template-columns: minmax(19rem, 39%) minmax(0, 1fr);
-  font-family: Cambria, var(--serif);
-  gap: clamp(1.5rem, 4vw, 5rem);
-}
-.folioReview > div { padding-right: 1.5rem; border-right: 1px solid var(--line); }
-.folioReview .reviewCount { letter-spacing: 0.04em; border-bottom: 3px double var(--line); }
-.folioReview .reviewDate { margin-top: 0.25rem; border-bottom: 1px solid var(--muted); }
-.folioReview .reviewDate button { font-size: 1.1rem; }
+/* 横向铺开手札。纸面保留直书签，编号与记录文字始终水平。 */
+.folioReview { border-top:3px double var(--line); padding-top:var(--review-gap); column-gap:0; }
+.folioReview .reviewIndex { padding:0 var(--review-pad) 0 .55rem; border-right:1px solid var(--line); }
+.folioReview .reviewCount h3,.folioReview .reviewSelection .name { font-family:Cambria,var(--serif); }
+.folioReview .reviewCount h3 { font-size:1.32rem; }
 .folioReview .reviewHit {
-  grid-template-columns: 2.4rem minmax(0, 1fr) auto;
-  padding: 0.6rem 0.3rem;
-  font-size: 1rem;
+  grid-template-columns:1.6em 9.25em auto minmax(0,1fr) auto 1.1em;
+  grid-template-areas:"number time icon app amount mark";
+  border-bottom:1px solid var(--line);
+  min-height:clamp(3.3rem,7.65vh,4.2rem);
 }
-.folioNumber {
-  font-variant-numeric: oldstyle-nums;
-  color: var(--muted);
-  padding: 0.1rem 0;
-  text-align: center;
-}
-.folioReview .reviewHit[aria-pressed='true'] .folioNumber {
-  color: var(--accent);
-  outline: 3px double; outline-offset: -1px;
-  transform: rotate(-6deg);
-}
-.folioReview .reviewHeading h3 { font-size: 1.15rem; }
-.folioReview .reviewSelection strong { font-weight: 400; }
-.folioReview .reviewStep button { border: none; border-radius: 0; padding-inline: 0; }
-.folioReview .neighbor { padding-block: 0.85rem; font-size: 1rem; }
-.folioReview .neighbors > :first-child { border-bottom-style: dashed; }
-.folioReview .reviewText b, .folioReview .neighbor .name { font-family: var(--serif); }
+.folioNumber { grid-area:number; font-family:Cambria,var(--serif); font-size:var(--caption); }
+.folioReview .reviewPaper { position:relative; padding:2.14rem 1rem 1rem clamp(1.2rem,6cqi,3rem); }
+.folioReview .reviewHeading { padding-right:3.5rem; }
+.folioReview .reviewSelection { font-size:clamp(1.4rem,5.35cqi,2.12rem); }
+.folioReview .reviewSegment { font-size:clamp(1.15rem,5.15cqi,2.48rem); }
+.folioReview .reviewShare div { height:.2rem; }
+.folioReview .reviewTiming .big { --figure:clamp(1.6rem,5.75cqi,2.45rem); }
+.folioReview .reviewAdjacent { padding-top:1.55rem; }
 
-/* 星轨：中央钟面，前后相邻记录和命中节点分列两侧。 */
-.orbitReview { grid-template-columns: minmax(0, 1fr) minmax(19rem, 29%); gap: clamp(1rem, 3vw, 3.5rem); }
-.orbitReview .reviewHeading { border-bottom: 1px solid var(--line); padding-bottom: 0.65rem; }
-.orbitDetail { display: grid; align-items: center; grid-template-columns: minmax(0, 1fr); }
-.orbitDetail .reviewSegment { flex-wrap: wrap; gap: 0; }
-.orbitDetail .reviewSegment strong { line-height: 1.55; }
-@container review-info (width > 31rem) {
-  .orbitDetail { gap: 1.5rem; grid-template-columns: minmax(16rem, 1fr) minmax(0, 1.2fr); }
-  .orbitDetail > .rvFigure { grid-area: 1 / 2; }
-  .orbitDetail .reviewSegment { flex-direction: column; padding-bottom: 1.35rem; align-items: flex-start; }
-  .orbitDetail .reviewSegment strong { font-size: clamp(1.5rem, 2vw, 2.15rem); }
+/* 星轨左盘右列表，底部横向读数。 */
+.orbitReview { grid-template-rows:minmax(18rem,1fr) auto; }
+.orbitReview #reviewInfo { grid-column:1/-1; }
+.orbitReview .reviewPaper {
+  display:grid; grid-template-columns:minmax(0,1fr) auto minmax(15rem,.95fr);
+  align-items:center; gap:.65rem 2.6vw; padding-block:1rem;
+  grid-template-areas:"choice time share" "head adjacent adjacent";
 }
-.orbitDetail .neighbor { padding-block: 0.72rem; }
-.orbitReview .reviewCount { min-height: 2.8rem; }
-.orbitReview .reviewDate { padding-block: 0.85rem; }
-.orbitReview .reviewHit { grid-template-columns: 1.2rem auto minmax(0, 1fr) auto; padding: 0.8rem 0.3rem; }
-.orbitReview .reviewHit i {
-  display: block;
-  width: 0.58rem; height: 0.58rem;
-  border-radius: 50%;
-  background: var(--line);
-  margin: auto;
-}
-.orbitReview .hitItems {
-  background: linear-gradient(var(--line), var(--line)) 0.9rem center / 1px 100% no-repeat;
-}
-.orbitReview .reviewHit[aria-pressed='true'] i {
-  background: var(--accent);
-  outline: 1px solid var(--accent); outline-offset: 3px;
-}
+.orbitReview .reviewHeading { grid-area:head; }
+.orbitReview .reviewPaper .reviewSelection { grid-area:choice; font-size:1.22rem; }
+.orbitReview .reviewTiming { grid-area:time; gap:1.1rem; }
+.orbitReview .reviewSegment { font-size:1.3rem; }
+.orbitReview .reviewTiming .big { --figure:1.52rem; }
+.orbitReview .reviewShare { grid-area:share; font-size:var(--caption); }
+.orbitReview .reviewAdjacent { grid-area:adjacent; border:0; min-height:3rem; padding-top:0; }
+.orbitReview .reviewPaper { min-height:8.5rem; }
+.orbitReview .neighbors > * { display:flex; align-items:center; gap:.42rem; }
+.orbitReview .neighbor > span { flex:1; }
+.orbitReview .reviewMemo { grid-column:1/-1; }
+.reviewGrid:not(:has(> .rvFigure)):not(:has(.reviewIndex)) { grid-template-rows:1fr; }
+.orbitReview:not(:has(> .rvFigure)) .reviewIndex { grid-column:1/-1; }
 
-/* 日轮：先比较匹配片段，再对照全天、小时与相邻记录。 */
-.sunReview { gap: clamp(0.55rem, 1.5vh, 1.25rem); }
-@media (width > 53rem) {
-  /* 选中项两边可能有 0–2 个空档。预留同一块区域，以免上下一条按钮随内容上下移动。 */
-  .sunReview:has(.reviewSelection):not(.reviewNoResults) {
-    min-height: min(var(--review-space), 44rem);
-    grid-template-rows: auto 1fr;
+@container review-list (max-width:27rem) {
+  .reviewHit { grid-template-columns:auto minmax(0,1fr) auto 1em; grid-template-areas:"icon app amount mark" "icon time amount mark"; gap:.08rem .45rem; }
+  .folioReview .reviewHit { grid-template-columns:1.8rem auto minmax(0,1fr) auto 1em; grid-template-areas:"number icon app amount mark" "number icon time amount mark"; }
+  .reviewHit time { font-size:var(--caption); color:var(--muted); }
+  .reviewHit[aria-pressed=true] time { color:inherit; }
+  .reviewHit strong { max-width:6em; }
+}
+@container review-list (max-width:19rem) {
+  .reviewHit { grid-template-columns:auto minmax(0,1fr) 1em; grid-template-areas:"icon app mark" "icon time mark" "icon amount mark"; }
+  .folioReview .reviewHit { grid-template-columns:1.55rem auto minmax(0,1fr) 1em; grid-template-areas:"number icon app mark" "number icon time mark" "number icon amount mark"; }
+  .reviewHit strong { text-align:left; max-width:none; }
+}
+@container review-info (max-width:28rem) {
+  .reviewSelection { flex-wrap:wrap; }
+  .reviewSelection .name { flex:1; }
+  .neighbor > span { flex-wrap:wrap; }
+  .neighbor time { margin-left:0; }
+  .reviewHeading { gap:.2rem .6rem; }
+}
+@container review-info (max-width:20rem) {
+  .neighbors { grid-template-columns:1fr; }
+  .reviewStep { order:3; flex-basis:100%; }
+  .reviewShare span:last-child { margin-left:0; }
+}
+@container review-info (max-width:56rem) {
+  .orbitReview .reviewPaper {
+    grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);
+    grid-template-areas:"choice time" "head share" "adjacent adjacent";
   }
+  .orbitReview .neighbors > * { display:grid; }
 }
-.sunIndex {
-  display: grid; grid-template-columns: minmax(13rem, 23%) minmax(0, 1fr);
-  align-items: center; gap: clamp(1rem, 3vw, 3.5rem);
+@media (max-height:780px), (max-width:70rem) {
+  .page > #explore:has(#reviewBar) { --review-gap:.72rem; --review-pad:clamp(.8rem,1.48vw,1.32rem); }
+  .reviewIndex,.reviewPaper { padding-block:.78rem; }
+  .reviewPaper { gap:.42rem; }
+  .reviewAdjacent { min-height:5.1rem; padding-top:.62rem; }
+  .page > #explore:has(#reviewBar) { padding-block:.22rem .87rem; }
+  .reviewCount h3 { font-size:1.1rem; }
+  .reviewSelection { --icon:1.9rem; }
+  .reviewHit { min-height:2.8rem; }
+  .orbitReview .reviewPaper { padding-block:.72rem; }
 }
-.sunIndex .reviewCount { display: grid; align-content: center; gap: 0.48rem; }
-.sunIndex .reviewHome { margin-left: 0; justify-self: start; }
-.sunIndex .big {
-  color: var(--ink);
-  --figure: clamp(2.25rem, 4vw, 3.65rem);
-  --unit: calc(var(--figure) * 0.38);
+@media (max-width:61rem) {
+  #reviewMeta { gap:.3rem .8rem; }
+  .reviewDays { padding-left:.5rem; gap:.17rem; }
+  .reviewDays button { width:1.65rem; }
 }
-.sunIndex #reviewMatches { container: hit-list / inline-size; }
-@media (width > 53rem) {
-  /* 结果位于时轴上方时，为筛选前后共用一块滚动区域。 */
-  .sunIndex #reviewMatches {
-    --list-height: clamp(10rem, calc(var(--review-space) - 20rem), 24rem);
-    max-height: var(--list-height);
-  }
-  .sunReview:has(.reviewSelection) #reviewMatches {
-    height: var(--list-height);
-    align-content: safe center;
-  }
+@media (max-width:53rem) {
+  .reviewGrid,.reviewGrid:has(> .rvFigure) { grid-template-columns:minmax(0,1fr); grid-template-rows:auto; }
+  .reviewGrid #reviewInfo { order:1; }
+  .reviewGrid .reviewIndex { order:2; min-height:clamp(16rem,46vh,30rem); }
+  .folioReview .reviewIndex { border:0; border-top:1px solid var(--line); padding:.75rem .4rem; }
+  .folioReview .reviewPaper { padding-inline:.5rem; padding-top:1.1rem; }
+  .reviewIndex { min-height:16rem; }
+  #reviewMeta { margin-left:0; }
+  #reviewBar { gap:.42rem .75rem; }
+  .reviewDays { padding-left:0; border:0; }
+  .reviewChip { max-width:100%; }
 }
-.sunIndex .reviewDate { padding: 0.3rem 0 0.75rem; }
-.sunIndex .hitGroup + .hitGroup { margin-top: 1.25rem; }
-.sunIndex .hitItems {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
-  gap: 0 1.35rem;
+@media (max-width:39rem) {
+  .reviewSearch { width:100%; }
 }
-.sunIndex .reviewHit { grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.25rem 0.5rem; }
-.sunIndex .reviewHit i {
-  display: inline-block;
-  visibility: hidden;
-  color: var(--accent);
-  font-style: normal;
-  margin-left: 0.45rem;
+@container review-info (max-width:38rem) {
+  .orbitReview .reviewPaper { display:flex; align-items:stretch; }
 }
-.sunIndex .reviewHit[aria-pressed='true'] i { visibility: visible; }
-.sunIndex .hitTiles { display: flex; gap: 0.55rem; }
-.sunIndex .hitTiles .reviewHit { flex: var(--weight) 1 0%; padding: 0 0 0.5rem; }
-.sunIndex .hitTiles .reviewHit strong { font-size: 1rem; padding-right: 0.65rem; }
-.hitTiles .hitBand {
-  grid-column: 1/-1;
-  height: clamp(3rem, 7.8vh, 5.3rem);
-  background-color: color-mix(in srgb, var(--tone) 36%, var(--bg)); color: var(--ink);
-  position: relative;
-  overflow: hidden;
-  border-radius: 0.8rem;
-  margin-bottom: 0.55rem;
-  font-size: 1.5rem; font-weight: 650;
-  letter-spacing: -0.04em;
-  display: flex; align-items: center;
-  text-indent: 1rem;
-}
-.hitTiles .hitBand[data-tone='0'] {
-  background-color: color-mix(in srgb, var(--tone) 91%, #031020); color: white;
-}
-[data-theme='dark'] .hitTiles .hitBand {
-  background-color: color-mix(in srgb, var(--tone) 36%, #031020); color: white;
-}
-.sunDays .hitGroup {
-  display: grid; grid-template-columns: 8rem minmax(0, 1fr) minmax(16rem, 1fr);
-  align-items: center; gap: 1.4rem;
-}
-.sunDays .hitGroup + .hitGroup { margin: 0; border-top: 1px solid var(--line); }
-.sunDays .hitGroup .reviewDate { display: grid; gap: 0.2rem; padding: 0.75rem 0; }
-.sunDays .hitGroup .hitStrip { margin: 0; }
-@container hit-list (width > 40rem) {
-  .sunDays .hitGroup:has(.reviewHit:nth-child(4)) :is(.reviewDate, .hitStrip) {
-    position: sticky;
-    align-self: start;
-    top: 0;
-  }
-  .sunDays .hitGroup:has(.reviewHit:nth-child(4)) .hitStrip { top: 1.25rem; }
-}
-.sunDays .hitGroup .hitItems { gap: 0; }
-.hitStrip {
-  display: flex;
-  border-radius: 0.45rem;
-  overflow: hidden;
-  height: 1.55rem;
-  gap: min(2px, 0.35%);
-  margin-bottom: 0.3rem;
-}
-#reviewMatches .hitStrip button { border-radius: 0; background: var(--tone); }
-#reviewMatches .hitStrip button:hover { filter: brightness(1.1); }
-.sunReview #reviewInfo { border-top: 1px solid var(--line); padding-top: 0.55rem; }
-.sunDetail {
-  display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(19rem, 1fr);
-  gap: clamp(1.5rem, 5vw, 6rem);
-}
-.sunDetail .neighbor { padding-block: 0.58rem; }
-.sunReview .reviewSelection strong { color: var(--ink); }
-.reviewGrid.reviewNoResults { grid-template-columns: minmax(0, 1fr); }
-.reviewEmpty { padding-block: 1.2rem; text-align: center; }
-
-@container hit-list (max-width: 64rem) {
-  .sunIndex .hitTiles:has(> :nth-child(3)) {
-    display: grid; grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
-  }
-  .sunIndex .hitTiles:has(> :nth-child(3)) .hitBand { width: calc(var(--weight) * 100%); height: 0.65rem; }
-  .hitTiles:has(> :nth-child(3)) .hitBand span { display: none; }
-}
-@container hit-list (max-width: 40rem) {
-  .sunDays .hitGroup { grid-template-columns: minmax(0, 1fr); gap: 0.2rem; }
-  .sunDays .hitGroup .reviewDate { display: flex; padding: 0.55rem 0; }
-  .sunDays .hitGroup .hitStrip { height: 0.6rem; }
-  .sunIndex .hitTiles { display: grid; grid-template-columns: minmax(0, 1fr); }
-  .sunIndex .hitTiles .hitBand { width: calc(var(--weight) * 100%); height: 0.55rem; margin: 0.3rem 0; }
-  .hitTiles .hitBand span { display: none; }
-}
-@media (max-width: 53rem) {
-  .waveReview, .folioReview, .orbitReview, .sunDetail { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
-  .sunIndex { display: contents; }
-  .reviewIndex { max-height: clamp(14rem, 45vh, 30rem); }
-  .waveReview .reviewHit { gap: 0.5rem; }
-  .folioReview > div { padding: 0; border: 0; }
-  .folioReview #reviewInfo, .orbitReview #reviewInfo { grid-row: 1; }
-  .sunIndex .reviewCount { display: flex; gap: 0.65rem; }
-  .sunReview #reviewInfo { grid-row: 2; }
-  .sunIndex .big { --figure: 2rem; }
-  .sunDetail .rvFigure { margin-bottom: 0; }
-}
-@media (max-width: 39rem) {
-  #reviewBar { gap: 0.5rem; }
-  .reviewSearch { flex-basis: 100%; }
-  .reviewChip { max-width: 100%; }
-}
-@media (max-height: 780px), (max-width: 70rem) {
-  .waveDetail .reviewSegment { min-height: 2.1rem; }
-  .waveDetail .neighbor { padding-block: 0.35rem; }
-  .waveDetail .neighborLimit { min-height: 3rem; }
-  .waveDetail .reviewGap, .folioReview .reviewGap { padding-top: 0.14rem; }
-  .folioReview .neighbor { padding-block: 0.52rem; }
-  .folioReview .neighborLimit { min-height: 3.2rem; }
-}
-@container review-list (max-width: 36rem) {
-  .waveReview .reviewHit { grid-template-columns: auto minmax(0, 1fr) minmax(5rem, auto); }
-  .waveReview .reviewHit time { grid-area: 2 / 2; }
-  .waveReview .reviewHit .icon { grid-row: 1/3; }
-  .waveReview .waveMeter { grid-area: 2 / 3; height: 0.3rem; }
-  .waveReview .reviewHit { row-gap: 0.15rem; padding-block: 0.55rem; }
-  .waveReview .reviewHit time { color: var(--muted); font-size: var(--caption); }
-}
-@container review-info (min-width: 32rem) {
-  .waveDetail .reviewFocus { flex-basis: 0; }
-  .waveDetail .reviewStep { flex-basis: 15rem; }
-}
-@container review-info (max-width: 18rem) {
-  .reviewSelection { gap: 0.25rem 0.6rem; flex-wrap: wrap; }
-  .reviewSelection strong { flex-basis: 100%; }
-  .neighbor { column-gap: 0.45rem; }
-  .neighborMeta > span { gap: 0.35rem; }
-  .neighborMeta .name { white-space: normal; }
-}
-@media (forced-colors: active) {
-  #reviewPrivate { appearance: auto; }
+@media (forced-colors:active) {
+  #reviewPrivate { appearance:auto; }
+  .reviewHit:focus-visible .reviewText b { text-decoration-color:Highlight; }
 }

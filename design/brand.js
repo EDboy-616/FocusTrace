@@ -145,7 +145,7 @@ window.focusBrand = (() => {
     }, true);
   }
 
-  let lastView = root.dataset.view, lastPage = root.dataset.page;
+  let lastView = root.dataset.view;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   function quiet() {
     if (active()) return;
@@ -159,17 +159,13 @@ window.focusBrand = (() => {
   reduced.addEventListener('change',quiet);
   new MutationObserver(() => {
     quiet();
-    if (lastPage !== root.dataset.page) {
-      if (lastPage) stroke(symbol,'page');
-      lastPage = root.dataset.page;
-    }
     if (lastView !== root.dataset.view) {
       const first = lastView === undefined;
       lastView = root.dataset.view;
       if (first) return;
       stroke(symbol, lastView);
     }
-  }).observe(root, { attributes: true, attributeFilter: ['data-view', 'data-motion', 'data-page'] });
+  }).observe(root, { attributes: true, attributeFilter: ['data-view', 'data-motion'] });
 
   // 手动同步：点击设置面板里的按钮后，图标随真实同步旋转、回执，并重播标题栏里的书写动效。
   // 只响应按钮操作，自动同步、后台同步和唤醒补查保持安静。

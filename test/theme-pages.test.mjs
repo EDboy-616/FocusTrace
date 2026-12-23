@@ -124,41 +124,39 @@ test('切页使用有限动效，后台同步、连续微调和减少动态效�
   }
 });
 
-test('日轮长短色块都从圆点错峰展开，文字原位显现，换时段或静默刷新不重播', () => {
+test('日轮刻度与色面错峰入场，不遮读数，换时段或静默刷新不重播', () => {
   const run = preview();
   run(`
     class Element { animate() {} }
-    const surfaces = [], labels = [];
-    const sizes = Array.from({length: 9}, (_, i) => i % 2 ? [200, 84] : [130, 352]);
+    const surfaces = [], wheels = [], labels = [];
+    const capture = list => Array.from({ length:9 }, () => ({
+      animate(frames, timing) { list.push({frames,timing}); }
+    }));
     const panel = {
       querySelector: () => null,
       querySelectorAll(selector) {
-        if (selector === '.sunMap .sunSurface') return sizes.map(([clientWidth, clientHeight]) => ({
-          clientWidth, clientHeight, animate(frames, timing) { surfaces.push({frames, timing}) }
-        }));
-        if (selector === '.sunMap .sunContent') return sizes.map(() => ({
-          animate(frames, timing) { labels.push({frames, timing}) }
-        }));
+        if (selector === '.sunMap .sunSurface') return capture(surfaces);
+        if (selector === '.sunMap .sunWheel') return capture(wheels);
+        if (selector === '.sunMap .sunContent') return capture(labels);
         return [];
       },
     };
     dayMotion.screen(panel, 'view', 'd');
   `);
-  const { surfaces, labels, sizes } = run('({surfaces, labels, sizes})');
-  assert.equal(surfaces.length, sizes.length);
-  assert.equal(labels.length, sizes.length);
+  const { surfaces, wheels, labels } = run('({surfaces,wheels,labels})');
+  assert.equal(surfaces.length, 9);
+  assert.equal(wheels.length, 9);
+  assert.equal(labels.length, 0);
   for (const [i, { frames, timing }] of surfaces.entries()) {
-    const [x, y] = frames[0].scale.split(' ').map(Number);
-    assert.ok(Math.abs(x * sizes[i][0] - y * sizes[i][1]) < 0.01);
-    assert.equal(frames[0].borderRadius, '50%');
-    assert.equal(frames.at(-1).scale, '1 1');
+    assert.deepEqual(Object.keys(frames), ['opacity']);
+    assert.deepEqual([...wheels[i].frames.transform], ['rotate(-12deg)','rotate(0deg)']);
     assert.ok(!i || timing.delay > surfaces[i - 1].timing.delay);
-    assert.ok(timing.delay + timing.duration <= 800);
-    assert.deepEqual(Object.keys(labels[i].frames), ['opacity']);
-    assert.ok(labels[i].timing.delay > timing.delay + timing.duration / 2);
+    assert.ok(timing.delay + timing.duration <= 460);
+    assert.ok(wheels[i].timing.delay + wheels[i].timing.duration <= 460);
   }
   run("for (const reason of ['load','part','silent']) dayMotion.screen(panel, reason, 'd')");
-  assert.equal(surfaces.length, sizes.length);
+  assert.equal(surfaces.length, 9);
+  assert.equal(wheels.length, 9);
 });
 
 test('图标刷新等到当前动画及中途换入的动画完成，忽略滚动与已取消的动画', async () => {
@@ -231,8 +229,8 @@ test('前后换日方向相反，周期和时段只更新局部内容，控件�
   const targets = {
     a: ['.tideWater', '.rcSeaPlot > svg', '.rcWater > svg', '.rvWave > svg'],
     b: ['.bookEntry', '.trLine', '.apRecord', '.reviewHit'],
-    c: ['.orbitInner', '.rcFace .rcDial > g', '.rcFace .rcDial > g', '.rvClock > g:first-of-type'],
-    d: ['.sunArt', '.trSegments', '.apMeasure i', '.rvDay svg'],
+    c: ['.orbitInner', '.rcDial > .rcTracks', '.rcDial > .rcTracks', '.rvClock .rvAllArc'],
+    d: ['.sunArt', '.trSegments', '.apDailyBar i', '.rvDay svg'],
   };
   for (const [theme, selectors] of Object.entries(targets)) {
     for (const direction of ['backward', 'forward']) {
@@ -269,45 +267,31 @@ test('连续改时段只执行最后一次重绘，回看、减少动态效果�
   const run = preview();
   run(`
     class Element { animate() {} }
-    const steps = [], draws = [];
-    document.startViewTransition = (paint) => {
-      const step = {paint, skipTransition() {this.skipped = true; this.cancel()}};
-      step.ready = new Promise((resolve, reject) => {step.cancel = reject; step.start = resolve});
-      step.finished = new Promise(resolve => step.finish = resolve);
-      steps.push(step);
-      return step;
-    };
+    const draws = [];
+    document.startViewTransition = () => { throw Error('不要为切时段截取旧内容'); };
     const update = (reason) => dayMotion.update(reason, () => draws.push(reason));
     const dataset = document.documentElement.dataset;
     dataset.page = 'trends';
     update('part');
     update('start');
-    steps[0].paint();
-    steps[1].paint();
-    steps[1].start();
-    steps[0].finish();
   `);
-  await run('steps[0].finished');
-  assert.equal(run('steps[0].skipped'), true);
-  assert.equal(run("'timeChange' in dataset"), true);
+  assert.deepEqual([...run('draws')], []);
+  await Promise.resolve();
   assert.deepEqual([...run('draws')], ['start']);
-  run("steps[1].finish()");
-  await run('steps[1].finished');
-  assert.equal(run("'timeChange' in dataset"), false);
   run(`
     update('end');
     update('silent');
-    steps[2].paint();
-    steps[2].finish();
     dataset.page = 'review';
     update('part');
     dataset.page = 'apps';
     dataset.motion = 'reduce';
     update('end');
+    dataset.motion = 'normal';
+    document.hidden = true;
+    update('start');
   `);
-  assert.deepEqual([...run('draws')], ['start', 'silent', 'part', 'end']);
-  assert.equal(run('steps.length'), 3);
-  assert.equal(run("'timeChange' in dataset"), false);
+  await Promise.resolve();
+  assert.deepEqual([...run('draws')], ['start', 'silent', 'part', 'end', 'start']);
 });
 
 test('潮汐回看连续试探后恢复最初记录的时刻、裁剪范围和应用', () => {
@@ -408,8 +392,13 @@ test('趋势区分单日合计、应用时长与使用天数，平行日期均�
     const orbit = render(page, 'c', 'week', date, 'msedge');
     assert.equal((orbit.match(/class="rcDial"/g) || []).length, 1);
     assert.equal((orbit.match(/data-mini data-day=/g) || []).length, 7);
-    assert.match(orbit, /外圈 · 使用天数/);
-    assert.match(orbit, /内圈 · 当天时段/);
+    if (page === 'trends') {
+      assert.equal((orbit.match(/data-ring-day=/g) || []).length, 7);
+      assert.match(orbit, /由内向外/);
+    } else {
+      assert.match(orbit, /外圈 · 全部应用/);
+      assert.match(orbit, /内圈 · 所选应用/);
+    }
     assert.match(orbit, /data-spot="2026-12-19" data-minute="624"/);
   }
 });

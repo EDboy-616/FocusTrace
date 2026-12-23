@@ -20,6 +20,7 @@ const reviewPage = (() => {
   const localToday = (state) => !sample && !privateSearch && !phrase.trim() && state.date === today();
   // 翻页或向上翻阅时停在原来的时刻。这里的临时位置不写入历史或全局筛选。
   let browsing, scrolledAway = false;
+  let lastView, switchAnchor;
   // 缩放只把正在查看的记录带回列表，保留主动翻页或滚离后的阅读位置。
   function onResize() {
     if (context && !browsing && !scrolledAway) alignSelection();
@@ -38,7 +39,7 @@ const reviewPage = (() => {
     seekOrigin = null;
     start = page;
     context.change({ focus });
-    if (active) $('#reviewInfo [data-seek="' + active + '"]')?.focus({ preventScroll: true });
+    if (active) $('#reviewResults [data-seek="' + active + '"]')?.focus({ preventScroll: true });
   }
   function seek(at, continuous = false) {
     const { state } = context;
@@ -68,6 +69,7 @@ const reviewPage = (() => {
       $('#reviewQuery').value = '';
       $('#reviewPrivate').checked = false;
       const results = $('#reviewResults');
+      $('#reviewMeta').innerHTML = '';
       results.onpointerdown = results.onclick = results.onkeydown = null;
       results.replaceChildren();
     }
@@ -188,42 +190,37 @@ const reviewPage = (() => {
     const show = (r, label) => {
       if (!r) {
         const edge = label === '前一条' ? '当天没有更早的记录' : '当天没有更晚的记录';
-        return '<span class="neighborLimit">' + edge + '</span>';
+        return `<span class="neighborLimit"><small>${label}</small>${edge}</span>`;
       }
       const outside = d.ranges.every(([s, e]) => r.e <= s || r.s >= e);
-      return `<button class="neighbor" data-review-at="${r.s}">
-        ${icon(r.key)}
-        <span class="neighborMeta"><span><small>${label}</small>
-        <b class="name">${appLabel(r)}</b></span>
-        <time>${stampTime(clock, r)}${outside ? ' · 范围外' : ''}</time></span>
-        <span>${exactDuration(r.e - r.s)}</span></button>`;
+      const hint = stampTime(clock, r) + ' · ' + exactDuration(r.e - r.s) + (outside ? ' · 范围外' : '');
+      return `<button class="neighbor" data-review-at="${r.s}" title="${appLabel(r)} · ${hint}">
+        <small>${label} · ${exactDuration(r.e - r.s)}${outside ? ' · 范围外' : ''}</small>
+        <span>${icon(r.key)}<b class="name">${appLabel(r)}</b><time>${clock.label(r.s, 'seconds')}</time></span></button>`;
     };
     const gap = (left, right) => {
       if (!left || !right || left.e >= right.s) return '';
-      const precision = right.s - left.e < 1 ? 'seconds' : undefined;
+      const precision = left.e % 1 || right.s % 1 ? 'seconds' : undefined;
       const span = clock.label(left.e, precision) + ' – ' + clock.label(right.s, precision);
-      return `<div class="reviewGap">${span}　无应用记录 · ${exactDuration(right.s - left.e)}</div>`;
+      return `<span class="reviewGap">${span}　无应用记录 · ${exactDuration(right.s - left.e)}</span>`;
     };
-    // 标题已给出光标时刻和应用。手札的章签单独展示原始区间，其余主题在邻接记录上方列出。
-    const segment = current && view !== 'b'
-      ? `<button class="reviewSegment" data-review-at="${current.s}" title="定位到记录起点">
-          <time>${stampTime(clock, current)}</time><strong>${exactDuration(current.e - current.s)}</strong></button>`
-      : '';
     const breaks = current ? gap(before, current) + gap(current, after) : gap(before, after);
-    return `${segment}<div class="neighbors">${show(before, '前一条')}${show(after, '后一条')}</div>${breaks}`;
+    return `<div class="reviewAdjacent"><div class="neighbors">${show(before, '前一条')}${show(after, '后一条')}</div>
+      ${breaks ? '<div class="reviewGaps">' + breaks + '</div>' : ''}</div>`;
   }
 
   function selection({ d, ranges, rows, offset }, flat, { at, index, row, focus, current }, tone) {
     const { state } = context;
     const here = state.period === 'day' ? '' : '<h3>' + dayLabel(d.date) + '</h3>';
-    const missing = (msg) => {
+    const missing = (msg, action) => {
       const jump = flat.length ? ' <button class="link" data-hit="0">查看首条匹配</button>' : '';
-      return '<div class="reviewEmpty" role="status">' + here + '<p>' + esc(msg) + jump + '</p></div>';
+      return { content: '<div class="reviewEmpty" role="status">' + here + '<p>' + esc(msg) + (action ?? jump) + '</p></div>' };
     };
     if (ranges && !ranges.length) return missing('当天不存在这个当地时刻');
     if (ranges && !ranges.some(([a, b]) => d.ranges.some(([s, e]) => a < e && b > s)))
-      return here + '<p>所查时刻在当前时段外。 <button class="link forward" data-part="0">查看全天</button></p>';
-    if (!flat.length && phrase.trim() && !ranges && !d.status)
+      return missing('所查时刻在当前时段外。', '<button class="link forward" data-part="0">查看全天</button>');
+    if (!rows.length && ranges && row && state.key && !focus) return missing('所查时刻未见所选应用');
+    if (!flat.length && (phrase.trim() || state.key) && !ranges && !d.status)
       return missing('当前范围内没有匹配记录');
     if (at == null || !d.original.length)
       return missing(d.status || (state.key ? '当天未见所选应用的匹配记录' : '当天没有匹配记录'));
@@ -233,35 +230,48 @@ const reviewPage = (() => {
       : '<span class="reviewIdle">此刻没有记录</span>';
     let extra = '';
     if (row && focus && focus.to > focus.from && focus.to - focus.from < row.e - row.s)
-      extra =
-        '这段时间内 ' + exactDuration(focus.to - focus.from) + '　·　原记录 ' + exactDuration(row.e - row.s);
+      extra = '这段时间内 ' + exactDuration(focus.to - focus.from) + '　·　原记录 ' + exactDuration(row.e - row.s);
     else if (current && elapsedMs(current.r) < elapsedMs(row))
-      extra =
-        '范围内 ' + exactDuration(current.r.e - current.r.s) + '　·　原记录 ' + exactDuration(row.e - row.s);
+      extra = '范围内 ' + exactDuration(current.r.e - current.r.s) + '　·　原记录 ' + exactDuration(row.e - row.s);
     else if (row && !current) extra = '相邻记录 · 不计入搜索结果';
     const idx = current?.idx ?? -1;
-    // 从非匹配的前后文或空白时段返回时，以当前时刻为界找最近的前后两条。
+    // 非匹配的前后文或空白时段按当前时刻回到最近匹配，保留跨日跳转。
     const next = idx >= 0 ? idx + 1 : rows.find((item) => item.r.s > at)?.idx ?? offset + rows.length;
     const prev = idx < 0 ? next - 1 : idx - 1;
     const arrow = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>';
     const nav = flat.length ? `<div class="reviewStep" role="group" aria-label="浏览匹配记录">
-      <button data-hit="${prev}" data-step="prev" aria-label="上一条匹配" ${prev < 0 ? 'disabled' : ''}>${arrow}上一条</button>
-      <span>${idx < 0 ? '—' : idx + 1} / ${flat.length}</span>
-      <button data-hit="${next}" data-step="next" aria-label="下一条匹配" ${next >= flat.length ? 'disabled' : ''}>下一条${arrow}</button>
+      <button data-hit="${prev}" data-step="prev" aria-label="上一条匹配" ${prev < 0 ? 'disabled' : ''}>${arrow}</button>
+      <span>${state.period === 'day' ? '' : '全期 '}${idx < 0 ? '—' : idx + 1} / ${flat.length}</span>
+      <button data-hit="${next}" data-step="next" aria-label="下一条匹配" ${next >= flat.length ? 'disabled' : ''}>${arrow}</button>
     </div>` : '';
     const readout = `<div class="reviewSelection"><strong>${d.clock.label(at, 'seconds')}</strong>${label}</div>`;
-    const heading = `<div class="reviewHeading"><div class="reviewFocus">${here}${readout}</div>${nav}</div>`;
-    const figure = reviewVisual({ view, day: d, at, row, colors: (key) => color(tone(key)) });
-    const adjacent = `<div class="reviewAdjacent">${neighbors(d, index, row)}
-      ${extra ? '<p class="reviewMemo">' + extra + '</p>' : ''}
-      ${current?.title ? '<p class="reviewMemo">' + esc(current.title) + '</p>' : ''}</div>`;
-    if (view === 'a') return `<div class="waveDetail">${heading}${figure}${adjacent}</div>`;
-    if (view === 'b') return heading + figure + adjacent;
-    return `${heading}<div class="${theme[view]}Detail">${figure}${adjacent}</div>`;
+    const figure = reviewVisual({ view, day: d, at, row, colors: tone });
+    const wall = d.clock.wallMinute(at);
+    const chapter = partNames[wall < 720 ? 1 : wall < 1080 ? 2 : 3];
+    const head = view === 'b' ? figure : `<span class="reviewPart">${chapter}</span>`;
+    const open = row ? `<button class="link forward" data-review-app="${esc(row.key)}">应用详情</button>` : '';
+    const date = state.period === 'month' && (view === 'b' || view === 'c') ? '<span>' + short(d.date) + '</span>' : '';
+    const heading = `<div class="reviewHeading">${head}${date}${nav}${open}</div>`;
+    // 原始段与当日原始用时配对。范围内的裁剪另列，避免把搜索结果当作全天累计。
+    let period = '';
+    if (row) {
+      const span = elapsedMs(row) / 60000;
+      const used = total(d.original.filter((r) => r.key === row.key));
+      const pct = esc(percent(span, used));
+      period = `<div class="reviewTiming"><button class="reviewSegment" data-review-at="${row.s}" title="定位到记录起点">
+          <time>${stampTime(d.clock, row)}</time></button><span class="big">${exactDuration(span).replace(/\d+/g, timeDigits)}</span></div>
+        <div class="reviewShare"><div><i style="width:${used ? 100 * span / used : 0}%"></i></div>
+          <span>该应用当日累计 ${exactDuration(used)}</span><span>本次占 ${pct}</span></div>`;
+    }
+    const memo = (extra ? '<p class="reviewMemo">' + extra + '</p>' : '') +
+      (current?.title ? '<p class="reviewMemo reviewPrivateText">' + esc(current.title) + '</p>' : '');
+    return {
+      graphic: view === 'b' ? '' : figure,
+      content: `<div class="reviewPaper">${heading}${readout}${period}${memo}${neighbors(d, index, row)}</div>`,
+    };
   }
 
-  // 每日只生成当前页的节点。日轮的按钮和色带共用时间、色号和记录索引。
-  function matchGroup({ d, rows, amount, offset }, row, limit, tone, maxDay) {
+  function matchGroup({ d, rows, amount, offset }, row, limit, maxDay) {
     const { date, period } = context.state;
     const selected = d.date === date;
     const from = Math.max(0, start - offset);
@@ -272,86 +282,74 @@ const reviewPage = (() => {
       if (!selected && (!d.status || offset < start || offset >= limit)) return '';
     }
     const subtotal = rows.length ? rows.length + ' 条 · ' + exactDuration(amount) : d.status || '无匹配';
+    // 日轮的跨日刻度以本组最长一天为满宽，同一页不随筛选日期单独缩放。
+    const scale = maxDay && amount && period !== 'day'
+      ? `<span class="hitStrip" style="width:${amount * 100 / maxDay}%" aria-hidden="true"></span>` : '';
     const heading = period === 'day' ? '' :
-      `<div class="reviewDate"><button data-review-day="${d.date}">${dayLabel(d.date)}</button><span>${subtotal}</span></div>`;
+      `<div class="reviewDate"><button data-review-day="${d.date}">${dayLabel(d.date)}</button><span>${subtotal}</span>${scale}</div>`;
     if (!rows.length) return heading;
 
     const visible = rows.slice(from, limit - offset);
-    const sun = view === 'd';
-    const wave = view === 'a';
-    const tiled = sun && period === 'day' && rows.length <= 4 && rows.every(({ r }) => r.e - r.s >= amount * 0.22);
-    const patterns = tiled && sunPatterns.assign(visible.map(({ r }) => r));
-    let buttons = '', strip = '';
-    for (const { r, title, idx } of visible) {
-      const span = r.e - r.s;
+    const buttons = visible.map(({ r, title, idx }) => {
+      const span = elapsedMs(r) / 60000;
       const moment = stampTime(d.clock, r);
       const active = selected && r.index === row?.index;
       const label = title ? `<small class="reviewTitle">${esc(title)}</small>` : '';
-      const check = sun ? '<i aria-hidden="true">✓</i>' : '';
-      const text = `<span class="reviewText"><b>${appLabel(r)}${check}</b>${wave ? '' : '<small>' + moment + '</small>'}${label}</span>`;
-      let lead = '', meter = '', style = '';
-      if (wave) {
-        lead = `<time>${moment}</time>`;
-        meter = `<span class="waveMeter" aria-hidden="true"><i style="width:${(100 * span) / amount}%"></i></span>`;
-      } else if (view === 'b') lead = `<span class="folioNumber">${pad(idx + 1)}</span>`;
-      else if (view === 'c') lead = '<i aria-hidden="true"></i>';
-      else if (tiled) {
-        const tint = tone(r.key);
-        style = ` style="--weight:${span / amount};--tone:${color(tint)}"`;
-        lead = `<span class="hitBand" data-tone="${tint}">${sunPatterns.draw(patterns[idx - offset])}<span>${esc(percent(span, amount))}</span></span>`;
-      } else {
-        const hint = esc(name(r.key)) + '　' + moment;
-        strip += `<button data-hit="${idx}" style="flex:${elapsedMs(r)};--tone:${color(tone(r.key))}"
-          title="${hint}" aria-label="${hint}" tabindex="-1"></button>`;
-      }
-      buttons += `<button class="reviewHit" data-hit="${idx}" aria-pressed="${active}"${style}>
-        ${lead}${view === 'b' ? '' : icon(r.key)}${text}${meter}<strong>${exactDuration(span)}</strong></button>`;
-    }
-    if (strip) {
-      const covered = total(visible.map(({ r }) => r));
-      const prior = total(rows.slice(0, from).map(({ r }) => r));
-      strip = `<div class="hitStrip" style="width:${(covered * 100) / maxDay}%;margin-left:${(prior * 100) / maxDay}%">${strip}</div>`;
-    }
-    return `<div class="hitGroup">${heading}${strip}<div class="hitItems${tiled ? ' hitTiles' : ''}">${buttons}</div></div>`;
+      const lead = view === 'b' ? `<span class="folioNumber">${pad(idx - offset + 1)}</span>` : '';
+      const hint = appLabel(r) + ' · ' + moment + ' · 占当天' + (phrase.trim() || context.state.key ? '匹配' : '') +
+        '用时 ' + esc(percent(span, amount));
+      return `<button class="reviewHit" data-hit="${idx}" aria-pressed="${active}" title="${hint}">
+        ${lead}${icon(r.key)}<span class="reviewText"><b>${appLabel(r)}</b>${label}</span>
+        <time>${moment}</time><strong>${exactDuration(span)}</strong><i aria-hidden="true">✓</i></button>`;
+    }).join('');
+    return `<div class="hitGroup">${heading}<div class="hitItems">${buttons}</div></div>`;
   }
 
   function composition({ groups, flat, elapsed }, group, position, filtered, warning) {
-    const { state, model, scope } = context;
-    const sun = view === 'd';
+    const { state, scope } = context;
     const day = state.period === 'day';
-    const tones = new Map(sun ? model.apps.map((a, i) => [a.key, i]) : []);
-    const tone = (key) => tones.get(key) ?? 4;
-    const detail = `<section id="reviewInfo">${selection(group, flat, position, tone)}</section>`;
+    const tones = new Map(group.d.apps.map((a, i) => [a.key, i]));
+    const tone = (key) => {
+      const i = Math.min(tones.get(key) ?? 4, 4);
+      return `var(--sun-${i}, var(--c${i}))`;
+    };
+    const { graphic = '', content } = selection(group, flat, position, tone);
+    const detail = `<section id="reviewInfo">${content}</section>`;
     const grid = 'reviewGrid ' + theme[view] + 'Review';
-    // 搜索空档时仍展示所查时刻及附近记录。
-    if (!flat.length) return `<div class="${grid} reviewNoResults">${detail}</div>` +
+    if (!flat.length) return `<div class="${grid} reviewNoResults">${graphic}${detail}</div>` +
       (warning ? `<p class="reviewMemo">${warning}</p>` : '');
 
-    const count = `<span class="reviewAmount">${filtered ? '匹配 ' + flat.length + ' 条' : flat.length + ' 条记录'}</span>`;
-    const summary = sun
-      ? `<span>${filtered ? '匹配时长' : day ? esc(scope) + '用时' : '累计用时'}</span><div class="big" title="${exactDuration(elapsed)}">${duration(elapsed, true)}</div>${count}`
-      : `${count}<span class="reviewAmount">共 ${exactDuration(elapsed)}</span>`;
+    const totalLabel = filtered ? '匹配时长' : day ? esc(scope) + '用时' : state.period === 'week' ? '近 7 天' : '当月累计';
+    const count = filtered ? '匹配 ' + flat.length + ' 条' : '共 ' + flat.length + ' 条';
+    const days = state.period === 'week' ? `<div class="reviewDays" role="group" aria-label="按日定位">${groups.map(({d, rows}) =>
+      `<button data-review-day="${d.date}" title="${dayLabel(d.date)} · ${d.status || rows.length + ' 条'}"
+        aria-pressed="${d.date === state.date}" aria-label="${dayLabel(d.date)}">${+d.date.slice(-2)}</button>`
+    ).join('')}</div>` : '';
+    $('#reviewMeta').innerHTML = `<span class="reviewSummary">${totalLabel}<b>${exactDuration(elapsed)}</b></span>
+      ${days}`;
     const live = localToday(state);
     const reset = group.rows.length && (live || day)
       ? `<button class="reviewHome" data-review-day="${state.date}">${live ? '回到最新' : '定位首条'}</button>`
       : '';
     const limit = start + pageSize;
-    const maxDay = sun && Math.max(...groups.map((g) => g.amount));
-    const list = groups.map((g) => matchGroup(g, position.row, limit, tone, maxDay)).join('');
-    const index = `<div class="reviewCount" role="status">${summary}${reset}${warning}</div>
+    const maxDay = view === 'd' && Math.max(...groups.map((g) => g.amount));
+    const list = groups.map((g) => matchGroup(g, position.row, limit, maxDay)).join('');
+    const panel = `<div class="reviewIndex${view === 'd' ? ' sunIndex' : ''}">
+      <div class="reviewCount"><h3>${view === 'b' ? '记录目录' : '使用记录'}</h3>
+        <span role="status">${day ? short(group.d.date) + ' · ' : ''}${count}</span>${reset}</div>
       <div id="reviewMatches" data-scroll-id="matches">
       ${start ? '<button data-page-hits="-1" class="link backward">上一页</button>' : ''}
       ${list}
       ${limit < flat.length ? '<button data-page-hits="1" class="link forward">下一页</button>' : ''}
-      </div>`;
-    const panel = sun ? `<div class="sunIndex${day ? '' : ' sunDays'}">${index}</div>`
-      : `<div class="reviewIndex">${index}</div>`;
-    return `<div class="${grid}">${view === 'a' || view === 'c' ? detail + panel : panel + detail}</div>`;
+      </div></div>`;
+    return `<div class="${grid}">${graphic}${panel}${detail}</div>` +
+      (warning ? `<p class="reviewMemo">${warning}</p>` : '');
   }
 
   function paint(locatePage = false) {
     const { state, model } = context;
     const results = $('#reviewResults');
+    $('#reviewMeta').innerHTML = '';
     const filtered = phrase.trim() || state.key || privateSearch;
     const missing = [...new Set([...failed, ...model.days.filter((d) => d.status === '读取失败').map((d) => d.date)])];
     const warning = missing.length ? '　仅含已读取日期 · ' + missing.map(short).join('、') + ' 读取失败' : '';
@@ -374,7 +372,7 @@ const reviewPage = (() => {
     if (start >= flat.length) start = 0;
     results.innerHTML = composition(data, group, position, filtered, warning);
     // 重绘后的滚动位置由工作区按 data-scroll-id 统一恢复。新检索和初次打开才主动定位。
-    if (locatePage) alignSelection();
+    if (locatePage) alignSelection(true);
     const matches = $('#reviewMatches');
     scrolledAway = false;
     if (matches && position.current) {
@@ -418,6 +416,9 @@ const reviewPage = (() => {
       }
       if ('reviewAt' in data && b.closest('.rvFigure')) return seek(+data.reviewAt);
       seekOrigin = null;
+      if ('reviewApp' in data) {
+        return context.go('apps', { date: state.date, key: data.reviewApp, focus: null, hour: null });
+      }
       if ('pageHits' in data) {
         if (latest) browsing = { at: position.at };
         start += pageSize * Number(data.pageHits);
@@ -429,8 +430,10 @@ const reviewPage = (() => {
       if ('reviewDay' in data || 'reviewAt' in data) {
         browsing = null;
         followMatch = true;
-        if ('reviewDay' in data) context.change({ date: data.reviewDay, focus: null });
-        else context.change({ focus: { date: state.date, at: +data.reviewAt } });
+        if ('reviewDay' in data) {
+          context.change({ date: data.reviewDay, focus: null });
+          alignSelection(true);
+        } else context.change({ focus: { date: state.date, at: +data.reviewAt } });
       }
       if ('hit' in data) {
         const item = flat[+data.hit];
@@ -454,16 +457,34 @@ const reviewPage = (() => {
       }
     };
   }
-  function alignSelection() {
+  function alignSelection(initial = false) {
     const list = $('#reviewMatches');
     const chosen = $('.reviewHit[aria-pressed=true]');
-    if (!list || !chosen) return;
+    if (!list) return;
+    if (switchAnchor) {
+      const { index, offset, scrolledAway: away } = switchAnchor;
+      switchAnchor = null;
+      const first = list.querySelector('.reviewHit[data-hit="' + index + '"]');
+      if (first) {
+        list.scrollTop += first.getBoundingClientRect().top - list.getBoundingClientRect().top - offset;
+        if (away) {
+          scrolledAway = true;
+          return;
+        }
+      }
+    }
+    if (!chosen) return;
     const box = list.getBoundingClientRect(),
       hit = chosen.getBoundingClientRect();
     // 较矮的窗口可能只露出列表的一部分。跨日或跨页才重新居中，逐条读时仅补足被挡住的部分。
     const top = Math.max(0, box.top), bottom = Math.min(innerHeight, box.bottom);
     const visible = bottom - top >= hit.height;
     const from = visible ? top : box.top, to = visible ? bottom : box.bottom;
+    if (initial && chosen.closest?.('.hitItems')?.firstElementChild === chosen) {
+      const group = chosen.closest('.hitGroup').getBoundingClientRect();
+      list.scrollTop += group.top - box.top;
+      return;
+    }
     if (hit.top >= from - 0.5 && hit.bottom <= to + 0.5) return;
     if (hit.bottom < from - hit.height || hit.top > to + hit.height)
       list.scrollTop += (hit.top + hit.bottom - from - to) / 2;
@@ -473,17 +494,29 @@ const reviewPage = (() => {
     if (view !== 'a') seekOrigin = null;
     const { state } = controls;
     const initial = !context;
+    // 手札的行距比另外三套更宽。换肤恢复顶部可见记录，不能直接沿用旧像素偏移。
+    switchAnchor = null;
+    if (!initial && lastView !== view) {
+      const list = $('#reviewMatches');
+      if (list?.clientHeight) {
+        const top = list.getBoundingClientRect().top;
+        const first = [...list.querySelectorAll('.reviewHit')].find((hit) => hit.getBoundingClientRect().bottom > top);
+        if (first) switchAnchor = { index: first.dataset.hit, offset: first.getBoundingClientRect().top - top, scrolledAway };
+      }
+    }
+    lastView = view;
     context = controls;
     if (initial || !$('#reviewQuery') || $('#reviewBar').dataset.app !== state.key) {
       const chip = state.key
-        ? `<button class="reviewChip" id="clearProgram" aria-label="取消应用筛选">${icon(state.key)}${esc(name(state.key))}</button>`
+        ? `<button class="reviewChip" id="clearProgram" aria-label="取消应用筛选" title="${esc(name(state.key))}">${icon(state.key)}<span class="name">${esc(name(state.key))}</span></button>`
         : '';
       panel.onclick = null;
       panel.innerHTML = `<div id="reviewBar" data-app="${esc(state.key)}">${chip}
         <div class="reviewSearch"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.8"/><path d="m15 15 6 6"/></svg>
-        <input type="search" aria-label="回看搜索" id="reviewQuery" autocomplete="off" spellcheck="false" placeholder="查找应用或时刻，如 10:30" /></div>
-        <label><input id="reviewPrivate" type="checkbox" role="switch" autocomplete="off"> 搜索窗口标题</label></div>
+        <input type="search" aria-label="回看搜索" id="reviewQuery" title="可搜索应用名、进程名或时刻，时刻可精确到秒" autocomplete="off" spellcheck="false" placeholder="应用或时刻，如 10:30" /></div>
+        <label><input id="reviewPrivate" type="checkbox" role="switch" autocomplete="off"> 搜索窗口标题</label><div id="reviewMeta"></div></div>
         <div id="reviewResults"></div>`;
+      $('#reviewMeta').onclick = (e) => $('#reviewResults').onclick?.(e);
       const field = $('#reviewQuery');
       field.value = phrase;
       field.oninput = field.oncompositionend = (e) => {
@@ -502,7 +535,7 @@ const reviewPage = (() => {
         };
       $('#reviewPrivate').onchange = (e) => {
         privateSearch = e.target.checked;
-        field.placeholder = privateSearch ? '输入窗口标题关键词' : '查找应用或时刻，如 10:30';
+        field.placeholder = privateSearch ? '输入窗口标题关键词' : '应用或时刻，如 10:30';
         field.value = '';
         query('');
         field.focus();

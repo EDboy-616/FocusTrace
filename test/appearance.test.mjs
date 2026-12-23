@@ -52,12 +52,19 @@ function appearance(prefs, random = () => 0) {
   return { $, skins, root:document.documentElement.dataset };
 }
 
-test('首次随机一次，固定颜色和旧版随主题按原色系迁移，重开不再随机', () => {
+test('首次使用定稿配色，固定颜色和旧版随主题按原色系迁移，重开不再随机', () => {
   const fresh = {};
-  assert.equal(appearance(fresh, () => 0.99).root.skin, 'h356');
-  assert.equal(JSON.parse(fresh.skinShuffle).order.length, 4);
+  assert.equal(appearance(fresh, () => 0.99).root.skin, 'h28');
+  const order = JSON.parse(fresh.skinShuffle).order;
+  assert.deepEqual(order, ['h181','h51','h286','h28']);
+  for (const [i,view] of [...'abcd'].entries()) {
+    const {root, $} = appearance({...fresh,view});
+    assert.equal(root.skin, order[i]);
+    assert.equal(root.palette, 'signature');
+    assert.equal($('#randomSkin')['aria-pressed'], 'false');
+  }
   const unexpected = () => assert.fail('已保存的配色不应重抽');
-  assert.equal(appearance(fresh, unexpected).root.skin, 'h356');
+  assert.equal(appearance(fresh, unexpected).root.skin, 'h28');
   for (const [view, expected] of Object.entries({ a:'blue', b:'amber', c:'violet', d:'jade' })) {
     const prefs = { skin:'auto', view, theme:'dark', font:'xl', motion:'reduce' };
     assert.equal(appearance(prefs, unexpected).root.skin, expected);

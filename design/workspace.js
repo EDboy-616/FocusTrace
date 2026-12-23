@@ -338,7 +338,16 @@ const workspace = (() => {
     $('#calendar').title = '选择日期 · ' + zone;
     const prefix = overview() && !sample && date === today() ? '今天 · ' : '';
     const caption = prefix + dateCaption([from, to], period, maxDay());
-    $('#dateLabel').textContent = caption;
+    const label = $('#dateLabel');
+    const shortDay = period === 'day' && caption.length <= 10 && caption.includes('　');
+    label.textContent = caption;
+    label.classList.toggle('shortDay', shortDay);
+    if (shortDay && label.replaceChildren) {
+      const [md, weekday] = caption.split('　');
+      const suffix = document.createElement('small');
+      suffix.textContent = weekday;
+      label.replaceChildren(md, suffix);
+    }
     $('#dateLabel').classList.toggle('compact', caption.length > 12);
     $('#dateLabel').classList.toggle('numeric', caption.includes('/'));
     $('#range').hidden = $('#part').selectedIndex !== 4;
@@ -616,6 +625,7 @@ const workspace = (() => {
       return render('view');
     },
     range,
+    go,
     source,
     detailLinks,
     validRange(wall) {

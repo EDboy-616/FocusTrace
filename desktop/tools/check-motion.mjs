@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { _electron } from 'playwright';
-import { previewUi } from './preview.mjs';
+import { previewLaunch } from './preview.mjs';
 
 const env = { ...process.env, TIMETRACE_QA: randomUUID().replaceAll('-', ''), TIMETRACE_QA_DATA: '0',
   TIMETRACE_BENCH: '0', TIMETRACE_IDLE_BENCH: '0' };
-const app = await _electron.launch({ executablePath: previewUi, args: ['--tray'], cwd: tmpdir(), env });
+const app = await _electron.launch({ ...previewLaunch(['--tray']), cwd: tmpdir(), env });
 try {
   const errors = [];
   app.context().on('weberror', e => errors.push(e.error().message));
@@ -37,6 +37,15 @@ try {
   await page.waitForSelector('html[data-theme='+target+']:not([data-scheme-change])');
   await click('#closeSettings');
   console.log('Desktop radial theme transition passed');
+  await click('#identity');
+  await page.waitForSelector('#ft-stage:not([hidden])');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#ft-stage', {state:'hidden'});
+  await click('#identity');
+  await page.waitForSelector('#ft-stage:not([hidden])');
+  await page.waitForSelector('#ft-stage', {state:'hidden'});
+  assert.ok(await page.evaluate(() => !root.hasAttribute('data-intro') && !root.style.overflow));
+  console.log('Intro replay, skip and return passed');
   for (const view of 'abcd') {
     await click('#themeToggle');
     await click('#themeList [data-view='+view+']');
@@ -50,7 +59,7 @@ try {
     await click('#today');
     await page.waitForFunction(() => data.date === sampleDate && !root.hasAttribute('data-time-change'));
     for (const [name, control] of Object.entries({
-      trends: '#explore [data-day][aria-pressed=false]:enabled',
+      trends: '#explore [data-day][aria-pressed=false]:enabled:visible',
       apps: '.apProgram[aria-pressed=false]',
       review: '.reviewHit[aria-pressed=false]',
       overview: {a:'[data-tide-peak]',b:'.bookEntry',c:'[data-track][aria-pressed=false]',d:'[data-sun-more]'}[view],

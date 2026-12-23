@@ -8,8 +8,8 @@ html:has(#ft-stage:not([hidden])) { scrollbar-gutter: auto; }
   color: var(--ink);
 }
 #identity:hover:not(:disabled) { background: none; }
-#identity .sign { width:30px; height:auto; display:block; color:var(--brand-ink); flex:none; }
-#identity .word { width:112px; height:auto; display:block; flex:none; color:var(--brand-ink); }
+#identity .sign { width:34px; height:auto; display:block; color:var(--brand-ink); flex:none; }
+#identity .word { width:126px; height:auto; display:block; flex:none; color:var(--brand-ink); }
 #identity .word path, #identity .sign path { transform-box:fill-box; transform-origin:center; }
 @media (max-width: 1260px) { #identity .word { width:100px; } }
 @media (max-width: 59rem) {
