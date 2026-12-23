@@ -10,6 +10,9 @@ const dayMotion = (() => {
   const pop = { opacity: [0.25, 1], scale: [0.82, 1] };
   const stamp = { opacity: [0.18, 1], clipPath: ['circle(8% at 60% 45%)', 'circle(95% at 60% 45%)'] };
   let lastPage;
+  // 桌面首次绘制可能早于 brand.js，也可能要等待读库。由开场淡出时放行首次回弹。
+  // 托盘重建和刷新没有开场，直接显示完整色面，离开再切回总览时照常播放。
+  let firstSunReady = false;
 
   // 只对总览装饰取样。按整个周期步进，保留各段的缓动曲线和方向。
   // 周期、负延迟都对齐同一帧间隔，避免星点和飞鸟各自唤醒一次渲染。
@@ -43,6 +46,9 @@ const dayMotion = (() => {
     if (!hidden) return;
     // 窗口收起后下一帧可能在数秒后才到。立即完成 CSS 的待暂停操作，避免恢复时跳帧。
     for (const a of document.getElementById('screen')?.getAnimations?.({ subtree:true }) || []) {
+      // 收起窗口时直接回到完整色面，避免快速恢复时数字仍在淡入。
+      if (a.id === 'timetrace' && a.effect?.target?.matches('.sunMap .sunSurface,.sunMap .sunContent'))
+        a.cancel();
       if (a.animationName?.startsWith('hi-') && a.pending && a.playState === 'paused' && a.currentTime != null)
         a.currentTime = a.currentTime;
     }
@@ -257,11 +263,43 @@ const dayMotion = (() => {
       stagger(root, '.rcMini svg', sweep, 300, 16, 7);
     }
   }
-  // 色面和刻度共用最终边界。文字与命中区域从首帧起固定。
+  function revealOverview() {
+    if (firstSunReady) return;
+    firstSunReady = true;
+    const panel = document.getElementById('screen');
+    if (lastPage === 'overview' && enabled() && panel && !panel.hidden && !panel.inert)
+      sunEntrance(panel);
+  }
+  // 一次量完版图。只让色面在边界内舒展回弹，文字原位显现，按钮始终可点。
+  function sunEntrance(root) {
+    if (windowHidden || document.hidden || root.querySelector('.sunMap')?.inert) return;
+    const surfaces = Array.from(root.querySelectorAll('.sunMap .sunSurface'), el =>
+      ({ el, w: el.clientWidth, h: el.clientHeight }));
+    const labels = root.querySelectorAll('.sunMap .sunContent');
+    const delays = [0, 34, 62, 82, 101];
+    const split = Math.max(1, Math.floor((surfaces.length - 1) / 2));
+    surfaces.forEach(({ el, w, h }, i) => {
+      if (!w || !h) return;
+      const delay = delays[i] ?? delays.at(-1);
+      const seed = Math.min(w, h) * .29;
+      const wide = w > h;
+      const start = (i ? '-18%' : '11%') + (i > split ? ' -13%' : ' 13%');
+      play(el, [
+        { translate: start, scale: seed / w + ' ' + seed / h, borderRadius: '50%',
+          opacity: .15, easing: 'cubic-bezier(.28,.11,.15,1)' },
+        { offset: .22, opacity: 1 },
+        { offset: .46, translate: '0% 0%', scale: wide ? '1 .893' : '.893 1',
+          borderRadius: '17% 13% 15% 14% / 12% 16% 12% 15%', easing: 'cubic-bezier(.26,.06,.17,1)' },
+        { offset: .675, scale: wide ? '.964 1' : '1 .964', borderRadius: '16px', easing: 'cubic-bezier(.3,.08,.32,1)' },
+        { offset: .855, scale: wide ? '1 .989' : '.989 1', borderRadius: 'inherit', easing: 'ease-out' },
+        { translate: '0% 0%', scale: '1 1', borderRadius: 'inherit', opacity: 1 },
+      ], 392, delay, 'linear');
+      play(labels[i], { opacity: [0, 1] }, 140, delay + 154);
+    });
+  }
   function sun(root, page, full, action) {
     if (page === 'overview' && full) {
-      stagger(root, '.sunMap .sunSurface', { opacity: [.65, 1] }, 260, 12, 12);
-      stagger(root, '.sunMap .sunWheel', { transform: ['rotate(-12deg)', 'rotate(0deg)'] }, 330, 12, 11);
+      sunEntrance(root);
     } else if (page === 'trends') {
       if (full) stagger(root, '.trSegments', reveal, 345, 3, 31);
       else if (action === 'key') stagger(root, '.trSegments', fade, 205, 3, 31);
@@ -282,7 +320,7 @@ const dayMotion = (() => {
 
   const order = ['overview','trends','apps','review'];
   const graphics = {
-    overview: '.sunMap .sunArt,.bookScene,.tideWater,.orbitOuter,.orbitInner',
+    overview: '.bookScene,.tideWater,.orbitOuter,.orbitInner',
     trends: '.trSegments,.rcWater > svg,.trLine .trRule i,.rcDial > .rcTracks',
     apps: '.apDailyBar i,.rcWater > svg,.rcMini svg,.rcDial > .rcTracks',
     review: '.rvDay svg,.rvWave > svg,.rvLeaf i,.rvClock .rvAllArc',
@@ -318,6 +356,7 @@ const dayMotion = (() => {
       return;
     }
     const entering = page !== lastPage || reason === 'view';
+    const waitForIntro = !lastPage && !firstSunReady && reason === 'load' && page === 'overview' && window.timeTrace?.desktop;
     const full = ['load', 'view', 'estimates'].includes(reason);
     if (full && lastPage && lastPage !== page) {
       const from = order.indexOf(page) > order.indexOf(lastPage) ? '8px 0' : '-8px 0';
@@ -352,7 +391,9 @@ const dayMotion = (() => {
     }
     if (view === 'b') journal(parent, page, full, action);
     else if (view === 'c') orbit(parent, page, full, action);
-    else if (view === 'd') sun(parent, page, full, action);
+    else if (view === 'd') {
+      if (!waitForIntro) sun(parent, page, full, action);
+    }
     else tide(parent, page, full, action);
   }
   function expand(section) {
@@ -428,5 +469,5 @@ const dayMotion = (() => {
     stagger(dialog, '.hourPlot i', { transform: ['scaleY(0)', 'scaleY(1)'] }, 480, 18, 26);
     readingRows(dialog, '.reportRow:not(.tableHeader)');
   }
-  return { ambient, setWindowHidden, update, cancelTransition, dismiss, settle, screen, position, navigate, expand, closed, matches, sorted, list, tideCursor, tideDetail, report };
+  return { ambient, setWindowHidden, revealOverview, update, cancelTransition, dismiss, settle, screen, position, navigate, expand, closed, matches, sorted, list, tideCursor, tideDetail, report };
 })();

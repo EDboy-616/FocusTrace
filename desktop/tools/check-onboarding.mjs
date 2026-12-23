@@ -38,7 +38,7 @@ const awUrl = 'http://127.0.0.1:' + aw.address().port;
 const pipe = '\\\\.\\pipe\\TimeTrace-041-' + process.pid + '-' + Date.now();
 const env = {
   ...process.env, TIMETRACE_STAGE: '1', TIMETRACE_QA: id, TIMETRACE_QA_DATA: '1', TIMETRACE_QA_GUIDE:'1', TIMETRACE_QA_INTRO:'1',
-  TIMETRACE_QA_AW: awUrl, TIMETRACE_RESIDENT_PIPE: pipe,
+  TIMETRACE_QA_AW: awUrl, TIMETRACE_RESIDENT_PIPE: pipe, TIMETRACE_LAUNCH_INTRO:'1',
   TIMETRACE_INITIAL: '1 ' + Date.now() + ' dismiss', TIMETRACE_BENCH: '0',
 };
 const pipeServer = createPipeServer();

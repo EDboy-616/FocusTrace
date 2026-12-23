@@ -1,17 +1,61 @@
 /* Window buttons are outside the modal and have no hit targets when settings are open. */
-#caption { position:absolute; inset:0 0 auto auto; display:flex; app-region:no-drag; height:56px; }
+/* Keep the edge-to-edge window targets fixed. Only the shared 34px surface moves. */
+#caption {
+  --hit:46px;
+  --side:34px;
+  --danger:#b42e2c;
+  position:absolute;
+  inset:0 0 auto auto;
+  display:flex;
+  app-region:no-drag;
+  height:56px;
+  isolation:isolate;
+}
 @media (min-width:1041px) { #caption { height:100%; } }
+[data-theme=dark] #caption { --danger:#ff8985; }
+#caption::before {
+  content:"";
+  position:absolute;
+  pointer-events:none;
+  width:var(--side);
+  height:var(--side);
+  inset:calc(50% - var(--side) / 2) auto auto calc((var(--hit) - var(--side)) / 2);
+  border-radius:9px;
+  background:color-mix(in srgb,var(--accent) 11%,var(--bg));
+  opacity:0;
+  transform:translateX(calc(var(--slot,0) * var(--hit)));
+}
+#caption[data-hot]::before { opacity:1; }
+#caption[data-hot=close]::before { background:color-mix(in srgb,var(--danger) 14%,var(--bg)); }
 #caption button {
-  width:46px; height:100%; display:grid; place-items:center;
+  position:relative;
+  width:var(--hit); height:100%; display:grid; place-items:center;
   min-height:0; margin:0; padding:0; border:0; border-radius:0;
   background:transparent; color:var(--ink); line-height:0;
 }
-#caption svg { display:block; width:16px; height:16px; fill:none; stroke:currentColor;
-  stroke-width:1.25; stroke-linecap:round; stroke-linejoin:round; pointer-events:none; }
-#caption button:focus-visible { outline-offset:-3px; }
-html[data-macos] .bar { --caption-space: 0px; }
-#caption button:hover { background:var(--wash); }
-#caption [data-action=close]:hover { background:#c42b1c; color:white; }
+#caption button:is(:hover,:focus-visible) { background:transparent; color:var(--accent); }
+#caption [data-action=close]:is(:hover,:focus-visible) { color:var(--danger); }
+#caption svg {
+  display:block; width:16px; height:16px; fill:none; stroke:currentColor;
+  stroke-width:1.35; stroke-linecap:round; stroke-linejoin:round; pointer-events:none;
+}
+#caption button:focus-visible { outline-offset:-5px; }
+html[data-macos] .bar { --caption-space:0px; }
+@media (prefers-reduced-motion:no-preference) {
+  :root:not([data-motion=reduce]) #caption {
+    &::before {
+      transition:opacity 130ms,background-color 130ms,transform var(--travel,0ms) cubic-bezier(.2,.78,.27,1),scale 125ms var(--ease);
+    }
+    &:has(button:active)::before { scale:.91; }
+    & button { transition:color 150ms,opacity 90ms; }
+    & svg { transition:transform 185ms var(--ease); }
+    & button:is(:hover,:focus-visible) svg { transform:scale(1.08); }
+    & button:active svg { transform:scale(.97); transition-duration:75ms; }
+  }
+}
+@media (forced-colors:active) {
+  #caption::before { background:transparent; outline:1px solid Highlight; }
+}
 body:has(#closePrompt[open]) > header { app-region:no-drag; }
 #closeOptions { gap:3px; margin:0; padding:4px; background:var(--soft); grid-auto-columns:auto;
   grid-template-columns:1fr 1.3fr 1fr; grid-auto-flow:row; }

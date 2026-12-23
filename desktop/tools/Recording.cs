@@ -10,7 +10,7 @@ using Microsoft.Win32;
 
 [assembly: System.Reflection.AssemblyProduct("HourInk")]
 [assembly: System.Reflection.AssemblyCompany("EDboy-616")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.1.0")]
 [assembly: System.Reflection.AssemblyTitle("HourInk · Recording")]
 static class Recording {
     static readonly string sid = WindowsIdentity.GetCurrent().User.Value;

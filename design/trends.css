@@ -121,9 +121,6 @@
 .trPlot button > span { position:absolute; bottom:.65rem; left:50%; transform:translateX(-50%); white-space:nowrap; font-size:var(--caption); }
 .trPlot button > span small { font:inherit; }
 .trPlot button[aria-pressed=true] > span { color:var(--ink); font-weight:650; }
-.trPlot button[aria-pressed=true] > span::after {
-  content:''; width:1.45rem; height:2px; background:var(--bar); position:absolute; left:50%; top:calc(100% + .34rem); transform:translateX(-50%);
-}
 .trPoint { pointer-events:none; position:absolute; height:.8rem; width:.8rem; transform:translate(-50%,-50%); border-radius:50%; background:var(--ink); border:2px solid var(--bg); }
 .trPoint strong { position:absolute; bottom:calc(100% + .43rem); left:50%; transform:translateX(-50%); white-space:nowrap; font-size:var(--caption); background:var(--ink); color:var(--bg); border-radius:.38rem; padding:.27rem .78rem; }
 .trPoint[data-index="6"] strong { left:auto; right:-.65rem; transform:none; }
@@ -141,7 +138,24 @@
 .trCalendar button { position:relative; display:flex; flex-direction:column; justify-content:center; align-items:flex-start; gap:.1rem; border:1px solid var(--line); padding:.32rem .45rem; }
 .trCalendar strong { font-size:.76rem; font-weight:500; }
 .trCalendar .trSegments { position:absolute; inset:.4rem .4rem .4rem auto; width:.45rem; display:flex; flex-direction:column-reverse; }
-.trCalendar [aria-pressed=true] { border-color:var(--accent); color:var(--accent); font-weight:650; }
+.trCalendar [aria-pressed=true] { color:var(--accent); font-weight:650; }
+/* 日期只移动一个刻度，日期文本、图形和按钮命中范围始终留在原位。 */
+.trDayTick {
+  position:absolute; z-index:1; left:50%; transform:translateX(-50%); pointer-events:none;
+  bottom:-.23rem; width:1.4rem; height:2px; background:var(--accent); border-radius:2px;
+}
+.trPlot .trDayTick { top:calc(100% + .34rem); bottom:auto; background:var(--bar); }
+.trDayNumber,.trFolio b,.trSea .rcDate,.trStars .rcMini,.trStars .rcDateStrip button { position:relative; }
+.trDayNumber .trDayTick { bottom:0; width:100%; }
+.trFolio .trDayTick { bottom:0; width:95%; }
+.trSea .rcDate { justify-self:start; }
+.trSea .rcPoints .trDayTick { bottom:-.19rem; width:min(.85rem,92%); }
+.trStars .rcDateStrip .trDayTick { bottom:.08rem; width:min(.94rem,90%); }
+.trStars .trWeekOrbit .rcMini[aria-pressed=true]::before { outline:none; }
+.trStars .rcMini .trDayTick {
+  left:.34rem; top:50%; bottom:auto; width:.48rem; height:.48rem; transform:translateY(-50%);
+  background:none; border-radius:50%; outline:1px solid var(--bar); outline-offset:2px;
+}
 @container trend (max-width:65rem) {
   .trSummary { gap:1rem; }
   .trSummary > :nth-child(2) { padding-left:1rem; }

@@ -15,7 +15,7 @@ using System.Xml.Linq;
 
 [assembly: System.Reflection.AssemblyProduct("HourInk")]
 [assembly: System.Reflection.AssemblyCompany("EDboy-616")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.1.0")]
 [assembly: System.Reflection.AssemblyTitle("HourInk · WindowsIcons")]
 static class WindowsIcons
 {

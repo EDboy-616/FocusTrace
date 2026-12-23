@@ -9,6 +9,8 @@ const { desktopLaunch } = require('./platform.cjs');
 const { platform, launcher, root, profile, config, icon, helper, testing, pipe, managedRecording, macOS } =
   desktopLaunch({ platform:process.platform, app, env:process.env, resourcesPath:process.resourcesPath });
 const first = process.env.TIMETRACE_INITIAL;
+const launchIntro = process.env.TIMETRACE_LAUNCH_INTRO;
+delete process.env.TIMETRACE_LAUNCH_INTRO;
 delete process.env.TIMETRACE_RESIDENT_PIPE;
 delete process.env.TIMETRACE_INITIAL;
 
@@ -76,6 +78,9 @@ function localOnly(ses = session.defaultSession) {
 let main, tray, minimized = false, quitting = false, prepared = false;
 const visible = () => !!main && !main.isDestroyed() && !minimized && main.isVisible() && !main.isMinimized();
 const silent = argv => argv.includes('--tray');
+// 常驻实例会在回收界面后继续运行，只有它知道本次是否为前台冷启动。
+const foregroundLaunch = pipe ? launchIntro === '1' : !silent(process.argv);
+let introPending = foregroundLaunch && (!testing || process.env.TIMETRACE_QA_INTRO === '1');
 let displayChanged;
 function screensChanged(_event, _display, metrics) {
   if (metrics && !metrics.some(k=>['bounds','workArea','scaleFactor','rotation'].includes(k))) return;
@@ -107,11 +112,13 @@ function openMain(blank = false) {
         ...(macOS ? ['--timetrace-macos'] : []),
         ...(firstUse ? ['--timetrace-guide'] : []),
         ...(app.isPackaged && !testing ? ['--timetrace-installed'] : []),
-        ...(testing ? ['--timetrace-qa', ...(process.env.TIMETRACE_QA_INTRO === '1' ? ['--timetrace-intro'] : [])] : [])],
+        ...(testing ? ['--timetrace-qa'] : []),
+        ...(introPending && !blank ? ['--timetrace-intro'] : [])],
       contextIsolation: true, sandbox: true, nodeIntegration: false, webviewTag: false,
       devTools: !app.isPackaged || (testing && !benchmark),
     },
   });
+  if (!blank) introPending = false;
   const web = win.webContents;
   displayChanged = trackWindow(win, screen, stateFile, testing && !benchmark);
   web.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -132,15 +139,16 @@ function openMain(blank = false) {
   // Windows may still report the old native bounds/state in a minimize callback.
   // Keep the event state until restore, including across quick-view changes.
   // Windows 下最小化或收起到托盘时，页面可见性有时仍为 visible。
-  const notifyVisibility = (hidden = !visible()) => {
-    if (!web.isDestroyed()) web.send('window.navigate', { page:'visibility', hidden });
+  const notifyVisibility = (hidden = !visible(), suspended = false) => {
+    if (!web.isDestroyed()) web.send('window.navigate', { page:'visibility', hidden, suspended });
   };
   const resumeWindow = () => setImmediate(() => {
     notifyVisibility();
     tray?.visibilityChanged();
   });
   const suspendWindow = () => {
-    notifyVisibility(true);
+    // 初次加载完成时窗口可能尚未显示，仅在用户实际收起窗口时结束开场。
+    notifyVisibility(true, true);
     tray?.visibilityChanged();
     tray?.release();
   };

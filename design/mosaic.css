@@ -149,10 +149,22 @@
 @media (forced-colors: active) {
   .sunArt { display: none; }
 }
+/* 边线与纹理只过渡透明度，不逐帧重绘阴影或移动按钮内的图文。 */
+.sunFrame .sunSurface::after {
+  content: '';
+  position: absolute; inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, currentColor 21%, transparent);
+  opacity: 0;
+}
 @media (prefers-reduced-motion: no-preference) {
   :root:not([data-motion='reduce']) .sunArt { transition: opacity 210ms ease; }
+  :root:not([data-motion='reduce']) .sunFrame .sunTile .sunArt { transition-duration: 185ms; }
+  :root:not([data-motion='reduce']) .sunFrame .sunSurface::after { transition: opacity 175ms ease; }
 }
-.sunMap > .sunTile:is(:hover, :focus-visible) .sunArt { opacity: calc(var(--alpha) + .07); }
+.sunFrame .sunTile:is(:hover, :focus-visible) .sunSurface::after { opacity: 1; }
+.sunMap .sunTile:is(:hover, :focus-visible) .sunArt { opacity: calc(var(--alpha) + .08); }
+.sunGrid .sunTile:is(:hover, :focus-visible) .sunArt { opacity: calc(var(--density) + .08); }
 .sunContent {
   position: absolute; inset: 0;
   display: flex; justify-content: space-between;

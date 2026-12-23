@@ -124,39 +124,61 @@ test('切页使用有限动效，后台同步、连续微调和减少动态效�
   }
 });
 
-test('日轮刻度与色面错峰入场，不遮读数，换时段或静默刷新不重播', () => {
+test('日轮只在入场时回弹，读数原位淡入，换时段、恢复窗口和静默刷新不重播', () => {
   const run = preview();
   run(`
     class Element { animate() {} }
-    const surfaces = [], wheels = [], labels = [];
-    const capture = list => Array.from({ length:9 }, () => ({
+    const surfaces = [], labels = [], extra = [];
+    const capture = list => Array.from({ length: 5 }, (_, i) => ({
+      clientWidth: i ? 270 : 240, clientHeight: i ? 135 : 350,
       animate(frames, timing) { list.push({frames,timing}); }
     }));
     const panel = {
       querySelector: () => null,
       querySelectorAll(selector) {
         if (selector === '.sunMap .sunSurface') return capture(surfaces);
-        if (selector === '.sunMap .sunWheel') return capture(wheels);
         if (selector === '.sunMap .sunContent') return capture(labels);
-        return [];
+        return capture(extra);
       },
     };
     dayMotion.screen(panel, 'view', 'd');
   `);
-  const { surfaces, wheels, labels } = run('({surfaces,wheels,labels})');
-  assert.equal(surfaces.length, 9);
-  assert.equal(wheels.length, 9);
-  assert.equal(labels.length, 0);
+  const { surfaces, labels, extra } = run('({surfaces,labels,extra})');
+  assert.equal(surfaces.length, 5);
+  assert.equal(labels.length, 5);
+  assert.equal(extra.length, 0);
+  const delays = [0, 34, 62, 82, 101];
   for (const [i, { frames, timing }] of surfaces.entries()) {
-    assert.deepEqual(Object.keys(frames), ['opacity']);
-    assert.deepEqual([...wheels[i].frames.transform], ['rotate(-12deg)','rotate(0deg)']);
-    assert.ok(!i || timing.delay > surfaces[i - 1].timing.delay);
-    assert.ok(timing.delay + timing.duration <= 460);
-    assert.ok(wheels[i].timing.delay + wheels[i].timing.duration <= 460);
+    assert.equal(timing.duration, 392);
+    assert.equal(timing.delay, delays[i]);
+    assert.equal(timing.easing, 'linear');
+    assert.equal(frames[0].translate, i === 0 ? '11% 13%' : i <= 2 ? '-18% 13%' : '-18% -13%');
+    const [sx, sy] = frames[0].scale.split(' ').map(Number);
+    assert.ok(Math.abs(sx * (i ? 270 : 240) - sy * (i ? 135 : 350)) < 1e-6);
+    assert.equal(Math.max(sx, sy), .29);
+    assert.equal(frames[0].borderRadius, '50%');
+    assert.deepEqual(Array.from(frames.slice(2, 5), f => f.offset), [.46, .675, .855]);
+    assert.deepEqual(Array.from(frames.slice(2), f => f.scale), i
+      ? ['1 .893', '.964 1', '1 .989', '1 1'] : ['.893 1', '1 .964', '.989 1', '1 1']);
+    assert.equal(frames.at(-1).translate, '0% 0%');
+    assert.equal(frames.at(-1).borderRadius, 'inherit');
+    assert.deepEqual(Object.keys(labels[i].frames), ['opacity']);
+    assert.deepEqual([...labels[i].frames.opacity], [0, 1]);
+    assert.equal(labels[i].timing.duration, 140);
+    assert.equal(labels[i].timing.delay, delays[i] + 154);
   }
-  run("for (const reason of ['load','part','silent']) dayMotion.screen(panel, reason, 'd')");
-  assert.equal(surfaces.length, 9);
-  assert.equal(wheels.length, 9);
+  run(`
+    for (const reason of ['load', 'calendar', 'part', 'silent']) dayMotion.screen(panel, reason, 'd');
+    document.documentElement.toggleAttribute = () => {};
+    dayMotion.setWindowHidden(true);
+    dayMotion.screen(panel, 'view', 'd');
+    dayMotion.setWindowHidden(false);
+    dayMotion.screen(panel, 'silent', 'd');
+    document.documentElement.dataset.motion = 'reduce';
+    dayMotion.screen(panel, 'view', 'd');
+  `);
+  assert.equal(surfaces.length, 5);
+  assert.equal(labels.length, 5);
 });
 
 test('图标刷新等到当前动画及中途换入的动画完成，忽略滚动与已取消的动画', async () => {
@@ -188,6 +210,7 @@ function motionProbe(run) {
     class Element { animate() {} }
     const effects = [];
     const node = selector => ({
+      clientWidth: 250, clientHeight: 180,
       animate(frames, options) { effects.push({selector, frames, ...options}); }
     });
     const panel = {
@@ -204,6 +227,26 @@ function motionProbe(run) {
     }
   `);
 }
+
+test('桌面日轮在开场淡出与数据两者就绪时只回弹一次，托盘重建直接显示', () => {
+  for (const order of ['data-first', 'intro-first', 'tray']) {
+    const run = preview();
+    const play = motionProbe(run);
+    run(`
+      window.timeTrace = { desktop: {} };
+      Object.assign($('#screen'), panel);
+    `);
+    const count = list => list.filter(e => e.selector === '.sunMap .sunSurface').length;
+    const reveal = () => count(run('dayMotion.revealOverview(); effects.splice(0)'));
+    if (order === 'intro-first') assert.equal(reveal(), 0);
+    assert.equal(count(play('d', 'overview', 'load')), order === 'intro-first' ? 1 : 0);
+    if (order === 'data-first') assert.equal(reveal(), 1);
+    if (order !== 'tray') assert.equal(reveal(), 0);
+    assert.equal(count(play('d', 'overview', 'silent')), 0);
+    play('d', 'trends', 'load');
+    assert.equal(count(play('d', 'overview', 'load')), 1);
+  }
+});
 
 test('时长首帧即为最终数值，四主题入场和换日不对数字或整页叠加动效', () => {
   const run = preview();

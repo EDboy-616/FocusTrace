@@ -1,7 +1,7 @@
 'use strict';
 
 // HourInk 品牌动效：主窗口启动时的开场、点击标识重播，以及换主题、同步和速览的短反馈。
-// 每个新主窗口播放一次。静默托盘、速览、恢复已存在的窗口和刷新页面不播放。
+// 由常驻端授予首次前台启动一次开场。托盘唤醒、重建主窗和刷新均跳过，标志可主动重播。
 window.focusBrand = (() => {
   const stage = $('#ft-stage');
   const symbol = $('#identity .sign');
@@ -97,8 +97,13 @@ window.focusBrand = (() => {
     }
   }
 
-  let endIntro, flightTimer;
-  function finish() {
+  let endIntro, flightTimer, firstReveal = false;
+  function reveal() {
+    if (!firstReveal) return;
+    firstReveal = false;
+    if (active()) dayMotion.revealOverview();
+  }
+  function finish(showOverview = true) {
     clearTimeout(endIntro);
     clearTimeout(flightTimer);
     if (stage.hidden) return;
@@ -106,6 +111,8 @@ window.focusBrand = (() => {
     stop(stage);
     root.style.overflow = '';
     delete root.dataset.intro;
+    if (showOverview) reveal();
+    else firstReveal = false;
   }
 
   function intro() {
@@ -129,14 +136,17 @@ window.focusBrand = (() => {
         const k = dest.getBoundingClientRect().width / el.getBoundingClientRect().width;
         play(el, [{ transform: 'none' }, { transform: 'translate(' + (tx - x) + 'px,' + (ty - y) + 'px) scale(' + k + ')' }], 525, 0, flight, 'both');
       }
-      play(stage, [{ opacity: 1 }, { opacity: 0 }], 292, 245, ease, 'both');
+      const fadeDelay = 245;
+      play(stage, [{ opacity: 1 }, { opacity: 0 }], 292, fadeDelay, ease, 'both');
+      // 和开场的淡出衔接。提前跳过时由 finish 接手，手动重播不重置总览。
+      if (firstReveal) flightTimer = setTimeout(reveal, fadeDelay);
     }, 1880);
     endIntro = setTimeout(finish, 2430);
   }
 
   if ($('#identity')) $('#identity').onclick = intro;
   if (stage) {
-    stage.onclick = finish;
+    stage.onclick = () => finish();
     window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !stage.hidden) finish(); });
     // Initial placement and maximize can resize the window before its first visible frame.
     // The flight measures the live destination immediately before it starts.
@@ -221,9 +231,12 @@ window.focusBrand = (() => {
     spark('M'+(tx-68)+' '+(ty+16)+' Q'+(tx-34)+' '+ty+' '+tx+' '+ty,getComputedStyle(symbol).color,370);
   }
 
-  const opening = desktop && (!api?.qa || api.intro === true) &&
+  const opening = desktop && api?.intro === true &&
     performance.getEntriesByType('navigation')[0]?.type !== 'reload';
-  if (opening && active()) intro();
+  if (opening && active()) {
+    intro();
+    firstReveal = true;
+  }
 
   return { active, intro, replay: intro, finish, spark, stroke, openQuick, syncStart, syncDone, notice,
     get playing() { return !stage.hidden; } };

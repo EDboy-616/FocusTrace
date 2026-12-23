@@ -311,10 +311,10 @@ function rangeCharts({ view, days, date, period, key = '', hour, trend = false, 
           const r = 60 + i * 10, path = arcs(d.rows, d.clock.dayMinutes, r);
           const tag = d.rows.every(row => row.s > 35 && row.e < d.clock.dayMinutes - 35)
             ? `<rect x="152" y="${155.45-r}" width="16" height="9.1" rx="2"/><text x="160" y="${163-r}" text-anchor="middle">${+d.date.slice(8)}</text>` : '';
-          // 命中区、日期留在动画组之外，轨迹还没画完也可以切日。
+          // 日期在透明命中圈上方，悬停文字才能单独选日。两者都不跟随画弧动效。
           hitTargets += `<g data-ring-day="${d.date}" aria-pressed="${d === active}">
-            <title>${label(d)} · ${esc(amount(d))}</title>${tag}
-            <circle cx="160" cy="160" r="${r}" fill="none" stroke="transparent" stroke-width="10" pointer-events="stroke"/>
+            <title>${label(d)} · ${esc(amount(d))}</title>
+            <circle cx="160" cy="160" r="${r}" fill="none" stroke="transparent" stroke-width="10" pointer-events="stroke"/>${tag}
           </g>`;
           return `<g data-arc-day="${d.date}" color="${d === active ? 'var(--accent)' : 'var(--blue)'}">
             <circle cx="160" cy="160" r="${r}" stroke="currentColor" stroke-width="7.25" opacity=".14"/>

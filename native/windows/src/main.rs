@@ -25,6 +25,7 @@ struct Ui {
 }
 
 struct Resident {
+    initial: &'static str,
     executable: PathBuf,
     ui: Option<Ui>,
     background: background::Background,
@@ -41,6 +42,12 @@ fn starts_window(action: &str) -> bool {
         action.split_whitespace().next(),
         Some("quick" | "main" | "settings" | "request-exit")
     )
+}
+
+// 静默启动不递增 serial，第一次从托盘打开主窗也可能是第 1 条消息。
+// 以常驻实例的初始动作区分冷启动，回收并重建 Electron 不会重置序号。
+fn launch_intro(initial: &str, serial: u64, action: &str) -> bool {
+    initial == "main" && serial == 1 && action == "main"
 }
 
 fn idle_for(line: &str, serial: u64) -> bool {
@@ -265,6 +272,14 @@ impl Resident {
                 .env("TIMETRACE_RESIDENT_PIPE", &pipe.name)
                 .env("TIMETRACE_INITIAL", message)
                 .env(
+                    "TIMETRACE_LAUNCH_INTRO",
+                    if launch_intro(self.initial, self.serial, action) {
+                        "1"
+                    } else {
+                        "0"
+                    },
+                )
+                .env(
                     "TIMETRACE_LINKED",
                     if self.watch.is_some() { "1" } else { "0" },
                 )
@@ -357,6 +372,7 @@ fn run() -> Result<(), String> {
         }
     };
     let mut host = Resident {
+        initial,
         background: background::Background::new(profile.clone(), config),
         power: background::Power::default(),
         executable: folder.join("HourInk.exe"),
@@ -474,6 +490,15 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn only_the_initial_foreground_launch_plays_the_intro() {
+        assert!(launch_intro("main", 1, "main"));
+        assert!(!launch_intro("main", 2, "main"));
+        for action in ["tray", "quick", "settings", "request-exit"] {
+            assert!(!launch_intro(action, 1, "main"));
+            assert!(!launch_intro("main", 1, action));
+        }
+    }
     #[test]
     fn late_idle_cannot_close_reopened_window() {
         assert!(!idle_for("idle 10", 11));

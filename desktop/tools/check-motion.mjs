@@ -6,7 +6,49 @@ import { _electron } from 'playwright';
 import { previewLaunch } from './preview.mjs';
 
 const env = { ...process.env, TIMETRACE_QA: randomUUID().replaceAll('-', ''), TIMETRACE_QA_DATA: '0',
-  TIMETRACE_BENCH: '0', TIMETRACE_IDLE_BENCH: '0' };
+  TIMETRACE_BENCH: '0', TIMETRACE_IDLE_BENCH: '0', TIMETRACE_QA_INTRO: '1' };
+
+async function checkCaption(page, reduced = false) {
+  const caption = page.locator('#caption');
+  const actions = ['minimize', 'maximize', 'close'];
+  for (const [i, action] of actions.entries()) {
+    await caption.locator('[data-action=' + action + ']').hover();
+    const state = await caption.evaluate(async el => {
+      const css = getComputedStyle(el, '::before');
+      const animations = el.getAnimations({subtree:true}).filter(a => a.effect.pseudoElement === '::before');
+      const sliding = animations.some(a => a.transitionProperty === 'transform');
+      await Promise.all(animations.map(a => a.finished));
+      return { action:el.dataset.hot, side:[css.width, css.height], x:new DOMMatrix(css.transform).m41,
+        hit:[...el.children].map(b => b.clientWidth), sliding };
+    });
+    assert.deepEqual(state, { action, side:['34px','34px'], x:i * 46, hit:[46,46,46], sliding:i > 0 && !reduced });
+  }
+  await page.mouse.move(10, 100);
+  await page.waitForSelector('#caption:not([data-hot])');
+}
+
+async function checkDateFollow(page, view) {
+  const [row, label] = {
+    a:['.rcWaves button', '.rcDate'], b:['.trLine', '.trFolio'],
+    c:['.rcMini'], d:['.trPlot button', 'span'],
+  }[view];
+  const target = page.locator(row + '[aria-pressed=false]:enabled').first();
+  const date = await target.getAttribute('data-day');
+  await (label ? target.locator(label).first() : target).hover();
+  const active = page.locator(row + '[data-day="' + date + '"][aria-pressed=true]');
+  await active.locator('.trDayTick').waitFor();
+  assert.equal(await page.locator('.trends .trDayTick').count(), 1);
+  if (view === 'a') {
+    // 潮汐周视图的左右键与 Home、End 仍用于查看时段，上下键切换日期。
+    await active.press('End');
+    assert.equal(await active.count(), 1);
+  }
+  await active.press(view === 'a' ? 'ArrowDown' : 'ArrowRight');
+  const next = page.locator(row + '[aria-pressed=true]:focus');
+  await next.waitFor();
+  assert.notEqual(await next.getAttribute('data-day'), date);
+}
+
 const app = await _electron.launch({ ...previewLaunch(['--tray']), cwd: tmpdir(), env });
 try {
   const errors = [];
@@ -27,6 +69,8 @@ try {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.waitForSelector('#screen .big');
   assert.ok(await page.evaluate(() => sampleOnly && sample && timeTrace.desktop.qa));
+  assert.ok(await page.evaluate(() => !timeTrace.desktop.intro && !focusBrand.playing));
+  await checkCaption(page);
   const click = selector => page.locator(selector).first().click();
   const settle = () => page.evaluate(() => dayMotion.settle(document.documentElement));
   assert.ok(await page.isHidden('main footer'));
@@ -41,6 +85,13 @@ try {
   await page.waitForSelector('#ft-stage:not([hidden])');
   await page.keyboard.press('Escape');
   await page.waitForSelector('#ft-stage', {state:'hidden'});
+  await click('#identity');
+  await page.waitForSelector('#ft-stage:not([hidden])');
+  await app.evaluate(({app, BrowserWindow}) => {
+    BrowserWindow.getAllWindows()[0].hide();
+    app.timeTraceQA.tray.emit('double-click');
+  });
+  await page.waitForSelector('#ft-stage', {state:'hidden', timeout:1200});
   await click('#identity');
   await page.waitForSelector('#ft-stage:not([hidden])');
   await page.waitForSelector('#ft-stage', {state:'hidden'});
@@ -74,6 +125,10 @@ try {
       });
       assert.deepEqual(result,{page:name,view,transition:true,logo:0});
       await settle();
+      if (name === 'trends') {
+        await checkDateFollow(page, view);
+        await settle();
+      }
       await click(control);
       const animated = await page.evaluate(() => document.getAnimations().some(a =>
         a.id === 'timetrace' || (a.effect?.target?.closest('.sunFrame') && !a.transitionProperty)));
@@ -100,6 +155,7 @@ try {
   }
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.waitForSelector('html[data-motion=reduce]');
+  await checkCaption(page, true);
   await click('#pages [data-page=trends]');
   assert.equal(await page.evaluate(() => document.getAnimations().some(a=>['timetrace','press'].includes(a.id))),false);
   assert.deepEqual(errors,[]);

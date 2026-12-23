@@ -15,12 +15,15 @@
   estimateSwitch.addEventListener('change',publish);
   const stop = api.listen(({page,key,...at}) => {
     if (page === 'caption' || page === 'closePrompt') controls?.(page,at);
-    else if (page === 'visibility') dayMotion.setWindowHidden(at.hidden);
+    else if (page === 'visibility') {
+      if (at.suspended) window.focusBrand?.finish(false);
+      dayMotion.setWindowHidden(at.hidden);
+    }
     else if (page === 'back') { if (sheet.open) $('#closeSettings').click(); }
     else if (page === 'moving' || page === 'settled') {
       setWindowMoving(page === 'moving');
     } else if (page === 'settings') {
-      window.focusBrand?.finish();
+      window.focusBrand?.finish(false);
       for (const d of document.querySelectorAll('dialog[open]')) d.close();
       $('#settingsButton').click();
       $('#backgroundTab').click();
@@ -51,6 +54,32 @@
       <button aria-label="关闭窗口" title="关闭窗口" data-action="close">
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3 3 13"/></svg></button>`;
     document.querySelector('body > header').append(caption);
+    // A cold entry starts directly under the pointer. Between neighbours, CSS
+    // retargets the in-flight slide from its current position, even on reversal.
+    const buttons = Array.from(caption.querySelectorAll('button'));
+    function highlight(button) {
+      if (!button) {
+        delete caption.dataset.hot;
+        return;
+      }
+      if (caption.dataset.hot === button.dataset.action) return;
+      caption.style.setProperty('--travel', caption.dataset.hot ? '202ms' : '0ms');
+      caption.style.setProperty('--slot', buttons.indexOf(button));
+      caption.dataset.hot = button.dataset.action;
+    }
+    for (const button of buttons) {
+      button.addEventListener('pointerenter', () => highlight(button));
+      button.addEventListener('focus', () => {
+        if (button.matches(':focus-visible')) highlight(button);
+      });
+    }
+    caption.addEventListener('pointerleave', () => highlight(caption.querySelector(':focus-visible')));
+    caption.addEventListener('pointercancel', () => highlight(null));
+    caption.addEventListener('focusout', event => {
+      if (!caption.contains(event.relatedTarget)) highlight(caption.querySelector('button:hover'));
+    });
+    window.addEventListener('blur', () => highlight(null));
+    window.addEventListener('focus', () => highlight(caption.querySelector('button:hover,button:focus-visible')));
     function maximizeButton(maximized) {
       const button = caption.querySelector('[data-action=maximize]');
       button.title = maximized ? '还原' : '最大化';
@@ -197,7 +226,7 @@
       if (page === 'caption') maximizeButton(at.maximized);
       else if (page === 'closePrompt') {
         if (prompt.open) return;
-        window.focusBrand?.finish();
+        window.focusBrand?.finish(false);
         $('#rememberClose').checked = false;
         $('#closeMessage').textContent = '最小化到托盘后，双击托盘图标可重新打开窗口。' + exitEffect(at.recording);
         prompt.showModal();

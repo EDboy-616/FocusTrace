@@ -196,11 +196,15 @@ function showTrends(panel, { state, model, selectedDay: current, scope, go, chan
   }
   const old = panel.querySelector?.('.trends')?.dataset;
   const tab = old?.skin === view ? old.mode : '';
-  const before = panel.querySelector?.('.trPoint')?.dataset?.index;
-  const rings = panel.querySelector?.('[data-ring-day][aria-pressed=true]')?.dataset?.ringDay;
+  const tick = old?.skin === view && old.range === days[0].date && old.period === period &&
+    old.date !== date && root.dataset.motion !== 'reduce' && panel.animate
+    ? panel.querySelector('.trDayTick')?.getBoundingClientRect() : null;
+  const before = tick?.width && view === 'd' && !month ? plottedDay(panel) : null;
+  const rings = tick?.width && view === 'c' && !month
+    ? Array.from(panel.querySelectorAll('[data-arc-day]'), ring => getComputedStyle(ring).color) : null;
   const overlay = extras ? `<button type="button" class="trMenu" data-extra="apps" aria-pressed="false">${view === 'c' ? '应用使用天数' : '全部应用'}</button>` : '';
   const hourly = view === 'c' ? '<button class="trMenu" data-extra="hours" type="button" aria-pressed="false">按小时查看</button>' : '';
-  panel.innerHTML = `<div class="trends" data-skin="${view}">${notes}<div class="${names[view]}">
+  panel.innerHTML = `<div class="trends" data-skin="${view}" data-range="${days[0].date}" data-period="${period}" data-date="${date}">${notes}<div class="${names[view]}">
     <div class="trGraphic">${summary}<div class="trTools">${movement}${pin}${overlay}${hourly}</div>
       ${graph}${extras ? otherLists() : ''}</div>${details()}</div></div>`;
   function extra(mode) {
@@ -221,6 +225,7 @@ function showTrends(panel, { state, model, selectedDay: current, scope, go, chan
     restoreScroll(index, index.scrollTop + chosen.getBoundingClientRect().top -
       index.getBoundingClientRect().top - (index.clientHeight - chosen.offsetHeight) / 2);
   const tr = panel.querySelector?.('.trends');
+  if (tr?.isConnected) bindTrendDates(tr, view, month, change, tick);
   if (tr) tr.onkeydown = e => {
     if (e.key === 'Escape' && tr.dataset.mode && !e.defaultPrevented) {
       e.preventDefault();
@@ -253,32 +258,111 @@ function showTrends(panel, { state, model, selectedDay: current, scope, go, chan
     }
   });
   if (root.dataset.motion === 'reduce' || !panel.animate) return;
-  if (rings && rings !== date && view === 'c') {
-    for (const ring of panel.querySelectorAll('[data-arc-day]')) {
-      const next = ring.dataset.arcDay === date;
-      if (!next && ring.dataset.arcDay !== rings) continue;
-      ring.animate({ color: next ? ['var(--blue)', 'var(--accent)'] : ['var(--accent)', 'var(--blue)'] },
-        { id: 'timetrace', duration: 255, easing: 'ease-out' });
-    }
+  if (rings) {
+    panel.querySelectorAll('[data-arc-day]').forEach((ring, i) => {
+      const color = getComputedStyle(ring).color;
+      if (rings[i] && rings[i] !== color) ring.animate({ color: [rings[i], color] }, dateGlide);
+    });
   }
-  if (before != null && !month && view === 'd') moveDateDot(panel, +before);
+  if (before != null) moveDateDot(panel, before);
+}
+
+const dateGlide = { id: 'timetrace', duration: 184, easing: 'cubic-bezier(.2,.77,.19,1)' };
+
+// 只跟随主图中的日期刻度。排行榜、变化摘要和波形内的小时探针仍用原有交互。
+function bindTrendDates(tr, skin, month, change, before) {
+  const [button, label, hot = button] = {
+    d: month ? ['.trCalendar button', '.trDayNumber'] : ['.trPlot button', 'span', '.trPlot button > span'],
+    a: month ? ['.rcPoints button'] : ['.rcWaves button', '.rcDate', '.rcWave .rcDate'],
+    b: ['.trLine', '.trFolio b', '.trLine .trFolio'],
+    c: month ? ['.rcDateStrip button'] : ['.rcMini', null, '.rcMini, [data-ring-day] :is(text,rect)'],
+  }[skin];
+  const active = tr.querySelector(button + '[aria-pressed=true]');
+  if (!active) return;
+  const tick = document.createElement('span');
+  tick.className = 'trDayTick';
+  tick.setAttribute('aria-hidden', 'true');
+  (label ? active.querySelector(label) : active).append(tick);
+  // 重绘之后 workspace 还会恢复手札展开状态和滚动位置，等这一轮完成才测量落点。
+  if (before?.width) queueMicrotask(() => {
+    if (!tick.isConnected || root.dataset.motion === 'reduce') return;
+    const end = tick.getBoundingClientRect();
+    if (!end.width) return;
+    const x = before.left - end.left + (before.width - end.width) / 2;
+    const y = before.top - end.top + (before.height - end.height) / 2;
+    if (Math.abs(x) + Math.abs(y) > .5)
+      tick.animate({ translate: [x + 'px ' + y + 'px', '0px 0px'] }, dateGlide);
+  });
+
+  // 不用 pointerenter。DOM 替换、滚动和章节展开都不应让静止指针触发下一次选日。
+  let pending, timer;
+  function cancel() {
+    clearTimeout(timer);
+    pending = undefined;
+  }
+  tr.onpointermove = e => {
+    if (e.pointerType !== 'mouse' || e.buttons) return cancel();
+    const target = e.target.closest(hot)?.closest('button,[data-ring-day]');
+    if (target === pending) return;
+    cancel();
+    if (!target || target.disabled || target.getAttribute('aria-pressed') === 'true') return;
+    pending = target;
+    timer = setTimeout(() => {
+      pending = undefined;
+      if (tr.isConnected && !document.hidden && target.matches(':hover') && !document.querySelector('dialog[open]'))
+        change({ date: target.dataset.day ?? target.dataset.ringDay, focus: null });
+    }, 75);
+  };
+  tr.onpointerleave = tr.onpointerdown = tr.onpointercancel = cancel;
+  tr.addEventListener('wheel', cancel, { passive:true });
+
+  tr.addEventListener('keydown', e => {
+    cancel();
+    if (e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+    const from = e.target.closest(button);
+    if (!from || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key)) return;
+    const days = [...tr.querySelectorAll(button + ':enabled')];
+    const step = month && (skin === 'd' || skin === 'c')
+      ? getComputedStyle(from.parentElement).gridTemplateColumns.split(' ').length : 1;
+    const i = days.indexOf(from);
+    const next = days[{ ArrowLeft:i-1, ArrowRight:i+1, ArrowUp:i-step, ArrowDown:i+step, Home:0, End:days.length-1 }[e.key]];
+    e.preventDefault();
+    if (!next || next === from) return;
+    // 复用按钮点击路径。重绘后重新取得目标，不能将焦点留给已脱离页面的按钮。
+    const panel = tr.parentElement, date = next.dataset.day;
+    next.click();
+    const replacement = panel.querySelector(button + '[data-day="' + date + '"]');
+    replacement?.focus({ preventScroll: true });
+    replacement?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+  });
+}
+
+// 快速折返时，读正在滑动的真实位置，避免从上次尚未到达的终点起跳。
+function plottedDay(panel) {
+  const dot = panel.querySelector('.trPoint');
+  if (!dot) return null;
+  const plot = dot.parentElement.getBoundingClientRect();
+  const at = dot.getBoundingClientRect();
+  const last = dot.parentElement.dataset.line.split(',').length - 1;
+  if (!plot.width) return null;
+  const index = Math.max(0, Math.min(last, (at.left + at.width/2 - plot.left) * last / plot.width));
+  return Math.abs(index - Math.round(index)) < .001 ? Math.round(index) : index;
 }
 
 // 顶线三次曲线的横向参数是线性的。相邻日期之间沿同一条曲线取样，不穿过断线。
 function moveDateDot(panel, start) {
   const dot = panel.querySelector('.trPoint');
-  if (!dot || !dot.animate || +dot.dataset.index === start) return;
-  const values = dot.parentElement.dataset.line.split(',').map(Number);
+  if (!dot || !dot.animate || Math.abs(+dot.dataset.index - start) < .001) return;
+  const values = dot.parentElement.dataset.line.split(',').map(v => v ? Number(v) : NaN);
   const end = +dot.dataset.index;
-  const segment = values.slice(Math.min(start, end), Math.max(start, end) + 1);
-  const options = { id: 'timetrace', duration: 280, easing: 'cubic-bezier(.2,.62,.22,1)' };
-  if (segment.some(Number.isNaN)) return dot.animate({opacity:[0,1]}, options);
-  const count = Math.abs(start - end) * 12;
+  const segment = values.slice(Math.floor(Math.min(start, end)), Math.ceil(Math.max(start, end)) + 1);
+  if (segment.some(Number.isNaN)) return dot.animate({opacity:[0,1]}, dateGlide);
+  const count = Math.ceil(Math.abs(start - end) * 12);
   const frames = Array.from({length:count + 1}, (_, i) => {
-    const n = start + (end - start) * i / count, k = Math.floor(n), t = n - k;
+    const n = i === count ? end : start + (end - start) * i / count, k = Math.floor(n), t = n - k;
     const y = values[k] + (t ? (values[k+1] - values[k]) * t*t*(3-2*t) : 0);
     return {left:n * 100 / (values.length-1) + '%', top:y + '%'};
   });
-  dot.animate(frames, options);
-  dot.firstElementChild.animate({opacity:[0,1]}, {...options, delay:180, duration:105, fill:'backwards'});
+  dot.animate(frames, dateGlide);
+  dot.firstElementChild.animate({opacity:[0,1]}, {...dateGlide, delay:102, duration:82, fill:'backwards'});
 }
