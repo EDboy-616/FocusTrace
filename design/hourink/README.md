@@ -29,15 +29,14 @@ node desktop/tools/marks.mjs ../HourInk-site
 node scripts/check-motion.mjs
 node desktop/tools/check-dpi.mjs
 node desktop/tools/check-brand.mjs --source
-Copy-Item desktop/dist/hourink/media/tray-light.png ../HourInk-site/assets/tray.png -Force
-Copy-Item desktop/dist/hourink/media/tray-light.png docs/images/quick-view.png -Force
 node desktop/tools/check-tray.mjs --source
-$env:HOURINK_CAPTURE='1'
 node desktop/tools/check-activity.mjs --source
-node desktop/tools/hourink-shots.mjs
+node desktop/tools/hourink-readme.mjs
 node desktop/tools/hourink-film.mjs
 node desktop/tools/hourink-review.mjs
 node desktop/tools/hourink-site.mjs
 ```
 
-桌面端测试使用独立 QA 档案，官网使用静态示例。生成脚本同步图形、字标与品牌样式。涉及通用画布和设置颜色时，须一并核对官网 demo 下的 day.css 和 runtime.css。视频与预览位于 desktop/dist/hourink/media。本地预览下载入口指向 GitHub 当前正式版。
+桌面端测试使用独立 QA 档案。网站演示、[README 截图和开场 GIF](../../desktop/tools/hourink-readme.mjs) 以及[宣传片](../../desktop/tools/hourink-film.mjs)均用示例数据。网站使用独立的 codex/gh-pages 分支。调整通用画布和设置颜色时，须一并核对官网 demo 下的样式和明暗切换。
+
+横竖片各 40 秒、60 fps，输出至 desktop/dist/launch-hourink/films。已有视频可单独运行 `node desktop/tools/hourink-film.mjs --verify` 校验。更新官网时将 film.mp4 放入 assets，另把横屏封面转为 assets/brand-in.jpg。社交分享卡为独立的 assets/cover.png。详见[上架文案](../../docs/HourInk-上架文案.md)。

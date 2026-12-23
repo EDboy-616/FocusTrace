@@ -11,51 +11,60 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/EDboy-616/FocusTrace/releases/latest"><img src="docs/images/download.svg" alt="前往 GitHub 下载当前正式版" width="142"></a>
-  <a href="https://edboy-616.github.io/FocusTrace/"><img src="docs/images/website.svg" alt="在官网体验示例数据" width="102"></a>
+  <a href="https://github.com/EDboy-616/HourInk/releases/tag/v1.0.0"><img src="docs/images/download.svg" alt="下载 HourInk v1.0.0 Windows x64 正式版" width="142"></a>
+  <a href="https://edboy-616.github.io/HourInk/"><img src="docs/images/website.svg" alt="在官网体验示例数据" width="102"></a>
 </p>
 
 <p align="center">
-  <a href="docs/HourInk-v1.0.0.md">HourInk 1.0.0 候选版说明</a> &nbsp;·&nbsp; Windows x64 &nbsp;·&nbsp; <a href="LICENSE">MIT 许可</a>
+  <a href="docs/HourInk-v1.0.0.md">v1.0.0 更新说明</a> &nbsp;·&nbsp; Windows x64 &nbsp;·&nbsp; macOS 暂未发布 &nbsp;·&nbsp; <a href="LICENSE">MIT 许可</a>
 </p>
 
-> **FocusTrace 更名为 HourInk。** 此分支为 1.0.0 候选版，下载按钮指向 GitHub 当前正式版。待 1.0.0 发布后，v0.9.5 可从「设置 → 关于」升级。v0.9.4 或更早版本请手动覆盖安装一次。无需先卸载。
-
-[品牌与素材来源](docs/HourInk-许可与来源.md) · [开场动效](docs/images/hourink-intro.gif) · [四主题与托盘速览](design/hourink/README.md)
-
-
-[![深色星轨示例，全天共 4 小时 36 分](docs/images/orbit.png)](docs/images/orbit.png)
+> **FocusTrace 已更名为 HourInk。** 正在使用 v0.9.5 或更早版本？请[手动下载新版](https://github.com/EDboy-616/HourInk/releases/tag/v1.0.0)，直接覆盖安装一次。无需先卸载，原有记录和设置会保留。此后可在软件内更新。
 
 <p align="center">
-  <sub>星轨 · 外圈看全天，内圈看选中的应用</sub>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/orbit.png">
+    <img src="docs/images/mosaic.png" alt="HourInk 总览示例，全天用时 4 小时 36 分，WPS 文字占 38%">
+  </picture>
 </p>
+
+<p align="center">
+  <a href="docs/images/mosaic.png">日轮</a> &nbsp;·&nbsp;
+  <a href="docs/images/tide.png">潮汐</a> &nbsp;·&nbsp;
+  <a href="docs/images/journal.png">手札</a> &nbsp;·&nbsp;
+  <a href="docs/images/orbit.png">星轨</a> &nbsp;·&nbsp;
+  <a href="docs/images/quick-view.png">托盘速览</a> &nbsp;·&nbsp;
+  <a href="docs/images/hourink-intro.gif">开场动效</a>
+</p>
+
+**40 秒看完四套主题**　[横屏 16:9](https://github.com/EDboy-616/HourInk/releases/download/v1.0.0/HourInk-1.0.0-16x9-60fps.mp4)　·　[竖屏 9:16](https://github.com/EDboy-616/HourInk/releases/download/v1.0.0/HourInk-1.0.0-9x16-60fps.mp4)　·　两版均为 60 fps，使用示例数据。
 
 ## 回看一天
 
-同一个工作日，可以在「日轮」里先看应用占比，再切到「潮汐」寻找高峰。点开时间段，能继续查看当天的记录。
+12 月 19 日的示例里，「日轮」上最大的色块属于 WPS 文字，用了 1 小时 44 分。切到「潮汐」，能看到下午 2 点到 3 点是用时高峰。「手札」按上午、下午和晚上分段，「星轨」用内外两圈对照单个应用和全天的使用时段。
 
 | 想知道什么 | 在哪里看 |
 | --- | --- |
-| 今天哪个应用用得最久？ | **总览**　查看各应用的用时和占比，点选时间线上的片段看明细。 |
-| 最近哪天用电脑最久？ | **趋势**　对照近 7 天或整个月的用时，也可以只看每天上午。 |
-| 最近常在几点用 WPS？ | **应用**　选中 WPS 文字，按日期查看用时和使用时段。 |
-| 昨天上午十点半在做什么？ | **回看**　输入时刻或应用名。只记得文件名时，可开启「搜索窗口标题」。 |
+| 今天哪个应用用得最久？ | [**总览**](docs/images/mosaic.png)　查看各应用的用时和占比，点选时间线上的片段看明细。 |
+| 最近哪天用电脑最久？ | [**趋势**](docs/images/trends.png)　对照近 7 天或整个月的用时，也可以只看每天上午。 |
+| 最近常在几点用 WPS？ | [**应用**](docs/images/apps.png)　选中 WPS 文字，按日期查看用时和使用时段。 |
+| 上午十点半在做什么？ | [**回看**](docs/images/review.png)　输入 `10:30` 或应用名。只记得文件名时，可开启「搜索窗口标题」。 |
 
 用 <kbd>Ctrl</kbd> + <kbd>1</kbd> 到 <kbd>Ctrl</kbd> + <kbd>4</kbd> 切换这四个页面。单击托盘图标，速览今日用时和最常用的三个应用。双击打开主窗口。
 
 ## 快速开始
 
-想先试试手感？[打开官网](https://edboy-616.github.io/FocusTrace/)，点击「在线体验」。演示只用示例数据，不读取你的电脑记录。
+[在官网试用](https://edboy-616.github.io/HourInk/)。演示只用示例数据，不读取你的电脑记录。
 
-1. **下载安装包。** [GitHub 正式版](https://github.com/EDboy-616/FocusTrace/releases/latest)提供 Windows x64 安装包和同名校验文件。候选版使用 HourInk-Setup-1.0.0-win-x64.exe。安装包未签名，Windows 可能显示未知发布者。
+1. **下载 Windows x64 正式版。** [HourInk-Setup-1.0.0-win-x64.exe](https://github.com/EDboy-616/HourInk/releases/download/v1.0.0/HourInk-Setup-1.0.0-win-x64.exe) · [SHA-256 校验文件](https://github.com/EDboy-616/HourInk/releases/download/v1.0.0/HourInk-Setup-1.0.0-win-x64.exe.sha256)。安装包未签名，Windows 可能显示未知发布者。
 2. **确认记录范围。** 安装程序会准备官方 [ActivityWatch](https://activitywatch.net/)，或复用已有的兼容实例。授权后，HourInk 首次最多读取最近 48 小时的本机活动，包括窗口标题。
 3. **打开 HourInk。** 从桌面或开始菜单启动。桌面版只显示本机记录，刚开始使用时可能暂时没有数据。默认每 5 分钟同步一次，也可以右键托盘图标立即同步。
 
-升级前可在「设置 → 存储」创建备份。直接运行新版安装包会保留已有记录和偏好。
+升级前可在「设置 → 存储」创建并校验备份。从 HourInk v1.0.0 起，可在「设置 → 关于」点击「检查更新」。发现新版本后，点击「下载最新版」，下载完成后再点「重启并更新」。只需重启 HourInk，无需重启电脑。
 
 ## 数据与隐私
 
-官方 ActivityWatch 负责记录前台窗口和空闲状态。HourInk 通过它的本机 API 只读获取数据，在本机计算用时。后台挂着的应用不会重复计时。
+HourInk 是独立项目。官方 ActivityWatch 负责记录前台窗口和空闲状态。HourInk 通过它的本机 API 只读获取数据，在本机计算用时。后台挂着的应用不会重复计时。
 
 主窗口打开时，HourInk 默认每天向 GitHub 检查一次正式版，不上传活动记录或窗口标题。可在「设置 → 关于」关闭自动检查。只有点击「下载最新版」才会下载安装包。
 
@@ -88,8 +97,8 @@
 准备 [Node.js 24](https://nodejs.org/)、[Git](https://git-scm.com/) 和 [ActivityWatch](https://activitywatch.net/)。启动 ActivityWatch 并确认能打开[本机服务](http://localhost:5600/)，然后在 PowerShell 7 中执行以下命令。
 
 ```powershell
-git clone https://github.com/EDboy-616/FocusTrace.git
-Set-Location FocusTrace
+git clone https://github.com/EDboy-616/HourInk.git
+Set-Location HourInk
 npm install
 node src/aw-importer/live.mjs
 ```
@@ -104,4 +113,15 @@ node scripts/check-day.mjs 2026-12-19 18:00 --tz=Asia/Shanghai
 
 </details>
 
-[桌面版使用与构建](desktop/README.md) · [技术实现](docs/技术实现.md) · [ActivityWatch 集成边界](docs/边界与溯源.md) · [贡献约定](AGENTS.md) · [反馈问题](https://github.com/EDboy-616/FocusTrace/issues)
+<details>
+<summary><strong>重新生成本页截图和开场动效</strong></summary>
+
+准备桌面端依赖、Playwright Chromium 和 FFmpeg。可用环境变量 `PREVIEW_BROWSER` 和 `FFMPEG` 指定可执行文件。运行以下命令会在离线浏览器中打开本地示例，将检查通过的图片和 GIF 写入 `docs/images`。无需启动桌面版或 ActivityWatch。
+
+```powershell
+node desktop/tools/hourink-readme.mjs
+```
+
+</details>
+
+[品牌与素材来源](docs/HourInk-许可与来源.md) · [图标与动效](design/hourink/README.md) · [桌面版使用与构建](desktop/README.md) · [技术实现](docs/技术实现.md) · [ActivityWatch 集成边界](docs/边界与溯源.md) · [贡献约定](AGENTS.md) · [反馈问题](https://github.com/EDboy-616/HourInk/issues)

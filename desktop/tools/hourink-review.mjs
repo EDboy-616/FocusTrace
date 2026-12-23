@@ -3,10 +3,10 @@ import {chromium} from 'playwright';
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {join,resolve} from 'node:path';
-import {mkdirSync,writeFileSync} from 'node:fs';
+import {mkdirSync} from 'node:fs';
 import assert from 'node:assert/strict';
 const root=fileURLToPath(new URL('../../',import.meta.url)), site=resolve(process.argv[2]||join(root,'../HourInk-site'));
-const dir=join(root,'desktop/dist/hourink/media'),frames=join(dir,'frames');
+const dir=join(root,'desktop/dist/launch-hourink/preview'),frames=join(dir,'frames');
 mkdirSync(frames,{recursive:true});
 const browser=await chromium.launch({executablePath:process.env.PREVIEW_BROWSER||undefined});
 try{
@@ -45,18 +45,9 @@ try{
     await p.screenshot({path:join(frames,j+'.png')});
   }
 }finally{await browser.close()}
-const ff=(...args)=>execFileSync(process.env.FFMPEG||'ffmpeg',['-nostdin','-y','-hide_banner',...args],{windowsHide:true,encoding:'utf8',stdio:['ignore','pipe','pipe']});
-ff('-loglevel','error','-framerate','16','-i',join(frames,'%d.png'),'-vf','scale=744:-1:flags=lanczos,split[s0][s1];[s0]palettegen[p];[s1][p]paletteuse=dither=bayer',join(root,'docs/images/hourink-intro.gif'));
-let lines=[];
-for(const [name,seconds] of Object.entries({film:28,short:15,vertical:15,silent:12})){
-  const file=join(dir,name+'.mp4');
-  const result=ff('-xerror','-loglevel','error','-progress','pipe:1','-i',file,'-map','0','-f','null','-');
-  const n=Number([...result.matchAll(/^frame=(\d+)$/gm)].at(-1)?.[1]);
-  assert.equal(n,seconds*30);
-  const audio=ff('-loglevel','error','-i',file,'-map','0:a?','-map','0:v','-f','streamhash','-hash','sha256','pipe:1');
-  assert.equal(audio.includes(',a,'),name!=='silent');
-  const entry=name+' '+n+' frames\n'+audio;
-  lines.push(entry);console.log(entry);
-  ff('-loglevel','error','-i',file,'-vf',name==='vertical'?'fps=1/3,scale=240:-1,tile=5x1':'fps=1,scale=320:-1,tile=4x'+Math.ceil(seconds/4),'-frames:v','1',join(dir,name+'-review.jpg'));
-}
-writeFileSync(join(dir,'decoded.txt'),lines.join('\n'));
+// README generation owns the public GIF. Keep review output in the ignored build directory.
+const gif=join(root,'docs/images/hourink-intro.gif');
+const log=execFileSync(process.env.FFMPEG||'ffmpeg',['-nostdin','-hide_banner','-loglevel','error',
+  '-xerror','-progress','pipe:1','-i',gif,'-f','null','-'],{windowsHide:true,encoding:'utf8'});
+assert.equal(Number([...log.matchAll(/^frame=\s*(\d+)\s*$/gm)].at(-1)?.[1]),51);
+execFileSync(process.execPath,[join(root,'desktop/tools/hourink-film.mjs'),'--verify'],{stdio:'inherit',windowsHide:true});
