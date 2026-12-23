@@ -422,9 +422,19 @@ function showMedia(title,kind){
  preview.showModal();
 }
 $('#play-film').onclick=()=>{
- media.innerHTML='<video controls playsinline poster="assets/brand-in.jpg" src="assets/film.mp4" aria-label="HourInk 产品短片"></video>';
+ // Choose once per viewing. Rotating a phone should not fetch a second film or lose the playhead.
+ const touch=matchMedia('(pointer:coarse)').matches;
+ const portrait=phone.matches ? touch||innerWidth<=700 : touch&&innerHeight<=540;
+ const video=document.createElement('video');
+ video.controls=true;
+ video.playsInline=true;
+ video.setAttribute('aria-label','HourInk 产品短片');
+ video.poster=portrait?'assets/brand-in-portrait.jpg':'assets/brand-in.jpg?v=09';
+ video.src=portrait?'assets/film-portrait.mp4':'assets/film.mp4?v=09';
+ preview.dataset.format=portrait?'portrait':'landscape';
+ media.replaceChildren(video);
  showMedia('HourInk · 产品短片','film');
- $('#media video').play().catch(()=>{});
+ video.play().catch(()=>{});
 };
 const demoOrigin=location.protocol==='file:'?'*':location.origin;
 const sampleThemes=['d','a','b','c'];
@@ -456,6 +466,7 @@ reduced.addEventListener('change',()=>sendSample({hourInkPaused:reduced.matches}
 preview.addEventListener('close',()=>{
  const v=$('#media video');
  if(v){v.pause();v.removeAttribute('src');v.load()}
+ delete preview.dataset.format;
  media.replaceChildren();
 });
 function followLink(){
