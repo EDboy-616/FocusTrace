@@ -1,5 +1,5 @@
 // These identifiers are independent of the display name. Keep the existing profile and origin.
 module.exports = Object.freeze({
-  product: 'HourInk', repository: 'EDboy-616/FocusTrace',
+  product: 'HourInk', repository: 'EDboy-616/HourInk',
   appId: 'local.focustrace', profile: 'FocusTrace',
 });

@@ -81,10 +81,6 @@ async function main() {
   const digest = require('node:crypto').createHash('sha256');
   for await (const chunk of require('node:fs').createReadStream(artifact)) digest.update(chunk);
   require('node:fs').writeFileSync(artifact+'.sha256',digest.digest('hex')+'  '+require('node:path').basename(artifact)+'\n');
-  // v0.9.5 accepts only this exact historical asset name. Both files have identical bytes.
-  const alias=artifact.replace('HourInk-Setup-', 'FocusTrace-Setup-');
-  copyFileSync(artifact,alias);
-  require('node:fs').writeFileSync(alias+'.sha256',require('node:fs').readFileSync(artifact+'.sha256','utf8').replace('HourInk-Setup-', 'FocusTrace-Setup-'));
   for (const name of ['engine.exe','engine.exe.blockmap']) rmSync(join(outDir,name),{force:true});
 }
 

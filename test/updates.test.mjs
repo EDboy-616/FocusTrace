@@ -10,8 +10,8 @@ const bytes = Buffer.from('synthetic installer');
 const name = 'HourInk-Setup-0.10.0-win-x64.exe';
 const asset = {name,state:'uploaded',size:bytes.length,digest:'sha256:'+createHash('sha256').update(bytes).digest('hex')};
 const release = {draft:false,prerelease:false,tag_name:'v0.10.0',assets:[asset]};
-const github = 'https://api.github.com/repos/EDboy-616/FocusTrace/releases/latest';
-const download = 'https://github.com/EDboy-616/FocusTrace/releases/download/v0.10.0/'+name;
+const github = 'https://api.github.com/repos/EDboy-616/HourInk/releases/latest';
+const download = 'https://github.com/EDboy-616/HourInk/releases/download/v0.10.0/'+name;
 const cdn = 'https://release-assets.githubusercontent.com/path';
 
 async function fixture(t) {

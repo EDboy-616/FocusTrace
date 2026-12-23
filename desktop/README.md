@@ -1,20 +1,20 @@
-# HourInk Windows 桌面版 · v1.0.0 候选版
+# HourInk Windows 桌面版 · v1.0.0
 
-[更新说明](../docs/HourInk-v1.0.0.md) · [许可与素材](../docs/HourInk-许可与来源.md) · [GitHub 当前正式版](https://github.com/EDboy-616/FocusTrace/releases/latest)。安装包未签名。运行不要求另装 Node.js、PowerShell 或编译工具。
+[更新说明](../docs/HourInk-v1.0.0.md) · [许可与素材](../docs/HourInk-许可与来源.md) · [GitHub 当前正式版](https://github.com/EDboy-616/HourInk/releases/latest)。安装包未签名。运行不要求另装 Node.js、PowerShell 或编译工具。
 
 ## 检查更新
 
-v0.9.4 及更早版本需要从 [GitHub Releases](https://github.com/EDboy-616/FocusTrace/releases) 手动升级一次。可先在「设置 → 存储」创建备份，再直接运行新安装包，无需卸载。
+仓库已更名为 EDboy-616/HourInk。旧版更新器不会跟随仓库重定向，FocusTrace v0.9.5 及更早版本需要从 [GitHub Releases](https://github.com/EDboy-616/HourInk/releases) 手动升级一次。可先在「设置 → 存储」创建备份，再直接运行新安装包，无需卸载。
 
-从 v0.9.5 开始，Windows x64 安装版在主窗口可见时默认每隔 24 小时检查一次正式版。有新版时，设置齿轮和「关于」会显示圆点。在「设置 → 关于」可以关闭自动检查，也可以随时点「检查更新」。检查会连接 GitHub，GitHub 能看到请求来源 IP。软件不会发送活动记录、窗口标题、诊断信息或用户标识。仅运行托盘时不会为检查更新唤起界面。
+从 HourInk v1.0.0 开始，Windows x64 安装版在主窗口可见时默认每隔 24 小时检查一次正式版。有新版时，设置齿轮和「关于」会显示圆点。在「设置 → 关于」可以关闭自动检查，也可以随时点「检查更新」。检查会连接 GitHub，GitHub 能看到请求来源 IP。软件不会发送活动记录、窗口标题、诊断信息或用户标识。仅运行托盘时不会为检查更新唤起界面。
 
 点「下载最新版」后显示进度，可以取消。下载完成后点「重启并更新」，安装器会等待原程序退出，覆盖程序文件并打开新版。只重启 HourInk。更新入口不运行 ActivityWatch 安装或修复流程。如果下载后完全退出应用，下次打开时需要联网重新获取校验值，已有文件通过校验即可复用。无法连接 GitHub 时仍可使用本机记录。
 
 ### 发布新的 Windows 版本
 
 1. 提高 `desktop/package.json` 和锁文件根包版本，同步 Rust 的 `Cargo.toml`、`Cargo.lock`、`app.rc` 及 `desktop/tools/ActivityWatch.txt`，以及两个 C# 助手的文件版本。按下方构建说明生成完整安装包。
-2. 保留仓库地址及旧 AppID。1.0.0 将同一份 Windows x64 安装包输出为 HourInk-Setup-1.0.0-win-x64.exe 和 FocusTrace-Setup-1.0.0-win-x64.exe，各有同名 .sha256。发布时同时上传四项，v0.9.5 只认后者。旧客户端仍在使用期间，后续版本也应保留别名。仓库改名会影响客户端的重定向校验。
-3. 核对 [最新正式版接口](https://api.github.com/repos/EDboy-616/FocusTrace/releases/latest) 的标签、附件大小和 `digest`。客户端只接受已上传的对应 Windows x64 安装包，下载后和启动安装前分别校验大小和 SHA-256。缺少摘要时只提供手动发布页入口。摘要来自同一 GitHub 仓库，无法独立验证发布者身份。当前包尚未做 Windows 代码签名。
+2. 保留旧 AppID 和用户档案路径。在 EDboy-616/HourInk 的正式标签下上传 `HourInk-Setup-<版本>-win-x64.exe` 和同名 `.sha256`。发布前运行 `node desktop/tools/check-hourink.mjs` 核对安装包、应用归档、许可、图标、更新地址和上游组件。
+3. 核对 [最新正式版接口](https://api.github.com/repos/EDboy-616/HourInk/releases/latest) 的标签、附件大小和 `digest`。客户端只接受已上传的对应 Windows x64 安装包，下载后和启动安装前分别校验大小和 SHA-256。缺少摘要时只提供手动发布页入口。摘要来自同一 GitHub 仓库，无法独立验证发布者身份。当前包尚未做 Windows 代码签名。
 4. `node --test test/updates.test.mjs` 运行离线测试。编译 Rust release 后，执行 `node desktop/tools/check-updates.mjs` 验证设置、模拟下载、NSIS 参数、临时替换和重启。正式分发前在隔离 Windows 环境验证相邻两版的实际覆盖、单实例、偏好与记录保留。
 
 ## 桌面与开始菜单
@@ -151,7 +151,7 @@ node scripts/check-window.mjs
 
 ## v0.5.3 仓库更名、发布准备与动效补齐
 
-- 采集与同步逻辑与 v0.5.2 相同，仍为中文界面；本版做仓库更名后的收尾：GitHub 仓库由 `TimeTrace` 更名为 `FocusTrace`，README、小白指南、关于页的发布页链接和克隆地址同步改为 `EDboy-616/FocusTrace`，版本号升至 0.5.3，便于以 `FocusTrace-0.5.3-win-x64.zip` 发布首个 GitHub Release。
+- 采集与同步逻辑与 v0.5.2 相同，仍为中文界面；本版做仓库更名后的收尾：GitHub 仓库由 `TimeTrace` 更名为 `FocusTrace`，README、小白指南、关于页的发布页链接和克隆地址同步改为 `EDboy-616/HourInk`，版本号升至 0.5.3，便于以 `FocusTrace-0.5.3-win-x64.zip` 发布首个 GitHub Release。
 - 内部标识（`TimeTrace-Prototype041`、`TimeTrace.Resident.041.*`、管道、`TimeTrace.exe`、`TimeTrace-live` 任务、`appId`）保持不变，历史数据、偏好和登录任务不受影响。
 - 以真实用户操作逐项点按后补齐缺失的收尾动效，全部克制、短促，并受「减少动态效果」与系统偏好控制：
   - 弹窗（用时分析、应用用时、使用明细）关闭时淡出并轻微回落 160 毫秒，背景遮罩同步淡出；淡出期间不拦截点击，内容在过渡结束后再清理，减少动态效果时立即关闭。
