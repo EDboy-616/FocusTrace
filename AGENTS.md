@@ -1,5 +1,7 @@
 # TimeTrace 项目开发规则
 
+HourInk 当前的 Windows 维护范围、macOS 真机验证计划、官网分支和宣传片工程见[开发交接](docs/DEVELOPMENT.md)。
+
 以下规则适用于整个仓库及参与开发、测试、打包和维护的所有 Agent。
 
 ## 必须保持 ActivityWatch 采集核心原样

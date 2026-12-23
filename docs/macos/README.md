@@ -1,6 +1,6 @@
 # HourInk · macOS 开发路线
 
-当前 Windows 里程碑见 [HourInk 1.0.0](../HourInk-v1.0.0.md)。本次品牌改造已完成 macOS 资源与清单适配，未在真机验收。下文按原时间保留旧名称、验证版本和设计记录。
+从最新的 `origin/main` 开始，先读[换机与开发交接](../DEVELOPMENT.md)，再做 [M1.1 数据验证](01-数据验证.md)。当前已发布的 Windows 基线是 [HourInk v1.0.1](../HourInk-v1.0.1.md)。macOS 资源与清单适配已合入主线，尚未在 Mac 真机验收。下文保留历史名称、验证版本和设计记录。
 
 ## 历史基线
 

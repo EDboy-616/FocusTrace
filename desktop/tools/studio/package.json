@@ -1,0 +1,15 @@
+{
+  "name": "hourink-film-studio",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "capture": "node capture.mjs",
+    "preview": "node render.mjs h proof && node render.mjs v proof",
+    "audit": "node render.mjs h audit && node render.mjs v audit",
+    "render": "node render.mjs h encode && node render.mjs v encode && node master.mjs"
+  },
+  "dependencies": {
+    "playwright": "1.65.1",
+    "three": "0.180.0"
+  }
+}

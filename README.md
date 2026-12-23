@@ -37,7 +37,7 @@
   <a href="docs/images/hourink-intro.gif">开场动效</a>
 </p>
 
-**40 秒看完四套主题**　[横屏 16:9](https://github.com/EDboy-616/HourInk/releases/download/v1.0.0/HourInk-1.0.0-16x9-60fps.mp4)　·　[竖屏 9:16](https://github.com/EDboy-616/HourInk/releases/download/v1.0.0/HourInk-1.0.0-9x16-60fps.mp4)　·　两版均为 60 fps，使用示例数据。
+**48 秒看完四套主题**　[横屏 16:9](https://edboy-616.github.io/HourInk/assets/film.mp4?v=09)　·　[竖屏 9:16](https://edboy-616.github.io/HourInk/assets/film-portrait.mp4)　·　两版均为 60 fps，使用示例数据。
 
 ## 回看一天
 
@@ -90,6 +90,8 @@ HourInk 是独立项目。官方 ActivityWatch 负责记录前台窗口和空闲
 </details>
 
 ## 本地开发
+
+[换机与开发交接](docs/DEVELOPMENT.md) · [macOS 开发路线](docs/macos/README.md) · [官网源码](https://github.com/EDboy-616/HourInk/tree/codex/gh-pages) · [宣传片工程](desktop/tools/studio/README.md)
 
 <details>
 <summary><strong>运行本地网页版与测试</strong></summary>

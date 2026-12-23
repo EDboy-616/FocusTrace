@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>HourInk · 看见时间的去向</title>
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<style>
+:root{
+  --paper:#faf8f3;--ink:#26251f;--dim:#746f65;--edge:#dfdcd3;
+  --accent:#a55212;--sun:#e9a022;--tempo:cubic-bezier(.2,.82,.28,1);
+  --bar:clamp(66px,10svh,87px);--ctl:clamp(52px,7.7svh,67px);--tabs:clamp(64px,9.2svh,74px);
+  --frame-h:max(230px,100svh - var(--bar) - var(--ctl) - var(--tabs) - 18px);
+  font:15px "Segoe UI","Microsoft YaHei UI",sans-serif;
+  background:var(--paper);color:var(--ink);
+}
+*{box-sizing:border-box}
+body{margin:0}
+body,button,a,input{touch-action:manipulation}
+button,a{padding:0;border:0;background:none;color:inherit;font:inherit;text-decoration:none;cursor:pointer;white-space:nowrap;-webkit-tap-highlight-color:transparent}
+button,a,.row,.controls,header,nav{display:flex;align-items:center}
+button,a{justify-content:center;gap:8px;transition:color .2s,background .2s,transform .28s var(--tempo)}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:4px}
+button:active,a:active{transform:scale(.95)}
+svg{flex:none;height:21px;width:21px;stroke:currentColor;stroke-width:1.75;fill:none;stroke-linecap:round;stroke-linejoin:round}
+[hidden]{display:none!important}
+main{width:min(1320px,100% - 56px,max(800px,var(--frame-h) * 16 / 9));margin:0 auto;padding-bottom:16px}
+header{height:var(--bar);justify-content:space-between;gap:20px}
+.brand{width:158px;max-width:36vw;display:block}
+nav{gap:27px}
+nav button{font-size:14px;color:var(--dim);height:42px;position:relative}
+nav button[aria-pressed=true]{font-weight:650;color:var(--ink)}
+nav button::after{content:"";position:absolute;left:50%;bottom:0;width:21px;height:2px;transform:translateX(-50%) scaleX(0);transition:transform .31s var(--tempo);background:var(--sun)}
+nav button[aria-pressed=true]::after{transform:translateX(-50%) scaleX(1)}
+#download{font-size:14px;color:var(--paper);background:var(--ink);height:38px;padding-inline:17px;border-radius:24px;margin-left:5px}
+#download svg{width:17px;height:17px}
+.save{position:relative;z-index:2}
+#savebox{position:absolute;top:calc(100% + 10px);right:0;padding:16px 18px;width:max-content;max-width:calc(100vw - 26px);background:#fffefa;border:1px solid var(--edge);border-radius:12px;box-shadow:0 8px 24px #30210813;font-size:13px;line-height:1.75}
+#file{display:block;white-space:normal;overflow-wrap:anywhere;text-decoration:underline;text-underline-offset:3px;text-decoration-color:#c1925f;color:var(--accent);margin-top:3px}
+.stage{position:relative;width:min(100%,var(--frame-h) * 16 / 9);margin:auto;background:#f0ede5;box-shadow:0 1px 2px #2c241b0b,0 9px 29px #4931140b;border-radius:13px;overflow:hidden;isolation:isolate}
+.stage::after{content:"";position:absolute;inset:0;border:1px solid #241e120e;border-radius:inherit;pointer-events:none}
+.stage.tall{width:min(100%,var(--frame-h) * 9 / 16)}
+video{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;cursor:pointer;background:transparent}
+.tall video{aspect-ratio:9/16}
+video:fullscreen{background:#000;cursor:auto}
+#cover{position:absolute;inset:auto 0 8%;margin:auto;width:60px;height:60px;color:#fff;border-radius:50%;background:#29251fd9;backdrop-filter:blur(8px);box-shadow:0 5px 22px #180e0321}
+#cover svg{height:28px;width:28px;margin-left:3px}
+#notice{position:absolute;inset:0;display:grid;align-content:center;text-align:center;background:var(--paper);padding:24px;line-height:1.8;overflow-wrap:anywhere}
+.controls{height:var(--ctl);gap:14px}
+.controls button{width:36px;height:40px;flex-shrink:0}
+#play{margin-left:-7px}
+#expand{margin-right:-7px}
+.timer{font:500 13px "Segoe UI",sans-serif;font-variant-numeric:tabular-nums;display:flex;align-items:center;gap:8px}
+.timer span{color:var(--dim)}
+input[type=range]{appearance:none;cursor:pointer;background:none;margin:0;min-width:0;height:38px;--value:0%;--tint:var(--ink);--gradient:linear-gradient(90deg,var(--tint) var(--value),var(--edge) var(--value));}
+input::-webkit-slider-runnable-track{background:var(--gradient);height:4px;border-radius:4px}
+input::-webkit-slider-thumb{appearance:none;width:12px;height:12px;border-radius:50%;margin-top:-4px;background:var(--tint);transition:transform .2s}
+input::-moz-range-track{background:var(--gradient);height:4px;border-radius:4px}
+input::-moz-range-thumb{width:12px;height:12px;border:0;border-radius:50%;background:var(--tint)}
+input#seek{flex:1;margin-left:9px;--tint:#dc8b22}
+#volume{width:74px;margin-left:-8px}
+aside{display:grid;grid-template-columns:repeat(5,1fr) 1.48fr 1fr;border-top:1px solid var(--edge)}
+aside button{flex-direction:column;position:relative;gap:5px;font-size:14px;line-height:1.4;min-height:var(--tabs);color:#544f47}
+aside time{font:12px "Segoe UI",sans-serif;color:var(--dim);font-variant-numeric:tabular-nums;letter-spacing:.4px}
+aside button[aria-pressed=true],aside button[aria-pressed=true] time{color:var(--accent);font-weight:650}
+aside button::before{content:"";position:absolute;top:-1px;width:25px;height:2px;background:var(--sun);transform:scaleX(0);transition:transform .25s var(--tempo)}
+aside button[aria-pressed=true]::before{transform:scaleX(1)}
+@media(hover:hover){
+  button:hover,aside button:hover time{color:var(--accent)}
+  #download:hover{background:#423827;transform:translateY(-1px)}
+  #cover:hover{background:var(--ink);transform:scale(1.065)}
+  input:hover::-webkit-slider-thumb{transform:scale(1.17)}
+}
+@media(max-width:700px){
+  :root{--frame-h:max(250px,100svh - 213px)}
+  main{width:calc(100% - 26px)}
+  header{height:73px;gap:8px}
+  .brand{width:129px}
+  nav{gap:18px}
+  nav button{font-size:14px;height:38px}
+  nav button svg,#download span,#volume{display:none}
+  #download{padding:0;margin-left:0;width:34px;height:34px}
+  #download svg{width:17px;height:17px}
+  .stage{border-radius:10px}
+  #cover{width:44px;height:44px;bottom:6%}.tall #cover{width:56px;height:56px;bottom:10%}
+  #cover svg{height:22px;width:22px}.tall #cover svg{width:26px;height:26px}
+  .controls{height:55px;gap:6px}
+  .controls button{width:32px}
+  .timer{font-size:12px;gap:5px}
+  input#seek{margin-left:5px}
+  aside button{min-height:67px;font-size:13px;gap:5px}
+  aside time{font-size:11px;letter-spacing:0}
+}
+@media(max-width:370px){
+  .brand{width:108px}
+  nav{gap:14px}
+  aside button{font-size:12px}
+  aside time{font-size:10px}
+}
+@media(max-height:540px) and (min-width:540px) and (orientation:landscape){
+  :root{--frame-h:max(175px,min(100svh - 110px,(100vw - 180px)*9 / 16))}
+  main{width:min(100% - 32px,var(--frame-h) * 16 / 9 + 148px);display:grid;grid-template-columns:minmax(0,1fr) 130px;gap:0 18px;padding:0}
+  header{height:58px;grid-column:1/-1}
+  .brand{width:113px}
+  #cover{width:44px;height:44px;bottom:6%}
+  #cover svg{width:23px;height:23px}
+  .stage{grid-column:1;grid-row:2}
+  aside{grid-column:2;grid-row:2;grid-template-columns:1fr;border:0;border-block:1px solid var(--edge)}
+  aside button{height:100%;min-height:0;flex-direction:row;justify-content:flex-start;gap:9px;font-size:13px;padding-inline:6px}
+  aside button::before{display:none}
+  .controls{height:50px;grid-column:1/-1}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <img class="brand" src="logo.svg" alt="HourInk">
+  <nav aria-label="画幅与保存">
+    <button id="land" title="1920 × 1080 · 60 fps" aria-label="横屏 16:9" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/></svg>横屏</button>
+    <button id="port" title="1080 × 1920 · 60 fps" aria-label="竖屏 9:16" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/></svg>竖屏</button>
+    <div class="save">
+    <a id="download" download title="保存本片" aria-label="保存本片"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg><span>保存本片</span></a>
+    <div id="savebox" hidden><span id="hint"></span><a id="file" href="#" target="_blank" rel="noopener" download></a></div>
+    </div>
+  </nav>
+</header>
+<section class="stage" aria-label="HourInk 宣传片">
+  <video id="p" playsinline preload="auto" aria-label="看见时间的去向"></video>
+  <button id="cover" aria-label="播放宣传片"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4L20 12L6 20Z" fill="currentColor"/></svg></button>
+  <div id="notice" role="status" hidden></div>
+</section>
+<div class="controls" role="group" aria-label="播放控制">
+  <button id="play" aria-label="播放" title="播放"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="symbol" d="M6 4L20 12L6 20Z" fill="currentColor"/></svg></button>
+  <div class="timer"><output id="elapsed" aria-live="off">00:00</output><span>/</span><span>00:48</span></div>
+  <input type="range" id="seek" min="0" max="48" step="0.01" value="0" aria-label="播放进度">
+  <button id="sound" aria-label="静音" title="静音"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-5v16l-5-5H3z"/><path id="waves" d="M16 8q4 4 0 8m3-11q7 7 0 14"/></svg></button>
+  <input type="range" id="volume" min="0" max="1" step="0.01" value="1" aria-label="音量">
+  <button id="expand" aria-label="全屏" title="全屏"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg></button>
+</div>
+<aside aria-label="章节">
+  <button data-t="0"><time>00:00</time>开场</button>
+  <button data-t="4"><time>00:04</time>日轮</button>
+  <button data-t="12"><time>00:12</time>潮汐</button>
+  <button data-t="20"><time>00:20</time>星轨</button>
+  <button data-t="28"><time>00:28</time>手札</button>
+  <button data-t="36"><time>00:36</time>四主题展开</button>
+  <button data-t="44"><time>00:44</time>片尾</button>
+</aside>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),v=$('p'),chapters=Array.from(document.querySelectorAll('aside button'));
+let tall,swap=null,revision=0,frame=0,mark=-1,userVolume=1;
+const label=(button,text)=>{button.title=text;button.setAttribute('aria-label',text)};
+function fill(input,value){
+  input.value=value;
+  input.style.setProperty('--value',100*value/input.max+'%');
+}
+function progress(){
+  const t=Math.min(48,Math.max(0,swap?.time??v.currentTime));
+  fill($('seek'),t);
+  const stamp='00:'+String(Math.floor(t)).padStart(2,'0');
+  if($('elapsed').value!==stamp)$('elapsed').value=stamp;
+  $('seek').setAttribute('aria-valuetext',stamp);
+  const next=chapters.reduce((best,b,i)=>t>=+b.dataset.t?i:best,0);
+  if(mark!==next){chapters.forEach((b,i)=>b.setAttribute('aria-pressed',i===next));mark=next}
+}
+function animate(){progress();frame=v.paused?0:requestAnimationFrame(animate)}
+function status(){
+  const running=swap?.running??(!v.paused&&!v.ended);
+  $('symbol').setAttribute('d',running?'M6 5h3v14H6ZM15 5h3v14h-3Z':'M6 4L20 12L6 20Z');
+  label($('play'),running?'暂停':v.ended?'重新播放':'播放');
+  $('cover').hidden=running||!$('notice').hidden||(v.currentTime>.02&&!v.ended);
+  cancelAnimationFrame(frame);animate();
+}
+function audio(){
+  const off=v.muted||!v.volume;
+  if(v.volume)userVolume=v.volume;
+  fill($('volume'),off?0:v.volume);
+  label($('sound'),off?'取消静音':'静音');
+  $('waves').setAttribute('d',off?'M16 9l6 6m0-6-6 6':'M16 8q4 4 0 8m3-11q7 7 0 14');
+}
+function start(){
+  const token=revision;
+  v.play().catch(()=>{if(token===revision)status()});
+}
+function toggle(){
+  if(swap){swap.running=!swap.running;status();return}
+  if(v.paused)start();else v.pause();
+}
+function jump(t,play=false){
+  const target=Math.min(48,Math.max(0,t));
+  if(swap){swap.time=target;if(play)swap.running=true}
+  else{v.currentTime=target;if(play)start()}
+  status();
+}
+function select(next){
+  if(next===tall)return;
+  tall=next;
+  const token=++revision;
+  swap=swap??{time:v.currentTime,running:!v.paused&&!v.ended};
+  const name='HourInk-Studio-'+(tall?'9x16':'16x9')+'-60fps';
+  $('land').setAttribute('aria-pressed',String(!tall));$('port').setAttribute('aria-pressed',String(tall));
+  for(const id of ['download','file']){$(id).href=name+'.mp4';$(id).download=name+'.mp4'}
+  $('file').textContent=name+'.mp4';
+  $('notice').hidden=true;
+  v.parentElement.classList.toggle('tall',tall);
+  v.onloadedmetadata=()=>{
+    if(token!==revision||!swap)return;
+    const {time,running}=swap;
+    swap=null;
+    if(time>0)v.currentTime=Math.min(v.duration,time);
+    if(running)start();
+    status();
+  };
+  v.onerror=()=>{
+    if(token!==revision)return;
+    swap=null;$('notice').textContent='无法打开影片，请检查同一文件夹中的 '+name+'.mp4';$('notice').hidden=false;status();
+  };
+  v.poster=name+'.png';v.src=name+'.mp4';status();
+}
+function mute(){
+  if(v.volume===0){v.volume=userVolume;v.muted=false}else v.muted=!v.muted;
+}
+async function expand(){
+  try{
+    if(document.fullscreenElement){await document.exitFullscreen();return}
+    v.controls=true;
+    if(v.requestFullscreen)await v.requestFullscreen();
+    else if(v.webkitEnterFullscreen)v.webkitEnterFullscreen();
+    else v.controls=false;
+  }catch{v.controls=false}
+}
+document.addEventListener('fullscreenchange',()=>{v.controls=document.fullscreenElement===v});
+v.addEventListener('webkitendfullscreen',()=>{v.controls=false});
+v.addEventListener('click',()=>{if(!v.controls)toggle()});
+for(const type of ['pause','play','ended','seeked'])v.addEventListener(type,status);
+v.addEventListener('volumechange',audio);
+$('play').onclick=toggle;$('cover').onclick=toggle;
+$('seek').oninput=event=>jump(Number(event.target.value));
+$('sound').onclick=mute;$('volume').oninput=event=>{v.volume=Number(event.target.value);v.muted=!v.volume};
+$('land').onclick=()=>select(false);$('port').onclick=()=>select(true);
+$('expand').onclick=expand;
+chapters.forEach(b=>b.onclick=()=>jump(Number(b.dataset.t),true));
+document.addEventListener('keydown',event=>{
+  if(event.ctrlKey||event.altKey||event.metaKey||v.controls||event.target.matches('input'))return;
+  if(event.code==='Space'&&!event.target.matches('button,a'))toggle();
+  else if(event.code==='ArrowLeft'||event.code==='ArrowRight')jump((swap?.time??v.currentTime)+(event.code==='ArrowLeft'?-5:5));
+  else if(event.code==='KeyM')mute();
+  else if(event.code==='KeyF')expand();
+  else return;
+  event.preventDefault();
+});
+// Local file URLs have opaque origins. Some browsers open a file instead of
+// honoring download; leave a real link for their built-in Save Link As command.
+if(location.protocol==='file:'){
+  const btn=$('download'),panel=$('savebox');
+  const touch=matchMedia('(pointer:coarse)').matches;
+  const instruction=touch?'长按文件名，选择下载或分享。':'右键下方文件名，选择「链接另存为」。';
+  $('hint').textContent=instruction;
+  btn.title=touch?'保存本片':'右键选择「链接另存为」';
+  const show=open=>{panel.hidden=!open;btn.setAttribute('aria-expanded',String(open))};
+  btn.setAttribute('aria-controls','savebox');show(false);
+  btn.addEventListener('click',event=>{
+    event.preventDefault();show(panel.hidden);
+    if(event.detail===0&&!panel.hidden)$('file').focus();
+  });
+  $('file').addEventListener('click',()=>v.pause());
+  const leave=event=>{if(!event.target.closest('.save'))show(false)};
+  document.addEventListener('pointerdown',leave);
+  document.addEventListener('focusin',leave);
+  document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!panel.hidden){show(false);btn.focus()}});
+}
+audio();
+select(location.hash==='#vertical'||(!location.hash&&innerWidth<700&&innerWidth<innerHeight));
+</script>
+</body>
+</html>
