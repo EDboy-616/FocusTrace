@@ -85,30 +85,22 @@ function iconStore(db, host) {
   });
   let lastScan,
     lastId = 0;
+  function recordLatest(condition, ...params) {
+    const rows = db.prepare(`SELECT exe,MAX(ts_end) latest FROM events
+      WHERE sync_source='aw' AND host IN (?, '') ${condition} GROUP BY exe ORDER BY latest DESC`);
+    return record(rows.all(host, ...params));
+  }
   function discover(now) {
     // 首次回查存量。之后只读新增 ID 和最近续写的心跳，避免每五分钟遍历整个事件库。
     const maxId = db.prepare('SELECT MAX(id) FROM events').pluck().get() ?? 0;
     const incremental = lastScan != null && now >= lastScan && maxId >= lastId;
-    const params = incremental ? [lastId, new Date(lastScan - 5 * minute).toISOString()] : [];
-    const rows = db
-      .prepare(
-        `SELECT exe,MAX(ts_end) latest FROM events WHERE sync_source='aw' AND host IN (?, '')
-      ${incremental ? 'AND (id>? OR ts_end>=?)' : ''} GROUP BY exe ORDER BY latest DESC`,
-      )
-      .all(host, ...params);
-    record(rows);
+    if (incremental) recordLatest('AND (id>? OR ts_end>=?)', lastId, new Date(lastScan - 5 * minute).toISOString());
+    else recordLatest('');
     lastId = maxId;
     lastScan = now;
   }
   function selected({ prevStartMs, endMs }) {
-    return record(
-      db
-        .prepare(
-          `SELECT exe,MAX(ts_end) latest FROM events WHERE sync_source='aw' AND host IN (?, '')
-      AND ts_end>? AND ts_start<? GROUP BY exe ORDER BY latest DESC`,
-        )
-        .all(host, new Date(prevStartMs).toISOString(), new Date(endMs).toISOString()),
-    );
+    return recordLatest('AND ts_end>? AND ts_start<?', new Date(prevStartMs).toISOString(), new Date(endMs).toISOString());
   }
   const get = db.prepare('SELECT exe,name,png,background FROM app_icons WHERE scope=? AND exe=?');
   const read = (keys) => [...keys].map((exe) => sanitize(get.get(scope, exe) ?? {})).filter(Boolean);
@@ -136,8 +128,10 @@ function iconStore(db, host) {
     for (const { exe, failures } of rows) {
       const item = found.get(exe);
       if (item) {
-        const old = get.get(scope, exe);
-        changed ||= old.png !== item.png || old.name !== item.name || old.background !== item.background;
+        if (!changed) {
+          const old = get.get(scope, exe);
+          changed = old.png !== item.png || old.name !== item.name || old.background !== item.background;
+        }
         update.run(item.name, item.png, item.background, now, now + day, scope, exe);
       } else {
         // 未安装或权限不足时逐步拉长间隔，保留上次成功结果。再次使用会提前重试。

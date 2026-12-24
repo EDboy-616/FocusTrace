@@ -7,7 +7,7 @@ const { chooseMaterial, applyMaterial, quickFrame, quickShape } = require('./mat
 const position = require('./position.cjs');
 const url = 'timetrace://app/quick.html';
 
-module.exports = function createTray({ root, profile, config, icon, quickSession, data, openMain, current, visible, testing, contract, saver, resident, macOS }) {
+module.exports = function createTray({ root, config, icon, quickSession, data, openMain, current, visible, testing, contract, saver, resident, macOS }) {
   const { example } = require(join(root, 'shared/contracts/summary.cjs'));
   const file = join(config, 'tray.json');
   const saved = read(file);
@@ -67,38 +67,38 @@ module.exports = function createTray({ root, profile, config, icon, quickSession
   }
 
   // 主进程只保留最后一份无标题摘要。换日、时区、来源、估算开关和同步都会使其失效。
-  function key() {
-    return [revision, new Date().toDateString(), Intl.DateTimeFormat().resolvedOptions().timeZone].join('/');
+  const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+  function key(timeZone = zone()) {
+    return [revision, new Date().toDateString(), timeZone].join('/');
   }
-  function fresh() {
+  function fresh(token = key()) {
     const now = Date.now();
-    return cache?.key === key() && (sample || (now >= cache.created && now-cache.created < ttl));
+    return cache?.key === token && (sample || (now >= cache.created && now-cache.created < ttl));
   }
-  function payload() {
+  function payload(token) {
     return { ...style, material, sample, health:data?.health(), quality:data?.quality(), authorized:data?.authorized(), paused: !sample && prefs.paused,
-      macOS, summary: fresh() ? cache.value : null };
+      macOS, summary: fresh(token) ? cache.value : null };
   }
   function update() {
     if (quick && !quick.isDestroyed()) quick.webContents.send('quick.change', payload());
   }
   async function summary() {
-    const token = key();
-    if (fresh()) return payload();
+    const timeZone = zone(), token = key(timeZone);
+    if (fresh(token)) return payload(token);
     if (inFlight?.key === token) return inFlight.promise;
     const promise = (async () => {
       let value, created = Date.now();
       if (sample) value = example();
       else {
-        const result = await data.request('records.getSummary', {
-          timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, estimates: style.estimates,
-        });
+        const result = await data.request('records.getSummary', {timeZone, estimates:style.estimates});
         if (result.ok) {
           value = result.data;
           created = result.cachedAt ?? created;
         }
       }
-      if (value && token === key()) cache = { key: token, value, created };
-      return payload();
+      const currentKey = key();
+      if (value && token === currentKey) cache = { key: token, value, created };
+      return payload(currentKey);
     })();
     inFlight = { key: token, promise };
     try { return await promise; }
@@ -184,8 +184,9 @@ module.exports = function createTray({ root, profile, config, icon, quickSession
     win.webContents.on('before-input-event', (e,i) => {
       if (i.key === 'Escape') { e.preventDefault(); destroyQuick(); }
     });
+    const inactive = () => quick !== win || closing || dismissing || win.isDestroyed();
     win.on('blur', () => {
-      if (closing || dismissing || quick !== win || win.isDestroyed()) return;
+      if (inactive()) return;
       const p = screen.getCursorScreenPoint(), r = bounds();
       if (r?.width && p.x >= r.x && p.y >= r.y && p.x < r.x+r.width && p.y < r.y+r.height)
         blurredAt = Date.now();
@@ -201,11 +202,11 @@ module.exports = function createTray({ root, profile, config, icon, quickSession
     // 等摘要和主题都绘制完成再一次显示。慢查询时最多额外等 600 ms，随后展示加载提示。
     let painted = false, prepared = false;
     function scheduleShow() {
-      if (quick !== win || closing || dismissing || win.isDestroyed() || !painted || win.isVisible()) return;
+      if (inactive() || !painted || win.isVisible()) return;
       clearTimeout(single);
       const delay = Math.max(0, revealAt - performance.now(), prepared ? 0 : 600);
       single = setTimeout(() => {
-        if (quick !== win || closing || dismissing || win.isDestroyed()) return;
+        if (inactive()) return;
         win.show();
         win.focus();
         interval = setInterval(() => {
@@ -214,7 +215,7 @@ module.exports = function createTray({ root, profile, config, icon, quickSession
       }, delay);
     }
     win.once('ready-to-show', () => {
-      if (quick !== win || closing || dismissing || win.isDestroyed()) return;
+      if (inactive()) return;
       // 按内容区补偿原生边框。用取整后的外框反推会在 175% 缩放时多减两像素。
       win.setBounds(target);
       if (nativeFrame) {
@@ -227,13 +228,15 @@ module.exports = function createTray({ root, profile, config, icon, quickSession
     });
     win.webContents.ipc.once('quick.ready', event => {
       // A late renderer acknowledgement can follow Escape, blur or window recycling.
-      if (quick !== win || closing || dismissing || win.isDestroyed() || event.sender.isDestroyed()) return;
+      if (inactive() || event.sender.isDestroyed()) return;
       const frame = event.senderFrame;
       if (!frame || frame !== win.webContents.mainFrame || frame.url !== url) return;
       prepared = true;
       scheduleShow();
     });
     win.loadURL(url).catch(() => { if (!win.isDestroyed()) win.destroy(); });
+    // 与速览页面并行准备摘要。页面请求会复用同一份缓存或在途查询。
+    if (resident && !sample && !fresh()) summary().catch(() => {});
   }
   ipcMain.handle('quick.action', async (event, action) => {
     if (!quick || quick.isDestroyed() || event.sender.isDestroyed() || !event.senderFrame || event.sender !== quick.webContents || event.senderFrame !== quick.webContents.mainFrame ||
@@ -251,7 +254,7 @@ module.exports = function createTray({ root, profile, config, icon, quickSession
     return contract.ok({});
   });
   function pause(value, fromSettings = false) {
-    if (!data || (sample && !resident)) return;
+    if (!data) return;
     if (fromSettings) require('../workers/access.cjs').store(config,'paused.json',value);
     prefs.paused = typeof value === 'boolean' ? value : !prefs.paused;
     data.pause(prefs.paused);
@@ -292,7 +295,6 @@ module.exports = function createTray({ root, profile, config, icon, quickSession
     try {
       await data?.opening?.();
       if (resident) resident.exit(); else app.quit();
-      return;
     } catch {
       dialog.showErrorBox('HourInk','退出未完成，请重试。');
     } finally {
@@ -343,7 +345,6 @@ module.exports = function createTray({ root, profile, config, icon, quickSession
       else if (!resident && !quick && result?.ok) summary().catch(() => {});
     },
     waking() { data?.refreshOnOpen(); clearTimeout(single); clearTimeout(recycle); destroyQuick(); },
-    released: release,
     park(win) {
       if (closing || tray?.isDestroyed()) return false;
       if (macOS) {

@@ -2,7 +2,7 @@
 // renderer, icon warm-up, listening port, browser profile or user-supplied path.
 const { join } = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { appendFileSync, readFileSync, renameSync, writeFileSync, existsSync } = require('node:fs');
+const { appendFileSync, readFileSync, existsSync } = require('node:fs');
 const { acquireWriter } = require('./storage.cjs');
 let start=Date.now();
 const id=process.env.TIMETRACE_QA;
@@ -37,7 +37,7 @@ async function runLocked(dbFile) {
   const flag=join(config,'paused.json');
   const paused=existsSync(flag) ? JSON.parse(readFileSync(flag,'utf8')) !== false : tray.paused;
   if (paused || tray.sample) return;
-  const { access, guardedRead, initialSince } = require('./access.cjs');
+  const { access, guardedRead, initialSince, store } = require('./access.cjs');
   const token = access(config, profile);
   if (!token) return;
   if (!manual && (prefs.automatic!==true || prefs.background!==true ||
@@ -70,8 +70,7 @@ async function runLocked(dbFile) {
     // A read spanning a long sleep or a backward clock change already counts
     // as the wake-up job. Keep the original cadence on ordinary completion.
     const lastStart = require('../main/window-plan.cjs').anchor(start, Date.now(), prefs.minutes);
-    writeFileSync(settings+'.tmp',JSON.stringify({...prefs,lastStart,lastSync}));
-    renameSync(settings+'.tmp',settings);
+    store(config,'sync.json',{...prefs,lastStart,lastSync});
   } finally { db.close(); }
   log('finish');
 }

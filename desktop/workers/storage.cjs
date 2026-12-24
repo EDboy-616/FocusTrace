@@ -9,11 +9,10 @@ function databaseFile(profile, existing=false) {
     [name, name + '-wal', name + '-shm', name + '-journal']);
   for (const path of [profile, dir, ...files, join(dir, 'writer.dirty')]) {
     const info = lstatSync(path, { throwIfNoEntry: false });
+    if (existing && path === file && !info?.isFile()) throw Error('missing snapshot');
     if (info && (info.isSymbolicLink() || (info.isFile() && info.nlink !== 1))) throw Error('unsafe storage');
   }
-  if (existing) {
-    if (!lstatSync(file).isFile()) throw Error('missing snapshot');
-  } else mkdirSync(dir, { recursive: true });
+  if (!existing) mkdirSync(dir, { recursive: true });
   return file;
 }
 

@@ -11,7 +11,7 @@ function readDays(db, { from, to, tz }, titles, select) {
 
   // 一次只读事务保证各天来自同一快照。沿用单日去重、切日、采样及前日统计口径。
   return db.transaction(() => {
-    const read = createRangeReader(db, first, last, titles);
+    const read = createRangeReader(db, first, last, { search: titles });
     const days = [];
     const failed = [];
     for (let i = 0; i < count; i++) {
@@ -73,6 +73,7 @@ export function searchTitles(db, params) {
     throw new RangeError('请选择有效时段。');
 
   const needle = query.trim().toLowerCase();
+  const selected = app && appKey(app);
   return readDays(db, params, true, (day) => {
     const start = part ? boundary(day, part[0], false) : 0;
     const end = part ? boundary(day, part[1], true) : day.dayMinutes;
@@ -80,7 +81,7 @@ export function searchTitles(db, params) {
     // 完整时间线先消除重叠，再匹配标题。保留单日原始边界供客户端核对快照。
     const events = day.events.filter(
       ([s, e, exe, title]) =>
-        s < end && e > start && (!app || appKey(exe) === appKey(app)) && title.toLowerCase().includes(needle),
+        s < end && e > start && (!selected || appKey(exe) === selected) && title.toLowerCase().includes(needle),
     );
     if (events.length) return { date: day.date, events };
   });

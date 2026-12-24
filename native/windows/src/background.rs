@@ -203,14 +203,6 @@ fn delay(p: &Value, tray: &Value, now: u64, battery: bool) -> Option<u32> {
         .delay(now, battery, false)
 }
 
-fn json(file: PathBuf) -> Option<Value> {
-    if !file.exists() {
-        return Some(Value::Null);
-    }
-    let bytes = fs::read(file).ok()?;
-    serde_json::from_slice(&bytes).ok()
-}
-
 pub struct Background {
     profile: PathBuf,
     config: PathBuf,
@@ -226,40 +218,46 @@ impl Background {
             retry_after: None,
         }
     }
-    fn state(&self) -> Option<Value> {
-        let mut state = json(self.config.join("tray.json"))?;
+    fn read(&self, name: &str) -> io::Result<Option<Value>> {
+        match fs::read(self.config.join(name)) {
+            Ok(bytes) => Ok(Some(serde_json::from_slice(&bytes)?)),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
+            Err(e) => Err(e),
+        }
+    }
+
+    // 每次决策只读一次各项偏好。缺少文件时保留旧版约定，读取失败不授予联动权限。
+    fn state(&self) -> Option<(Value, bool)> {
+        let mut state = self.read("tray.json").ok()?.unwrap_or_default();
         if !state.is_null() && !state.is_object() {
             return None;
         }
-        let path = self.config.join("paused.json");
-        if path.try_exists().ok()? {
-            state["paused"] = Value::Bool(json(path)?.as_bool()?);
+        if let Some(paused) = self.read("paused.json").ok()? {
+            state["paused"] = Value::Bool(paused.as_bool()?);
         }
-        if json(self.config.join("recording.json")).is_some_and(|p| p["stopped"] == true) {
+        let linked = match self.read("recording.json") {
+            Ok(Some(p)) => {
+                if p["stopped"] == true {
+                    state["sample"] = Value::Bool(true);
+                }
+                (p["mode"] == "linked" || p["mode"] == "login") && p["stopped"] == false
+            }
+            Ok(None) => state["exitMode"] == "linked" && state["paused"] != true,
+            Err(_) => false,
+        };
+        let access = self.read("access.json").ok()?;
+        let token = access.as_ref().and_then(|a| a["token"].as_str());
+        if access.is_some() && token.is_none() {
             state["sample"] = Value::Bool(true);
         }
-        let access = self.config.join("access.json");
-        if access.try_exists().ok()? && json(access)?["token"].as_str().is_none() {
-            state["sample"] = Value::Bool(true);
-        }
-        Some(state)
+        let follow = linked && state["sample"] == false && token.is_some_and(|t| t.len() == 36);
+        Some((state, follow))
     }
     pub fn can_follow(&self) -> bool {
-        self.state().is_some_and(|state| {
-            let file = self.config.join("recording.json");
-            let allowed = if file.exists() {
-                json(file).is_some_and(|p| {
-                    (p["mode"] == "linked" || p["mode"] == "login") && p["stopped"] == false
-                })
-            } else {
-                state["exitMode"] == "linked" && state["paused"] != true
-            };
-            allowed && state["sample"] == false
-        }) && json(self.config.join("access.json"))
-            .is_some_and(|a| a["token"].as_str().is_some_and(|t| t.len() == 36))
+        self.state().is_some_and(|(_, follow)| follow)
     }
     pub fn menu(&self, busy: bool) -> tray::MenuState {
-        let Some(state) = self.state() else {
+        let Some((state, _)) = self.state() else {
             return tray::MenuState::default();
         };
         tray::MenuState {
@@ -278,8 +276,8 @@ impl Background {
         if power.sleeping || !self.profile.join("data/events.db").is_file() {
             return None;
         }
-        let prefs = json(self.config.join("sync.json"))?;
-        let state = self.state()?;
+        let prefs = self.read("sync.json").ok()??;
+        let (state, _) = self.state()?;
         let wait = delay(&prefs, &state, now, power.battery())?;
         // A wall-clock adjustment must never extend a failed launch's retry delay.
         let retry = self.retry_after.map_or(0, |t| {
@@ -389,6 +387,48 @@ mod tests {
         for name in ["tray.json", "paused.json", "access.json"] {
             fs::remove_file(base.join(name)).unwrap();
         }
+        fs::remove_dir(base).unwrap();
+    }
+
+    #[test]
+    fn missing_settings_keep_legacy_defaults_but_invalid_values_block_sync() {
+        let base = std::env::temp_dir().join(format!("hourink-state-{}", std::process::id()));
+        fs::create_dir(&base).unwrap();
+        let bg = Background::new(base.clone(), base.clone());
+        let data = base.join("data");
+        fs::create_dir(&data).unwrap();
+        fs::write(data.join("events.db"), []).unwrap();
+        fs::write(
+            base.join("sync.json"),
+            r#"{"automatic":true,"background":true,"minutes":5}"#,
+        )
+        .unwrap();
+        let power = Power {
+            test_battery: Some(false),
+            ..Power::default()
+        };
+        assert!(bg.menu(false).local);
+        assert!(!bg.can_follow());
+        assert_eq!(bg.wait_ms(100, &power), Some(0));
+        for file in ["paused.json", "access.json", "tray.json"] {
+            let path = base.join(file);
+            for value in ["{", "42"] {
+                fs::write(&path, value).unwrap();
+                assert!(!bg.menu(false).local);
+                assert_eq!(bg.wait_ms(100, &power), None);
+                assert!(!bg.can_follow());
+            }
+            fs::remove_file(path).unwrap();
+        }
+        bg.pause(true).unwrap();
+        assert!(bg.menu(false).paused);
+        assert_eq!(bg.wait_ms(100, &power), None);
+        bg.pause(false).unwrap();
+        assert_eq!(bg.wait_ms(100, &power), Some(0));
+        fs::remove_file(base.join("paused.json")).unwrap();
+        fs::remove_file(base.join("sync.json")).unwrap();
+        fs::remove_file(data.join("events.db")).unwrap();
+        fs::remove_dir(data).unwrap();
         fs::remove_dir(base).unwrap();
     }
     #[test]

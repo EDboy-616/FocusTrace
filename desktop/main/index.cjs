@@ -162,15 +162,14 @@ function openMain(blank = false) {
     displayChanged = null;
     minimized = false;
     tray?.visibilityChanged();
-    tray?.released();
+    tray?.release();
   });
   win.once('ready-to-show', () => {
     place(win, initial);
     if (initial.maximized) win.maximize();
     win.show();
   });
-  const demo = sampleOnly;
-  win.loadURL(blank ? 'about:blank' : entry + (demo ? '?demo' : '')).catch(error => {
+  win.loadURL(blank ? 'about:blank' : entry + (sampleOnly ? '?demo' : '')).catch(error => {
     if (win.isDestroyed()) return;
     console.error('无法加载 HourInk', error.code);
     win.close();
@@ -204,7 +203,7 @@ if (!app.requestSingleInstanceLock()) {
         if (!quick) { quick = session.fromPartition('quick'); localOnly(quick); }
         return quick;
       }
-      tray = require('./tray.cjs')({ root, profile, config, icon, quickSession, data, openMain,
+      tray = require('./tray.cjs')({ root, config, icon, quickSession, data, openMain,
         current: () => main, visible, testing, contract, saver, resident, macOS });
       // One source of power events per mode. The resident also receives time changes.
       if (!resident) for (const event of ['suspend','resume','on-ac','on-battery']) {

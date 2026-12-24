@@ -36,9 +36,7 @@ function readSummary(profile, timeZone, estimates, last, now = Date.now()) {
 }
 
 function querySummary(service, localDate, summarize, timeZone, estimates, now = Date.now()) {
-  const date = localDate(now, timeZone);
-  const current = service.day({ date, tz:timeZone });
-  const prior = service.day({ date:localDate(current.startMs - 1, timeZone), tz:timeZone });
+  const [prior, current] = service.summaryDays(localDate(now, timeZone), timeZone);
   return summarize(current, prior, estimates);
 }
 

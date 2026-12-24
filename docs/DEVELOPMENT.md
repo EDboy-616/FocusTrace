@@ -1,6 +1,6 @@
 # HourInk 开发交接
 
-本轮以 [Windows v1.0.1](HourInk-v1.0.1.md) 为已发布基线。Windows 进入细节打磨阶段，下一项平台开发是 **在 Mac 上做 M1.1 数据验证**。macOS 真机、安装包、签名和公证均未验收。
+本轮以 [Windows v1.0.2](HourInk-v1.0.2.md) 为已发布基线。Windows 进入细节打磨阶段，下一项平台开发是 **在 Mac 上做 M1.1 数据验证**。macOS 真机、安装包、签名和公证均未验收。
 
 ## 新设备从哪里开始
 
@@ -10,14 +10,14 @@ cd HourInk
 git status --short --branch
 git log -1 --oneline
 git branch -r
-git merge-base --is-ancestor v1.0.1 HEAD
+git merge-base --is-ancestor v1.0.2 HEAD
 ```
 
 默认分支为 `main`。最后一条命令退出码为 0 表示包含正式版基线。旧分支的 macOS 前期适配已经合入主线。继续开发时以最新的 `origin/main` 为起点，保留后续提交的文档与工具。若新设备已有克隆，先检查工作区，再运行 `git fetch origin` 核对进度。
 
 | 工作 | 入口 | 当前状态 |
 | --- | --- | --- |
-| 桌面端 | [desktop](../desktop/README.md) · [Windows 正式版](https://github.com/EDboy-616/HourInk/releases/tag/v1.0.1) | `v1.0.1` 对应 `eae47df`，提供 Windows x64 安装包与校验文件 |
+| 桌面端 | [desktop](../desktop/README.md) · [Windows 正式版](https://github.com/EDboy-616/HourInk/releases/tag/v1.0.2) | `v1.0.2` 提供 Windows x64 安装包与校验文件 |
 | Mac | [路线](macos/README.md) · [交接表](macos/进度与交接.md) | Windows 先行验证 W0–W5 已完成。早期适配提交 `0f1a1f7` 已合并 |
 | 官网 | [线上页面](https://edboy-616.github.io/HourInk/) · [源码](https://github.com/EDboy-616/HourInk/tree/codex/gh-pages) | GitHub Pages 从 `codex/gh-pages` 根目录部署。交接时为 `e951cd0` |
 | 宣传片 | [48 秒版工程](../desktop/tools/studio/README.md) | 由示例界面、三维分镜和程序配乐重建横竖两版。旧的 `hourink-film.mjs` 对应 40 秒版 |

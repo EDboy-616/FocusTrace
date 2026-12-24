@@ -15,7 +15,7 @@ using System.Xml.Linq;
 
 [assembly: System.Reflection.AssemblyProduct("HourInk")]
 [assembly: System.Reflection.AssemblyCompany("EDboy-616")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.1.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.2.0")]
 [assembly: System.Reflection.AssemblyTitle("HourInk · WindowsIcons")]
 static class WindowsIcons
 {
@@ -28,6 +28,14 @@ static class WindowsIcons
         public readonly HashSet<string> Installed = new HashSet<string>(Equal);
         public readonly HashSet<string> Fallback = new HashSet<string>(Equal);
         public readonly Dictionary<string, string> Logos = new Dictionary<string, string>(Equal);
+        public Picture RunningIcon;
+
+        public bool LoadRunningIcon()
+        {
+            try { RunningIcon = FromExe(Running.First()); }
+            catch (Exception) { return false; }
+            return RunningIcon != null;
+        }
 
         // DisplayIcon can point into an older, versioned copy of an app.
         public HashSet<string> Paths
@@ -237,7 +245,7 @@ static class WindowsIcons
         var paths = match.Paths;
         if (paths.Count != 1) return null;
         string path = paths.First(), logo;
-        Picture png = FromExe(path);
+        Picture png = match.RunningIcon ?? FromExe(path);
         if (png == null)
         {
             // Windows system packages such as SearchHost can be hidden from AppsFolder.
@@ -267,8 +275,13 @@ static class WindowsIcons
             if (names.Count > 0)
             {
                 try { FindRunning(); } catch (Exception) { }
-                try { FindRegistered(); } catch (Exception) { }
-                try { FindApps(); } catch (Exception) { }
+                // 运行路径优先。整批已取得图标时无需再枚举注册表、快捷方式与商店应用。
+                if (names.Any(exe => Requested[exe].Running.Count != 1) ||
+                    names.Any(exe => !Requested[exe].LoadRunningIcon()))
+                {
+                    try { FindRegistered(); } catch (Exception) { }
+                    try { FindApps(); } catch (Exception) { }
+                }
                 foreach (string exe in names)
                 {
                     try

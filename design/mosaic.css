@@ -139,8 +139,7 @@
     linear-gradient(#0002, #000 34% 67%, #0001);
   mask-composite: intersect;
 }
-:is(.sunTile, .hitBand)[data-tone='0'] .sunArt,
-.rcTile:first-child .sunArt,
+.sunTile[data-tone='0'] .sunArt,
 [data-theme='dark'] .sunArt {
   --density: 0.29;
   color: color-mix(in srgb, var(--pigment, var(--tone, var(--accent))) 18%, white);

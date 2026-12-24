@@ -1,5 +1,5 @@
-import { dayBounds } from './aw-importer/calendar.mjs';
-import { dayData } from './aw-importer/day.mjs';
+import { dayBounds, localDate } from './aw-importer/calendar.mjs';
+import { createRangeReader, dayData } from './aw-importer/day.mjs';
 import { rangeData, searchTitles } from './aw-importer/range.mjs';
 import { runSync } from './aw-importer/sync.mjs';
 import { createIconLookup } from './app-icons/index.mjs';
@@ -29,6 +29,13 @@ export function createDataService(db, { icons = createIconLookup(), read, warn =
     sync: ({warmIcons = true} = {}) => syncing ??= tick(warmIcons).finally(() => { syncing = null; }),
     day({ date, tz }, titles = false) {
       return { ...dayData(db, date, tz, titles), sync: { ...last }, appIcons: true, iconRevision: icons.revision };
+    },
+    // 速览按日期递增读取两天，共用一次事件与采样查询。前一天按实际日界确定。
+    summaryDays(date, tz) {
+      const today = dayBounds(date, tz);
+      const prior = dayBounds(localDate(today.startMs - 1, tz), tz);
+      const read = createRangeReader(db, prior, today, { summary: true });
+      return [read(prior.date), { ...read(date), sync: { ...last } }];
     },
     range(params) { return { ...rangeData(db, params), sync: { ...last } }; },
     titles: params => searchTitles(db, params),

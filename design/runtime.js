@@ -162,8 +162,8 @@
       message.textContent = '暂时读不到设置，请稍后刷新。';
       return;
     }
-    show();
     if (local) return;
+    show();
     try {
       confirmTask(await request('task'));
     } catch {
@@ -263,6 +263,7 @@
   for (const button of minutes) button.onclick = () => change('minutes', +button.dataset.minutes);
 
   // 多个窗口只共享一个服务端调度器。页面不可见时不发起前台同步。
+  const serviceVisible = () => sheet.open && (!panel.hidden || $('#backgroundSettings')?.hidden === false);
   async function visible() {
     clearTimeout(timer);
     if (paused() || checking) return;
@@ -282,11 +283,11 @@
       const reconnected = previous && !status;
       observe(result, ran || reconnected);
       if (local && !sheet.open) window.activityPanel?.render(status,pending);
-      if (sheet.open && (!panel.hidden || $('#backgroundSettings')?.hidden === false)) show();
+      if (serviceVisible()) show();
     } catch {
       if (!stale()) {
         status = null;
-        if (sheet.open && (!panel.hidden || $('#backgroundSettings')?.hidden === false)) show();
+        if (serviceVisible()) show();
       }
     } finally {
       checking = false;

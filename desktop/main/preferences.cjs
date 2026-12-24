@@ -32,15 +32,6 @@ module.exports = function preferences({ profile, data, contract, testing, restor
         return error('INVALID_ARGUMENT');
       return ok(await updates.run(task,arg));
     }
-    const display = screen.getDisplayMatching(win.getBounds());
-    const version = app.getVersion();
-    const health = !demo && data?.health();
-    const platform = process.platform === 'darwin' ? 'macOS' : process.platform === 'win32' ? 'Windows' : process.platform;
-    const release = process.platform === 'darwin' ? process.getSystemVersion() : require('node:os').release();
-    const diagnostics = ['HourInk '+version, platform+' '+release+' '+process.arch,
-      'Electron '+process.versions.electron, 'Chromium '+process.versions.chrome,
-      '显示器 '+screen.getAllDisplays().length+' 台，当前缩放 '+Math.round(display.scaleFactor*100)+'%',
-      ...(health ? ['ActivityWatch '+(health.version || '—')+' · '+health.state+' · '+new Date(health.checked).toISOString()] : [])].join('\n');
     switch (action) {
       case 'login-item': {
         // 仅供具备系统回读能力的平台适配器使用。W4 使用内存替身。
@@ -51,15 +42,26 @@ module.exports = function preferences({ profile, data, contract, testing, restor
         }
         return ok({state:await loginItem.read()});
       }
-      case 'about': return ok({version, diagnostics});
-      case 'copy':
+      case 'about': case 'copy': {
+        const display = screen.getDisplayMatching(win.getBounds());
+        const version = app.getVersion();
+        const health = !demo && data?.health();
+        const platform = process.platform === 'darwin' ? 'macOS' : process.platform === 'win32' ? 'Windows' : process.platform;
+        const release = process.platform === 'darwin' ? process.getSystemVersion() : require('node:os').release();
+        const diagnostics = ['HourInk '+version, platform+' '+release+' '+process.arch,
+          'Electron '+process.versions.electron, 'Chromium '+process.versions.chrome,
+          '显示器 '+screen.getAllDisplays().length+' 台，当前缩放 '+Math.round(display.scaleFactor*100)+'%',
+          ...(health ? ['ActivityWatch '+(health.version || '—')+' · '+health.state+' · '+new Date(health.checked).toISOString()] : [])].join('\n');
+        if (action === 'about') return ok({version, diagnostics});
         if (!testing) clipboard.writeText(diagnostics);
         return ok({});
+      }
       case 'updates':
         if (!testing) await shell.openExternal('https://github.com/'+require('./identity.cjs').repository+'/releases');
         return ok({});
       case 'reset-window': {
         if (win.isFullScreen()) return error('UNAVAILABLE');
+        const display = screen.getDisplayMatching(win.getBounds());
         if (win.isMaximized()) win.unmaximize();
         const next = layout(null,[display],display,testing);
         win.setMinimumSize(next.minWidth,next.minHeight);
@@ -67,27 +69,28 @@ module.exports = function preferences({ profile, data, contract, testing, restor
         return ok({});
       }
       case 'storage': case 'backup': case 'open-data': case 'open-backups':
-      case 'backups': case 'verify-backup': case 'restore': break;
+      case 'backups': case 'verify-backup': case 'restore': case 'delete-backup': case 'backup-settings': break;
       default: return error('INVALID_ARGUMENT');
     }
     if (!data || demo) return error('FORBIDDEN');
     const file = databaseFile(profile,true);
     if (action === 'backup') return data.request('storage.backup',{});
     if (action === 'backups') return data.request('storage.backups',{});
-    if (action === 'verify-backup') {
-      if (!isBackupName(arg)) return error('INVALID_ARGUMENT');
-      return data.request('storage.verifyBackup',{name:arg});
+    if (action === 'backup-settings') {
+      if (typeof arg?.enabled !== 'boolean' || ![1,2,3].includes(arg.keep)) return error('INVALID_ARGUMENT');
+      return data.request('storage.setBackupSettings',{enabled:arg.enabled,keep:arg.keep});
     }
-    if (action === 'restore') {
+    const method = {'verify-backup':'storage.verifyBackup', 'delete-backup':'storage.deleteBackup', restore:'storage.restore'}[action];
+    if (method) {
       if (!isBackupName(arg)) return error('INVALID_ARGUMENT');
-      const result = await data.request('storage.restore',{name:arg});
-      if (result.ok) restored?.();
+      const result = await data.request(method,{name:arg});
+      if (result.ok && action === 'restore') restored?.();
       return result;
     }
     if (action === 'storage') {
       const sizes = await Promise.all(['','-wal','-shm','-journal'].map(suffix=>bytes(file+suffix)));
       const result = await data.request('storage.inspect',{});
-      return result.ok ? ok({...result.data, path:file, bytes:sizes.reduce((a,b)=>a+b,0)}) : result;
+      return result.ok ? ok({...result.data, path:file, backupsPath:backups, bytes:sizes.reduce((a,b)=>a+b,0)}) : result;
     }
     const folder = action === 'open-data' ? join(profile,'data') : backups;
     if (folder === backups) await fs.mkdir(folder,{recursive:true});

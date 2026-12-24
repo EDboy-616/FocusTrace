@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs';
 import Database from 'better-sqlite3';
 import { openDb } from '../src/aw-importer/sync.mjs';
 import { dayBounds } from '../src/aw-importer/calendar.mjs';
-import { createIconLookup, helper } from '../src/app-icons/index.mjs';
+import { createIconLookup, extract, helper } from '../src/app-icons/index.mjs';
 
 const bounds = dayBounds('2026-12-19', 'Asia/Shanghai');
 const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/aR8AAAAASUVORK5CYII=';
@@ -251,6 +251,8 @@ test(
   'Windows 助手从本机 Explorer 读取图标，找不到的应用不借用其图标',
   { skip: process.platform !== 'win32' || !existsSync(helper) },
   async (t) => {
+    const live = await extract(['explorer.exe']);
+    assert.equal(live.length, 1);
     const { db, add } = setup(t);
     add('EXPLORER.exe');
     add('timetrace-不存在的应用-例子.exe');
@@ -260,6 +262,7 @@ test(
       ['explorer.exe'],
     );
     const data = Buffer.from(entries[0].png, 'base64');
+    assert.deepEqual(entries[0], live[0], '直接命中和混合批次的图标、名称与背景应一致');
     assert.equal(data.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
     assert.equal(data.readUInt32BE(16), 64);
     assert.equal(data.readUInt32BE(20), 64);

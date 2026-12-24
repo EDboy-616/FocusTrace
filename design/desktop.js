@@ -11,7 +11,7 @@
     api.update({view,theme,motion,skin,palette,font,system:root.dataset.scheme==='system',estimates:estimateSwitch.checked});
   }
   new MutationObserver(publish).observe(root, { attributes:true,
-    attributeFilter:['data-source','data-view','data-theme','data-scheme','data-skin','data-palette','data-font','data-motion'] });
+    attributeFilter:['data-view','data-theme','data-scheme','data-skin','data-palette','data-font','data-motion'] });
   estimateSwitch.addEventListener('change',publish);
   const stop = api.listen(({page,key,...at}) => {
     if (page === 'caption' || page === 'closePrompt') controls?.(page,at);
@@ -95,13 +95,13 @@
     const panel = document.createElement('div');
     panel.className = 'traySettings';
     panel.innerHTML = `
-      <fieldset class="recordModes" aria-label="启动模式">
-        <label><input type="radio" name="recordMode" value="background" disabled>
-          <span><strong>仅后台记录</strong><em>推荐</em><small>登录时只启动 ActivityWatch。退出 HourInk 后继续记录，下次打开自动补齐。</small></span></label>
-        <label><input type="radio" name="recordMode" value="linked" disabled>
-          <span><strong>随应用启停</strong><small>登录时不启动。打开 HourInk 开始记录，最小化到托盘时继续，退出时停止。</small></span></label>
-        <label><input type="radio" name="recordMode" value="login" disabled>
-          <span><strong>开机启动 HourInk</strong><small>登录时静默启动并同步，仅显示 HourInk 托盘。可随时速览，退出即停止记录。</small></span></label>
+      <fieldset class="recordModes" aria-label="启动模式" disabled>
+        <label><input type="radio" name="recordMode" value="background">
+          <span><strong>仅后台记录</strong><em>推荐</em><small>登录时启动 ActivityWatch，退出 HourInk 后继续记录。</small></span></label>
+        <label><input type="radio" name="recordMode" value="linked">
+          <span><strong>随应用启停</strong><small>打开 HourInk 开始记录，最小化时继续，退出时停止。</small></span></label>
+        <label><input type="radio" name="recordMode" value="login">
+          <span><strong>开机启动 HourInk</strong><small>登录后在托盘运行并同步，退出时停止记录。</small></span></label>
       </fieldset>
       <div class="option recordAction"><div><span id="recordTitle">本机记录</span>
         <small id="recordNote" role="status"></small></div>
@@ -175,17 +175,13 @@
     };
     function show(p) {
       if (!p) return;
-      state = p;
       showClose();
-      for (const radio of fields.elements) {
-        radio.checked = radio.value === p.mode;
-        radio.disabled = busy;
-      }
+      for (const radio of fields.elements) radio.checked = radio.value === p.mode;
       root.dataset.recording = p.mode;
       toggle.textContent = p.stopped ? '恢复记录' : '停止记录';
-      toggle.disabled = busy || !p.authorized || p.external;
+      toggle.disabled = !p.authorized || p.external;
       $('#recordTitle').textContent = p.external ? '独立采集正在运行' : p.stopped ? '记录已停止' : '本机记录';
-      $('#recordNote').textContent = busy ? '正在切换，请稍候…' : p.external ?
+      $('#recordNote').textContent = p.external ?
         '当前使用独立运行的 ActivityWatch。请从它的菜单停止，再重新打开 HourInk。' :
         !p.authorized ? '请先在「同步」中授予读取权限。' :
         p.stopped ? '已停用自动启动，恢复后按所选模式记录。' : '暂停同步只暂停导入。停止记录会一并关闭自动启动。';
@@ -205,7 +201,8 @@
         warning.textContent = '操作未完成。请检查记录组件和 Windows 任务计划程序后重试。';
         warning.hidden = false;
       } finally {
-        busy = fields.disabled = false;
+        busy = false;
+        fields.disabled = !state;
         show(state);
       }
     }

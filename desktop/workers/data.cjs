@@ -2,7 +2,8 @@ const { join } = require('node:path');
 const { lstatSync } = require('node:fs');
 const { pathToFileURL } = require('node:url');
 const { acquireWriter } = require('./storage.cjs');
-const { createBackup, listBackups, verifyBackup, restoreBackup, cleanInterruptedRestore } = require('./protect.cjs');
+const { createBackup, listBackups, verifyBackup, restoreBackup,
+  autoBackup, backupSettings, setBackupSettings, deleteBackup, cleanInterruptedBackups } = require('./protect.cjs');
 const {access,guardedRead,initialSince} = require('./access.cjs');
 const [root, profile, helper, config] = process.argv.slice(2);
 const { ok, error, encodeDay } = require(join(root, 'shared/contracts/v1.cjs'));
@@ -17,15 +18,15 @@ async function start() {
   const { dayBounds, localDate } = await load('aw-importer/calendar.mjs');
   const { createIconLookup, extract } = await load('app-icons/index.mjs');
   const writer = acquireWriter(profile);
-  cleanInterruptedRestore(writer.file);
   let db = openDb(writer.file);
   const icons = createIconLookup(exes => extract(exes, helper));
   const source = await load('aw-importer/source.mjs');
   let active;
   const read = (...args) => active.read(...args);
   let service = createDataService(db, { icons, read });
-  let backingUp = false;
+  let writingBackups = false;
   let exclusive = false;
+  let autoWarning, restoreWarning;
   const busy = () => Object.assign(Error('busy'), { code: 'BUSY' });
 
   function reopen() {
@@ -36,25 +37,27 @@ async function start() {
     service = createDataService(db, { icons, read });
   }
 
-  async function backup() {
-    if (backingUp || exclusive) throw busy();
-    backingUp = true;
+  async function writeBackups(action) {
+    if (writingBackups || exclusive) throw busy();
+    writingBackups = true;
     try {
-      return await createBackup(db, profile, 'manual');
+      return await action();
     } finally {
-      backingUp = false;
+      writingBackups = false;
     }
   }
 
   async function restore(name) {
-    if (backingUp || exclusive || jobs.size) throw busy();
+    if (writingBackups || exclusive || jobs.size) throw busy();
     exclusive = true;
     try {
       await service.drain();
       const result = await restoreBackup({ profile, file: writer.file, db, name });
+      restoreWarning = result.warning;
       reopen();
       return result;
     } catch (failure) {
+      if (failure.message === 'pending recovery') restoreWarning = 'recovery';
       try {
         if (!db || !db.open) reopen();
       } catch {
@@ -67,18 +70,33 @@ async function start() {
   }
 
   async function execute(method, input) {
-    if (exclusive) throw busy();
-    if (!db) throw busy();
+    if (exclusive || !db) throw busy();
     const { timeZone: tz, ...args } = input;
     const params = { ...args, tz };
     switch (method) {
-      case 'storage.backup': return backup();
-      case 'storage.backups': return { items: listBackups(profile) };
-      case 'storage.verifyBackup': return verifyBackup(profile, args.name);
+      case 'storage.backup': return writeBackups(() => createBackup(db, profile));
+      case 'storage.deleteBackup': return writeBackups(() => deleteBackup(profile, args.name));
+      case 'storage.setBackupSettings': return writeBackups(async () => {
+        const settings = await setBackupSettings(profile, config, args);
+        if (!settings.enabled || autoWarning === 'cleanup' || settings.warning) autoWarning = settings.warning;
+        return settings;
+      });
+      case 'storage.verifyBackup':
+        if (writingBackups) throw busy();
+        return verifyBackup(profile, args.name);
       case 'storage.restore': return restore(args.name);
-      case 'storage.inspect': {
+      case 'storage.backups': case 'storage.inspect': {
+        await startup;
+        if (writingBackups || exclusive) throw busy();
+        const result = { warning: restoreWarning || autoWarning };
+        try { result.items = listBackups(profile); }
+        catch { result.warning = 'list'; }
+        try { result.settings = backupSettings(config); }
+        catch { result.warning = 'config'; }
+        if (method === 'storage.backups') return result;
         const exists = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='app_icons'").get();
-        return {icons:exists ? db.prepare('SELECT count(*) FROM app_icons WHERE png IS NOT NULL').pluck().get() : 0};
+        result.icons = exists ? db.prepare('SELECT count(*) FROM app_icons WHERE png IS NOT NULL').pluck().get() : 0;
+        return result;
       }
       case 'records.getSummary': return querySummary(service, localDate, summarize, tz, args.estimates);
       case 'records.getDay':
@@ -113,6 +131,17 @@ async function start() {
     }
   }
   const jobs = new Set();
+  // 启动只检查一次。备份失败不影响读库，退出时仍等待在途写入。
+  const startup = writeBackups(async () => {
+    const { names, warning } = await cleanInterruptedBackups(profile, writer.file);
+    restoreWarning = warning;
+    autoWarning = (await autoBackup(db, profile, config, Date.now(), names))?.warning;
+  }).catch(error => {
+    autoWarning = ['ENOSPC', 'SQLITE_FULL'].includes(error.code) ? 'space' :
+      ['EACCES', 'EPERM', 'SQLITE_READONLY'].includes(error.code) ? 'permission' : 'failed';
+  });
+  jobs.add(startup);
+  startup.finally(() => jobs.delete(startup));
   port.on('message', async ({ data: { id, method, input } }) => {
     if (method === 'cancel') return active?.controller.abort();
     if (method === 'close') {

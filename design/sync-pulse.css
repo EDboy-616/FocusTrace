@@ -11,9 +11,9 @@
     var(--hover) 50%,color-mix(in srgb,var(--result) 8%,var(--bg)));
 }
 .serviceHead .pulseStream canvas { display:block; width:100%; min-width:0; height:44px }
-.pulseStream:is([data-status=ready],[data-status=sample]) { --result:var(--muted) }
+.pulseStream[data-status=ready] { --result:var(--muted) }
 .pulseStream:is([data-status=pause],[data-status=locked]) { --result:var(--muted); --source:var(--muted) }
-.pulseStream:is([data-status=pause],[data-status=sample],[data-status=locked],[data-status=down]) canvas {
+.pulseStream:is([data-status=pause],[data-status=locked],[data-status=down]) canvas {
   filter:grayscale(.85); opacity:.54;
 }
 .pulseStream[data-status=issue] { --result:light-dark(#a46104,#ffc160) }
@@ -33,7 +33,7 @@
   transform:scale(calc(1 + var(--beat)*.06));
 }
 .pulseIcon:last-child path { stroke-width:3.25 }
-.pulseStream:is([data-status=locked],[data-status=sample]) .pulseIcon:last-child path { stroke-width:2.35 }
+.pulseStream[data-status=locked] .pulseIcon:last-child path { stroke-width:2.35 }
 .pulseIcon:is(:hover,:focus-visible)::after {
   content:attr(aria-label); position:absolute; top:calc(100% + 7px); padding:5px 10px;
   font-size:var(--caption); white-space:nowrap; background:var(--ink); color:var(--bg);

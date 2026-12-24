@@ -16,7 +16,7 @@ const duration = (ms, big = false) => {
   return (h ? h+'<small>小时</small>' : '') + m+'<small>分</small>';
 };
 const color = i => 'var(--c'+Math.min(i,4)+')';
-const topIndex = (list) => list.indexOf(Math.max(...list));
+const periods = ['上午','下午','晚上'];
 const sum = values => values.reduce((n,v)=>n+v,0);
 function chapters(s) {
   s.periods.forEach((part,i) => {
@@ -24,7 +24,7 @@ function chapters(s) {
     line.className = 'period';
     line.style.setProperty('--color',color(i));
     line.style.setProperty('--share',part.ms/s.total*100+'%');
-    line.innerHTML = '<span>'+['上午','下午','晚上'][i]+'</span><strong></strong><b>'+duration(part.ms)+'</b>';
+    line.innerHTML = '<span>'+periods[i]+'</span><strong></strong><b>'+duration(part.ms)+'</b>';
     line.querySelector('strong').textContent = part.name || '—';
     el('plot').append(line);
   });
@@ -32,49 +32,52 @@ function chapters(s) {
 function chart(view,s) {
   const plot = el('plot');
   plot.replaceChildren();
-  plot.setAttribute('aria-label',s.total ? s.periods.map((part,i) =>
-    ['上午','下午','晚上'][i]+duration(part.ms)).join('，') : '暂无活动记录');
-  if (!s.total) return;
+  if (!s.total) return plot.setAttribute('aria-label','暂无活动记录');
+  if (view === 'b' || view === 'c')
+    plot.setAttribute('aria-label',s.periods.map((part,i) => periods[i]+duration(part.ms)).join('，'));
   if (view === 'b') return chapters(s);
-  const peak = topIndex(s.hourly);
+  const maximum = Math.max(...s.hourly), peak = s.hourly.indexOf(maximum);
   const x = i => (i+.5)*320/24;
-  const y = n => 80-n/Math.max(1,s.hourly[peak])*55;
-  const bars = s.hourly.map((n,i)=>'<rect x="'+(x(i)-4)+'" y="'+(80-(80-y(n))*.27)+
-    '" width="8" rx="2" height="'+Math.max(1,(80-y(n))*.27)+'" fill="'+(n?'var(--accent)':'var(--line)')+'"/>').join('');
-  let svg = [0,6,12,18,24].map(h=>'<text y="99" text-anchor="'+(!h?'start':h===24?'end':'middle')+
+  const y = n => 80-n/Math.max(1,maximum)*55;
+  let svg = view === 'c' ? '' : [0,6,12,18,24].map(h=>'<text y="99" text-anchor="'+(!h?'start':h===24?'end':'middle')+
     '" x="'+(h*320/24)+'">'+String(h).padStart(2,'0')+'</text>').join('');
   if (view === 'a') {
     let path = 'M0 80';
-    const fill = 'url(#ocean)';
     s.hourly.forEach((n,i) => {
       const mid = i*320/24;
       path += ' C'+mid+' '+y(s.hourly[i-1]||0)+' '+mid+' '+y(n)+' '+x(i)+' '+y(n);
     });
     svg += '<defs><linearGradient id="ocean" x2="0" y2="1"><stop stop-color="var(--c0)" stop-opacity=".52"/>'+
       '<stop offset="1" stop-color="var(--c0)" stop-opacity=".03"/></linearGradient></defs>'+
-      '<path d="'+path+' L320 80Z" fill="'+fill+'"/><path d="'+path+'" fill="none" stroke="var(--c0)" stroke-width="2.6"/>'+
+      '<path d="'+path+' L320 80Z" fill="url(#ocean)"/><path d="'+path+'" fill="none" stroke="var(--c0)" stroke-width="2.6"/>'+
       '<circle cx="'+x(peak)+'" cy="25" r="4" fill="var(--c0)"/>'+
       '<text x="'+Math.min(218,Math.max(1,x(peak)-47))+'" y="12">'+peak+' 时 · '+duration(s.hourly[peak])+'</text>';
   } else if (view === 'c') {
-    const amounts = s.periods.map(p=>p.ms);
-    svg = amounts.map((n,i) => {
+    svg = s.periods.map(({ms:n},i) => {
       const r = 45-i*12, cy=28+i*29;
       return '<circle cx="75" cy="53" r="'+r+'" fill="none" stroke="var(--line)" stroke-width="5"/>'+
         '<circle class="ring" cx="75" cy="53" r="'+r+'" fill="none" stroke="'+color(i)+'" stroke-width="'+(n?6:0)+
         '" transform="rotate(-90 75 53)" pathLength="100" stroke-linecap="round" stroke-dasharray="'+n/s.total*100+' 100"/>'+
         '<circle cx="141" cy="'+(cy-4)+'" r="4" fill="'+color(i)+'"/><text x="153" y="'+cy+'">'+
-        ['上午','下午','晚上'][i]+'</text><text x="215" y="'+cy+'" text-anchor="end">'+Math.round(n/s.total*100)+
+        periods[i]+'</text><text x="215" y="'+cy+'" text-anchor="end">'+Math.round(n/s.total*100)+
         '%</text><text x="315" y="'+cy+'" text-anchor="end">'+duration(n)+'</text>';
     }).join('')+'<path d="M75 41L78 50L87 53L78 56L75 65L72 56L63 53L72 50Z" fill="var(--accent)"/>';
   } else {
+    const bars = s.hourly.map((n,i)=>{
+      const height = (80-y(n))*.27;
+      return '<rect x="'+(x(i)-4)+'" y="'+(80-height)+'" width="8" rx="2" height="'+Math.max(1,height)+
+        '" fill="'+(n?'var(--accent)':'var(--line)')+'"/>';
+    }).join('');
     const blocks = s.top.slice(0,4).map(a=>a.ms);
-    if (sum(blocks) < s.total) blocks.push(s.total-sum(blocks));
+    const other = s.total-sum(blocks);
+    if (other > 0) blocks.push(other);
     function tile(list,start,left,top,w,h) {
       if (list.length===1) return '<rect rx="5" x="'+left+'" y="'+top+'" width="'+w+'" height="'+h+'" fill="'+color(start)+'"/>'+
         (start===0 ? '<rect rx="5" x="'+left+'" y="'+top+'" width="'+w+'" height="'+h+'" fill="url(#engraving)"/>' : '');
-      const split = list.length > 3 && list[0] < sum(list)*.36 ? 2 : 1;
+      const total = sum(list);
+      const split = list.length > 3 && list[0] < total*.36 ? 2 : 1;
       const a = list.slice(0,split), b=list.slice(split);
-      const ratio = Math.max(.19,Math.min(.81,sum(a)/sum(list)));
+      const ratio = Math.max(.19,Math.min(.81,sum(a)/total));
       const n = ((w>=h?w:h)-4)*ratio;
       return w>=h ? tile(a,start,left,top,n,h)+tile(b,start+split,left+n+4,top,w-n-4,h)
         : tile(a,start,left,top,w,n)+tile(b,start+split,left,top+n+4,w,h-n-4);
@@ -140,9 +143,6 @@ window.addEventListener('keydown', e => { if (e.key==='Escape') bridge.close(); 
 el('close').onclick = () => bridge.close();
 const off = bridge.listen(draw);
 window.addEventListener('pagehide',off,{once:true});
-bridge.getSummary().then(result => {
-  if (result.ok) draw(result.data);
-  else el('empty').textContent = '暂时读不到用时记录';
-}).catch(() => {
-  el('empty').textContent = '暂时读不到用时记录';
-}).finally(() => window.dispatchEvent(new Event('quick-rendered')));
+const unavailable = () => { el('empty').textContent = '暂时读不到用时记录'; };
+bridge.getSummary().then(result => result.ok ? draw(result.data) : unavailable())
+  .catch(unavailable).finally(() => window.dispatchEvent(new Event('quick-rendered')));

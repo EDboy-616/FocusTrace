@@ -61,12 +61,21 @@ try {
     for (const view of 'abcd') {
       await p.evaluate(view=>workspace.changeTheme(view),view);
       await p.evaluate(view=>document.querySelector('.schemeSettings [data-scheme='+('ac'.includes(view)?'dark':'light')+']').click(),view);
+      // 测量静止图标。悬停与键盘聚焦会放大 SVG，移开后仍有 transform 过渡。
+      await p.mouse.move(8,100);
+      await p.evaluate(()=>document.querySelector('#caption :focus')?.blur());
+      await p.waitForFunction(()=>[...document.querySelectorAll('#caption svg')].every(svg=>
+        getComputedStyle(svg).transform==='none' && !svg.getAnimations().length));
       const coords=await p.evaluate(()=>[...document.querySelectorAll('#caption button')].map(b=>{
         const a=b.getBoundingClientRect(), i=b.querySelector('svg').getBoundingClientRect();
-        return [a.width,i.width,i.height,i.y,Math.abs(i.x+i.width/2-a.x-a.width/2),Math.abs(i.y+i.height/2-a.y-a.height/2)].map(x=>Number(x.toFixed(3)));
+        return [a.width,i.width,i.height,i.y,Math.abs(i.x+i.width/2-a.x-a.width/2),Math.abs(i.y+i.height/2-a.y-a.height/2)];
       }));
       assert.equal(coords.length,3);
-      for(const c of coords) assert.deepEqual(c,[46,16,16,coords[0][3],0,0]);
+      for(const c of coords) {
+        assert.deepEqual(c.slice(0,4).map(x=>Number(x.toFixed(3))),[46,16,16,Number(coords[0][3].toFixed(3))]);
+        // Blink 布局单位是 1/64 CSS px，奇数单位居中后可能落在半个单位上。
+        assert.ok(c[4]<1/64 && c[5]<1/64,'标题栏图标偏心 '+c.slice(4));
+      }
       if(view==='d') await shot('caption-'+font);
       await close();
       await p.waitForSelector('#closePrompt[open]');

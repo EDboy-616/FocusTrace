@@ -1,7 +1,9 @@
 const { join } = require('node:path');
-const { writeFileSync, renameSync } = require('node:fs');
+const { access, setAccess, store } = require('../workers/access.cjs');
 const { readSummary } = require('../workers/summary-cache.cjs');
 const { read } = require('./layout.cjs');
+
+const storageWrites = new Set(['storage.backup', 'storage.restore', 'storage.deleteBackup', 'storage.setBackupSettings']);
 
 module.exports = function createDesktopData({ profile, config, root, helper, contract, testing, visible,
   completed, changed, powerMonitor, resident, managedRecording, loadSource,
@@ -44,7 +46,7 @@ module.exports = function createDesktopData({ profile, config, root, helper, con
         if (!requests.size && onIdle) { onIdle(); onIdle = null; }
         resolve(result);
       };
-      const slow = ['sync.run', 'storage.backup', 'storage.verifyBackup', 'storage.restore'].includes(method);
+      const slow = method === 'sync.run' || method.startsWith('storage.');
       const timer = setTimeout(() => finish(error('TIMEOUT')), slow ? 90000 : 20000);
       requests.set(id, finish);
       try { child.postMessage({ id, method, input }); }
@@ -58,7 +60,6 @@ module.exports = function createDesktopData({ profile, config, root, helper, con
   let demo = true, sleeping = false, notifying = false;
   let last = resident ? prefs?.lastSync : undefined;
   let savedStart = independent ? prefs?.lastStart : undefined;
-  const {access,setAccess} = require('../workers/access.cjs');
   let token = access(config, profile, managedRecording);
   // 读取许可独立于 Windows 采集策略。只读平台不加载组件管理器，也不读取 recording.json。
   const component = managedRecording ? require('../workers/component.cjs') : null;
@@ -115,8 +116,7 @@ module.exports = function createDesktopData({ profile, config, root, helper, con
   function persist({automatic, background, minutes} = plan.status(), allow = battery) {
     // 独立入口只保存成功一轮的排期，重启时从 SQLite 读取实际截止点。
     const lastStart = resident ? plan.lastStart() : savedStart;
-    writeFileSync(path + '.tmp', JSON.stringify({automatic,background,minutes,battery:allow,lastStart,lastSync:resident ? last : undefined}));
-    renameSync(path + '.tmp', path);
+    store(config, 'sync.json', {automatic, background, minutes, battery:allow, lastStart, lastSync:resident ? last : undefined});
   }
   function remember(value) {
     last = value;
@@ -216,7 +216,7 @@ module.exports = function createDesktopData({ profile, config, root, helper, con
       if (action==='acknowledge') {
         if (!last?.missing || !last.channels?.gapId || last.stale || last.failure) return error('UNAVAILABLE');
         acknowledged = last.channels.gapId;
-        require('../workers/access.cjs').store(config,'acknowledged-gap.json',{id:acknowledged});
+        store(config,'acknowledged-gap.json',{id:acknowledged});
         completed();
         return ok(status(last));
       }
@@ -251,7 +251,7 @@ module.exports = function createDesktopData({ profile, config, root, helper, con
     async request(method, input) {
       if (closing) return error('UNAVAILABLE');
       if (demo && method.startsWith('storage.')) return error('FORBIDDEN');
-      if (independent && (method === 'storage.backup' || method === 'storage.restore'))
+      if (independent && storageWrites.has(method))
         return maintenance ? error('UNAVAILABLE') : protect(method, input);
       if (method === 'sync.run' && !enabled()) return error('PAUSED');
       // 撤权必须立即生效；普通读请求在换库完成后再读取新快照。

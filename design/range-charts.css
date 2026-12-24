@@ -1,6 +1,5 @@
 .rangeCharts {
   container: rangeChart / inline-size;
-  --rcWash: color-mix(in srgb, var(--accent) 7%, var(--bg));
   min-width: 0;
   padding: clamp(0.75rem, 2.2vw, 1.55rem);
   border: 1px solid var(--line); border-radius: 1.2rem;
@@ -133,7 +132,7 @@
   text-align: right;
 }
 .rcSeaPlot {
-  height: clamp(12rem, 28vw, 18rem);
+  height: 100%;
   border-right: 0;
   background: repeating-linear-gradient(
     to bottom,
@@ -373,7 +372,6 @@
 .rcAxes { padding-top:.55rem; padding-bottom:0; }
 .rcDayWave { flex:none; height:6rem; }
 .rcSea { min-height:0; flex:1; }
-.rcSeaPlot { height:100%; }
 .apSurf .rcWave { display:grid; grid-template-columns:minmax(0,1fr); gap:0; }
 .apSurf .rcWave .rcWater,.apSurf .rcAxes > span { grid-column:1; }
 .apSurf .rcWave .rcWater { grid-row:1; }

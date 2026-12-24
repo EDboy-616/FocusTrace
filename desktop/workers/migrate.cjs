@@ -11,8 +11,8 @@ const { pathToFileURL } = require('node:url');
 const Database = require('better-sqlite3');
 const { copySnapshot, fingerprint } = require('./protect.cjs');
 
-// 只迁移用户可见的界面、托盘、同步与暂停偏好。缓存、日志、备份和浏览器数据不随迁。
-const PREF_FILES = ['window.json', 'tray.json', 'sync.json', 'paused.json'];
+// 只迁移用户偏好。缓存、日志、备份副本和浏览器数据不随迁。
+const PREF_FILES = ['window.json', 'tray.json', 'sync.json', 'paused.json', 'backups.json'];
 
 let modules;
 async function load() {
@@ -89,8 +89,11 @@ async function migrateProfile({
     mkdirSync(join(staging, 'data'));
     mkdirSync(join(staging, 'config'));
     const preferences = [];
+    const nested = join(from, 'config');
     for (const name of PREF_FILES) {
-      const path = join(from, name);
+      // 备份偏好在安装版位于 config，旧版和 QA 档案使用扁平目录。
+      const path = name === 'backups.json' && lstatSync(nested, { throwIfNoEntry: false })?.isDirectory()
+        && existsSync(join(nested, name)) ? join(nested, name) : join(from, name);
       const info = lstatSync(path, { throwIfNoEntry: false });
       if (!info) continue;
       if (!info.isFile() || info.isSymbolicLink() || info.nlink !== 1) throw Error('来源偏好文件无效');

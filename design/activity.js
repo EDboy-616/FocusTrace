@@ -14,7 +14,6 @@
     issue:'M20 12.6v9.3m0 5.1v.3',
     down:'M13.6 13.6l12.8 12.8m-12.8 0 12.8-12.8',
     locked:'M14 18h12v10H14zM16.3 18v-3.4a3.7 3.7 0 1 1 7.4 0V18',
-    sample:'M12 16l8-4 8 4-8 4zM12 21l8 4 8-4m-16 4.5 8 4 8-4'
   };
   const endpoint = `<span class="pulseIcon" role="img" tabindex="0">
     <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="16.4" stroke-width="2.25"/><path/></svg>
@@ -22,7 +21,7 @@
   const stream = document.createElement('div');
   stream.className = 'pulseStream';
   stream.innerHTML = endpoint+'<canvas aria-hidden="true"></canvas>'+endpoint;
-  const [origin,canvas,result] = stream.children;
+  const [origin,,result] = stream.children;
   origin.id = 'awName';
   function icon(node,shape,text) {
     node.setAttribute('aria-label',text);
@@ -62,13 +61,15 @@
   $('#syncMinutes').before(interval);
   interval.append($('#syncMinutes'));
   const advanced = $('#awAdvanced');
-  message.insertAdjacentHTML('beforebegin','<p class="settingNote" id="awState" role="status"></p>');
-  const acknowledge = document.createElement('button');
-  acknowledge.className='settingAction';
-  acknowledge.id='acknowledgeGap';
-  acknowledge.textContent='清除本次缺口提示';
-  acknowledge.hidden=true;
-  $('#awState').after(acknowledge);
+  const stopHint = $('#awStopHint');
+  stopHint.title = managedRecording ? '暂停同步不影响采集。要停止或恢复记录，请前往「启动」。' :
+    '暂停同步只暂停导入，ActivityWatch 独立运行。';
+  stopHint.setAttribute('aria-label',stopHint.title);
+  icon(origin,'pulse','ActivityWatch');
+  message.insertAdjacentHTML('beforebegin',
+    '<p class="settingNote" id="awState" role="status"></p>' +
+    '<button class="settingAction" id="acknowledgeGap" hidden>清除本次缺口提示</button>');
+  const acknowledge = $('#acknowledgeGap');
   acknowledge.onclick = async()=>{
     const response=await window.timeTrace.desktop.acknowledgeGap();
     if (response.ok) runtime.update(response.data);
@@ -119,7 +120,6 @@
   const evidence = value => typeof value === 'number' ? stamp(value) :
     ({missing:'未发现',empty:'等待首条',invalid:'时间异常'})[value] || '未核对';
   function describe(s) {
-    if (sample) return ['示例模式','idle','sample','切换记录'];
     if (!s) return ['正在检查','idle','check','重试'];
     if (!s.authorized) return ['未授权','idle','grant','授权连接'];
     if (managedRecording && s.recording?.stopped && !s.recording.external) return ['已停止记录','idle','record','恢复记录'];
@@ -153,7 +153,6 @@
   }
   // 星流表达连接情况。历史有缺口时即使仍在传输，也不显示正常对勾。
   function pulseStatus(text,mode,key) {
-    if (key === 'sample') return 'sample';
     if (key === 'grant') return 'locked';
     if (key === 'resume' || key === 'record') return 'pause';
     if (mode === 'down') return 'down';
@@ -169,12 +168,11 @@
     action = key;
     const state = pulseStatus(text,mode,key);
     stream.dataset.status = state;
-    icon(origin,sample ? 'sample' : 'pulse',sample ? '示例数据' : 'ActivityWatch');
     icon(result,state,text);
     if (meter.textContent !== text) meter.textContent = text;
     meter.hidden = state === 'live';
     time.hidden = !meter.hidden;
-    const confirmed = !sample && s?.authorized && sync?.at ? '已确认至 '+stamp(sync.at) : '';
+    const confirmed = s?.authorized && sync?.at ? '已确认至 '+stamp(sync.at) : '';
     if (time.textContent !== confirmed) time.textContent = confirmed;
     readout.title = time.hidden && confirmed ? text+' · '+confirmed : text;
     button.hidden = false;
@@ -184,15 +182,12 @@
     if (title !== '立即同步') delete button.dataset.receipt;
     if (!button.dataset.receipt && pending !== 'sync') label.textContent = busy ? '请稍候' : title;
     button.setAttribute('aria-label',label.textContent);
-    $('#pauseRow').hidden = sample || !s?.authorized || s.paused;
+    const stopped = !s?.authorized || s.paused;
+    $('#pauseRow').hidden = stopped;
     $('#awCheck').disabled = !!s?.paused;
     $('#awInstall').hidden = !managedRecording || h?.installation !== 'absent';
-    advanced.hidden = sample || !s?.authorized;
+    advanced.hidden = !s?.authorized;
     acknowledge.hidden = text!=='历史有缺口' || !sync?.channels?.gapId;
-    const stopHint = $('#awStopHint');
-    stopHint.title = managedRecording ? '暂停同步不影响采集。要停止或恢复记录，请前往「启动」。' :
-      '暂停同步只暂停导入，ActivityWatch 独立运行。';
-    stopHint.setAttribute('aria-label',stopHint.title);
     if (!advanced.hidden) {
       const server = $('#awServer'), latest = $('#awLatest');
       server.textContent = h?.state === 'online' ? 'ActivityWatch ' + h.version : text;
@@ -214,10 +209,9 @@
       sync?.pending ? '最近几条记录还在核对。' :
       text.includes('延迟') ? '锁屏或休眠会影响更新时间，请稍后重新检测。' : '';
     $('#awCheck').textContent = key === 'help' && h?.state === 'online' ? '重新同步' : '重新检测';
-    source.dataset.health = sample ? '' : mode;
-    if (!sample && (key==='help'||key==='start'||key==='check') && s) source.textContent = '需要处理';
-    else if (source.textContent === '需要处理') source.textContent = sample ? '示例数据' : '本机记录';
-    const stopped = sample || !s?.authorized || s.paused;
+    source.dataset.health = mode;
+    if (s && ['help','start','check'].includes(key)) source.textContent = '需要处理';
+    else if (source.textContent === '需要处理') source.textContent = '本机记录';
     stars(stopped ? 'pause' : mode);
   }
   async function control(key) {
@@ -242,7 +236,6 @@
   function primary() {
     if (action === 'record') { $('#backgroundTab').click(); return $('#toggleRecording').focus(); }
     if (action === 'sync') return runtime.run();
-    if (action === 'sample') return $('#sourceTrigger').click();
     if (action === 'grant') return ask('grant');
     if (action === 'help' && !$('#awInstall').hidden) return ask('install');
     if (action === 'help') { $('#awCheck').focus(); return; }
@@ -280,7 +273,6 @@
   sheet.addEventListener('close',()=>{ confirm.hidden = true; stars(); schedule(); });
   document.addEventListener('visibilitychange',()=>{ stars(); schedule(true); });
   for (const event of ['focus','timetrace-sync']) window.addEventListener(event,()=>schedule(true));
-  $('#source')?.addEventListener('change',()=>{ confirm.hidden = true; schedule(true); });
   window.activityPanel = {render,primary};
   schedule(true);
 })();

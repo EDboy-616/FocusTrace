@@ -1,6 +1,6 @@
-# HourInk Windows 桌面版 · v1.0.1
+# HourInk Windows 桌面版 · v1.0.2
 
-[更新说明](../docs/HourInk-v1.0.1.md) · [许可与素材](../docs/HourInk-许可与来源.md) · [GitHub 当前正式版](https://github.com/EDboy-616/HourInk/releases/latest)。安装包未签名。运行不要求另装 Node.js、PowerShell 或编译工具。
+[更新说明](../docs/HourInk-v1.0.2.md) · [许可与素材](../docs/HourInk-许可与来源.md) · [GitHub 当前正式版](https://github.com/EDboy-616/HourInk/releases/latest)。安装包未签名。运行不要求另装 Node.js、PowerShell 或编译工具。
 
 ## 检查更新
 
@@ -63,7 +63,7 @@
 
 ## 构建说明
 
-安装依赖后，在仓库根目录用 PowerShell 7 执行 `$env:TIMETRACE_STAGE = $null`，再运行 `npm --prefix desktop run pack:installer`。正式安装包位于 `desktop/dist/v1.0.1/installer/HourInk-Setup-1.0.1-win-x64.exe`。发布前用 `Get-FileHash -Algorithm SHA256` 核对同目录的 `.exe.sha256`。下文测试命令设置 `$env:TIMETRACE_STAGE = '1'`，候选包单独输出到 `desktop/dist/candidate/`。
+安装依赖后，在仓库根目录用 PowerShell 7 执行 `$env:TIMETRACE_STAGE = $null`，再运行 `npm --prefix desktop run pack:installer`。正式安装包位于 `desktop/dist/v1.0.2/installer/HourInk-Setup-1.0.2-win-x64.exe`。发布前用 `Get-FileHash -Algorithm SHA256` 核对同目录的 `.exe.sha256`。下文测试命令设置 `$env:TIMETRACE_STAGE = '1'`，候选包单独输出到 `desktop/dist/candidate/`。
 
 `npm --prefix desktop run pack:installer` 使用安装器文件 `desktop/dist/upstream/activitywatch-v0.14.5-windows-x86_64-setup.exe`。首次缺少文件会从官方发行地址下载。离线构建可预先放置原文件。打包和补安装前均校验 [固定 SHA-256](workers/component.cjs)。安装版附带 [上游来源与公告](tools/ActivityWatch.txt) 及 [MPL 2.0](tools/LICENSE.ActivityWatch.txt)。本机服务仅通过回环 GET 读取。
 
@@ -122,7 +122,7 @@ $env:NODE_PATH = (Resolve-Path desktop/node_modules).Path
 node scripts/check-window.mjs
 ```
 
-- `pack` 会先构建 Rust 发布版，再打包 Electron（`TIMETRACE_STAGE=1` 时输出到 `desktop/dist/candidate`）。已有同一源码的发布版时可用 `pack -- --prebuilt`。如需在长测期间另建候选包，把 `TIMETRACE_STAGE` 设为 `1`，对应原型测试和构建改用 `desktop/dist/candidate`。`pack:installer` 会运行 Rust 构建、Electron 目录打包和 NSIS 两步构建，生成 `desktop/dist/candidate/v1.0.1/installer/HourInk-Setup-1.0.1-win-x64.exe`（可加 `-- --prebuilt` 跳过 cargo）；请勿覆盖正在运行的程序。
+- `pack` 会先构建 Rust 发布版，再打包 Electron（`TIMETRACE_STAGE=1` 时输出到 `desktop/dist/candidate`）。已有同一源码的发布版时可用 `pack -- --prebuilt`。如需在长测期间另建候选包，把 `TIMETRACE_STAGE` 设为 `1`，对应原型测试和构建改用 `desktop/dist/candidate`。`pack:installer` 会运行 Rust 构建、Electron 目录打包和 NSIS 两步构建，生成 `desktop/dist/candidate/v1.0.2/installer/HourInk-Setup-1.0.2-win-x64.exe`（可加 `-- --prebuilt` 跳过 cargo）；请勿覆盖正在运行的程序。
 - `check:native`、`check:fresh`、`check:handoff` 走顶层 Rust 程序。`-LocalData` 为合成库。内存采样使用 Windows 11 x64 的私有工作集计数器。运行界面测试时尽量避免其他窗口抢焦点。
 - `check:visual` 需要保留 v0.4.0 的对照包，检查两版界面和动效（v0.5.2 起在 150% 屏上旧版速览尺寸为 340 × 302 DIP，脚本改为核对新版速览为 336 × 296 DIP，并忽略速览左上角新增的 C2 标识区域）。v0.5.3 起截图前会临时关闭速览页的指针事件并合成移动一次鼠标，清掉真实系统光标停在卡片上产生的悬停底色，避免与旧版逐像素对照时误报。其他窗口脚本使用隔离的 Electron 入口核对现有功能。`npm --prefix desktop start` 只用于单独调试 Electron。网页布局脚本依赖 Playwright，缺少 Chromium 时可用 `desktop/node_modules/.bin/playwright.cmd install chromium`。
 - 安装版沿用 `%LOCALAPPDATA%\FocusTrace\`。旧安装版与原型目录只用于迁移。开发与自动化测试使用隔离目录。包内[资源清单](main/assets.cjs)和[构建配置](tools/pack.cjs)不包含数据库、个人设置、截图、报告。官方 ActivityWatch 安装器仅随完整安装包提供。

@@ -66,13 +66,22 @@ try {
     await q.waitForSelector('#amount');
     for (let n=0;n<70 && !(await stats()).at(-1).shown.length;n++) await wait(20);
     const card=await q.evaluate(()=>({
-      animations:document.getAnimations().map(a=>a.animationName),
+      animations:document.getAnimations().map(a=>({
+        name:a.animationName, moon:a.effect.target === document.querySelector('#logo .moon'),
+        duration:a.effect.getTiming().duration, iterations:a.effect.getTiming().iterations,
+      })),
+      motion:document.documentElement.dataset.motion !== 'reduce' && matchMedia('(prefers-reduced-motion:no-preference)').matches,
       scale:getComputedStyle(document.body).transform,
       alpha:getComputedStyle(document.body).opacity,
       frame:document.documentElement.dataset.frame,
       dpi:devicePixelRatio,
     }));
-    assert.deepEqual(card.animations,[]);
+    // 只允许标志上的一次月牙动效；卡片本身从显示首帧起就应静止。
+    if (card.animations.length) {
+      assert.ok(card.motion);
+      assert.deepEqual(card.animations,[{name:'ink-tick',moon:true,duration:320,iterations:1}]);
+      await q.waitForFunction(()=>!document.getAnimations().length, null, {timeout:1000});
+    }
     assert.equal(card.scale,'none');
     assert.equal(card.alpha,'1');
     if(i%4===0) await outside();

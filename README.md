@@ -11,15 +11,15 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/EDboy-616/HourInk/releases/tag/v1.0.1"><img src="docs/images/download.svg" alt="下载 HourInk v1.0.1 Windows x64 正式版" width="142"></a>
+  <a href="https://github.com/EDboy-616/HourInk/releases/tag/v1.0.2"><img src="docs/images/download.svg" alt="下载 HourInk v1.0.2 Windows x64 正式版" width="142"></a>
   <a href="https://edboy-616.github.io/HourInk/"><img src="docs/images/website.svg" alt="在官网体验示例数据" width="102"></a>
 </p>
 
 <p align="center">
-  <a href="docs/HourInk-v1.0.1.md">v1.0.1 更新说明</a> &nbsp;·&nbsp; Windows x64 &nbsp;·&nbsp; macOS 暂未发布 &nbsp;·&nbsp; <a href="LICENSE">MIT 许可</a>
+  <a href="docs/HourInk-v1.0.2.md">v1.0.2 更新说明</a> &nbsp;·&nbsp; Windows x64 &nbsp;·&nbsp; macOS 暂未发布 &nbsp;·&nbsp; <a href="LICENSE">MIT 许可</a>
 </p>
 
-> **FocusTrace 已更名为 HourInk。** 正在使用 v0.9.5 或更早版本？请[手动下载新版](https://github.com/EDboy-616/HourInk/releases/tag/v1.0.1)，直接覆盖安装一次。无需先卸载，原有记录和设置会保留。此后可在软件内更新。
+> **FocusTrace 已更名为 HourInk。** 正在使用 v0.9.5 或更早版本？请[手动下载新版](https://github.com/EDboy-616/HourInk/releases/tag/v1.0.2)，直接覆盖安装一次。无需先卸载，原有记录和设置会保留。此后可在软件内更新。
 
 <p align="center">
   <picture>
@@ -56,7 +56,7 @@
 
 [在官网试用](https://edboy-616.github.io/HourInk/)。演示只用示例数据，不读取你的电脑记录。
 
-1. **下载 Windows x64 正式版。** [HourInk-Setup-1.0.1-win-x64.exe](https://github.com/EDboy-616/HourInk/releases/download/v1.0.1/HourInk-Setup-1.0.1-win-x64.exe) · [SHA-256 校验文件](https://github.com/EDboy-616/HourInk/releases/download/v1.0.1/HourInk-Setup-1.0.1-win-x64.exe.sha256)。安装包未签名，Windows 可能显示未知发布者。
+1. **下载 Windows x64 正式版。** [HourInk-Setup-1.0.2-win-x64.exe](https://github.com/EDboy-616/HourInk/releases/download/v1.0.2/HourInk-Setup-1.0.2-win-x64.exe) · [SHA-256 校验文件](https://github.com/EDboy-616/HourInk/releases/download/v1.0.2/HourInk-Setup-1.0.2-win-x64.exe.sha256)。安装包未签名，Windows 可能显示未知发布者。
 2. **确认记录范围。** 安装程序会准备官方 [ActivityWatch](https://activitywatch.net/)，或复用已有的兼容实例。授权后，HourInk 首次最多读取最近 48 小时的本机活动，包括窗口标题。
 3. **打开 HourInk。** 从桌面或开始菜单启动。桌面版只显示本机记录，刚开始使用时可能暂时没有数据。默认每 5 分钟同步一次，也可以右键托盘图标立即同步。
 
@@ -74,7 +74,7 @@ HourInk 是独立项目。官方 ActivityWatch 负责记录前台窗口和空闲
 <details>
 <summary><strong>记录存在哪里？怎样备份？</strong></summary>
 
-为保持档案连续，HourInk 仍将 Windows 记录保存在 `%LOCALAPPDATA%\FocusTrace\data\events.db`。按 <kbd>Ctrl</kbd> + <kbd>,</kbd> 打开设置，在「存储」里创建、校验或恢复备份。恢复前会自动备份当前记录，默认卸载时保留个人数据。
+为保持档案连续，HourInk 仍将 Windows 记录保存在 `%LOCALAPPDATA%\FocusTrace\data\events.db`。按 <kbd>Ctrl</kbd> + <kbd>,</kbd> 打开设置，在「存储」里创建、校验、恢复或删除备份。可按需开启每日自动备份，保留最近 1 至 3 份。手动备份不会自动删除。恢复前会自动备份当前记录，默认卸载时保留个人数据。
 
 界面默认隐藏窗口标题，但记录库和备份里仍可能包含文件名、网页标题等个人信息。反馈问题时，请勿上传这些文件。
 

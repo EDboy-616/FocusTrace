@@ -1,4 +1,4 @@
-HourInk 1.0.1 · ActivityWatch 0.14.5 (Windows x64, classic)
+HourInk 1.0.2 · ActivityWatch 0.14.5 (Windows x64, classic)
 HourInk is independently developed. No affiliation with or endorsement by ActivityWatch is implied.
 ActivityWatch is distributed unmodified. Copyright ActivityWatch contributors.
 Mozilla Public License 2.0, see LICENSE.ActivityWatch.txt.

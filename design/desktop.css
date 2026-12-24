@@ -224,7 +224,6 @@ html:has(dialog:modal) body { scrollbar-gutter: auto; }
 #settings { app-region:no-drag; --drawer-top:0px; }
 body:has(#settings[open]) > header { app-region:no-drag; }
 @keyframes settingsIn { from { opacity:0; transform:translateY(5px); } }
-#settings .loginControls { display:flex; align-items:center; gap:0.75rem; }
 #settings .settingNote, #settings .sheetBody small { font-size:var(--caption); color:var(--muted); line-height:1.6; }
 #settings .settingNote { margin:0.5rem 0 0.8rem; }
 #settings .option:has(.settingAction), #settings div.option { cursor:default; }
@@ -254,18 +253,32 @@ body:has(#settings[open]) > header { app-region:no-drag; }
 @container settings (max-width:26rem) {
   #settings .option:has(#releaseLabel) { grid-template-columns:auto minmax(0,1fr); }
 }
-#settings :is(#dbPath,#diagnostics,.option > span) { overflow-wrap:anywhere; }
-#settings #diagnostics { white-space:pre-line; }
+#settings :is(#diagnostics,#storagePaths,.option > span) { overflow-wrap:anywhere; }
+#settings #diagnostics { white-space:pre-line; line-height:1.65; }
+#settings .disclosure { display:inline-flex; align-items:center; gap:.5rem; padding:.5rem 0; margin-right:auto; }
+#settings .disclosure::after {
+  content:''; width:.36rem; height:.36rem; border:solid var(--muted); border-width:0 1.5px 1.5px 0;
+  transform:rotate(-45deg);
+}
+#settings .disclosure[aria-expanded=true]::after { transform:rotate(45deg); }
+#settings .storageLocations { padding-block:.4rem; }
+#settings #storagePaths small, #settings #backupWarning:not(:empty) { display:block; margin-top:.35rem; }
+#settings #backupWarning:not(:empty) { color:var(--danger); }
 #settings .serviceMessage { padding-top:0.3rem; }
-#settings :is(#aboutMessage, #copyMessage, #storageMessage):empty { display:none; }
-#settings #awState:empty { display:none; }
-#settings #awState:not(:empty) + #serviceMessage:empty { min-height:0; padding:0; }
+#settings :is(#aboutMessage,#copyMessage,#storageMessage,#storageHint,#backupWarning,#awState):empty { display:none; }
 @container settings (max-width:21rem) {
   #settings .option:has(> .settingAction) { grid-template-columns:1fr; }
-  #settings .loginControls { flex-direction:column; gap:0.4rem; }
 }
 
-/* v0.6 备份列表与内联恢复确认。 */
+/* 备份份数、类型与内联确认。 */
+#settings #backupKeep { grid-template-columns:repeat(3, minmax(3.2rem,1fr)); margin:0; }
+@container settings (max-width:24rem) {
+  #settings #retention { grid-template-columns:1fr; }
+}
+#settings .backupKind {
+  display:inline-block; padding:.1rem .4rem; border-radius:var(--item-radius);
+  color:var(--accent); background:var(--soft); font-size:var(--caption);
+}
 #settings .backupList { display:flex; flex-direction:column; gap:.45rem; margin:.2rem 0 .4rem; }
 #settings .backupEmpty { margin:0; font-size:var(--caption); color:var(--muted); }
 #settings .backupItem {
@@ -277,6 +290,8 @@ body:has(#settings[open]) > header { app-region:no-drag; }
 #settings .backupInfo strong { font-size:var(--small); font-weight:600; }
 #settings .backupInfo small { font-size:var(--caption); color:var(--muted); overflow-wrap:anywhere; }
 #settings .backupActions { display:flex; flex-wrap:wrap; gap:0.4rem; }
+#settings .backupItem:has(.backupConfirm) .backupActions { display:none; }
+#settings .backupList[inert] .backupActions { opacity:.55; }
 #settings .backupActions .settingAction { padding:0.36rem 0.62rem; }
 #settings .backupConfirm {
   --warning: #a03222;
@@ -309,7 +324,6 @@ body:has(#settings[open]) > header { app-region:no-drag; }
 #settings #awOptions > .option:first-child { border-top:0; }
 #settings #awOptions #nextSync { display:block; font-size:var(--caption); color:var(--muted); margin-top:.15rem; }
 #settings #awOptions #nextSync:empty, #settings #serviceMessage:empty { display:none; }
-#settings #diagnostics { line-height:1.65; }
 #settings #backgroundSettings > .serviceGroup:first-child { margin-bottom:0; }
 #awAdvanced .serviceGroup { justify-content:flex-start; gap:.45rem; }
 #awAdvanced #awStopHint { cursor:help; font-size:var(--size); }

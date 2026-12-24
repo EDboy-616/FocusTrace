@@ -266,7 +266,7 @@
 .orbitScale {
   padding: 0.18rem;
   gap: 0.12rem;
-  background: var(--soft);
+  background: transparent;
   border-radius: 0.65rem;
 }
 .orbitScale button {
@@ -276,9 +276,8 @@
   white-space: nowrap;
 }
 .orbitScale button[aria-pressed='true'] {
-  color: var(--accent); background: var(--bg);
-  box-shadow: 0 1px 4px rgb(36 31 79 / 9%);
-  font-weight: 600;
+  color: var(--accent); background: transparent; box-shadow: none;
+  border-radius: 0; border-bottom: 2px solid var(--accent);
 }
 .orbitStrip {
   height: 1.78rem;
@@ -321,11 +320,6 @@
 .orbitControls { gap: .5rem 1.5rem; justify-content: start; }
 .orbitCompare { font-size: var(--small); color: var(--muted); }
 .orbitRange { margin-left: auto; }
-.orbitScale { background: transparent; }
-.orbitScale button[aria-pressed=true] {
-  background: transparent; box-shadow: none;
-  border-radius: 0; border-bottom: 2px solid var(--accent);
-}
 @container orbit (max-width: 65rem) {
   .orbitShell { --orbitSide: 28%; }
   .orbitStats { height: clamp(22.8rem, var(--orbitSize), 25rem); }

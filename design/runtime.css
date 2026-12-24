@@ -68,11 +68,10 @@
   color:var(--muted); font-size:var(--small); border-radius:var(--item-radius); min-height:var(--control);
   white-space:nowrap;
 }
-.schemeSettings button:hover:not(:disabled), #syncMinutes button:hover:not(:disabled) { color:var(--accent); background:none; }
+.schemeSettings button:hover:not(:disabled), :is(#syncMinutes,#backupKeep) button:hover:not(:disabled) { color:var(--accent); background:none; }
 .schemeSettings [aria-pressed=true] {
   color:var(--accent); font-weight:700;
 }
-#syncMinutes button { text-align:center; color:var(--muted); font-weight:550; }
 @container settings (min-width:26rem) {
   #settings :is(.schemeSettings,.sizes) legend { float:left; margin:0; line-height:calc(var(--control) + 8px); }
   #settings :is(.schemeSettings,.sizes) > div { margin-left:auto; width:73%; }
@@ -147,20 +146,21 @@
 .serviceGroup { margin: 0.9rem 0 0.36rem; }
 .serviceGroup h3 { margin: 0; font-size: var(--size); font-weight: 600; }
 .serviceGroup span { font-size: var(--caption); color: var(--muted); text-align: right; }
-#syncMinutes {
+#syncMinutes, #backupKeep {
   display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
   border-radius: var(--field-radius);
   padding: 0.22rem; margin-bottom: 0.55rem;
   background: var(--soft);
   gap: 0.18rem;
 }
-#syncMinutes button {
+:is(#syncMinutes,#backupKeep) button {
+  text-align:center; color:var(--muted); font-weight:550;
   min-height: 2.12rem;
   border-radius: var(--item-radius);
   white-space: nowrap;
   font-size: var(--small);
 }
-#syncMinutes button[aria-pressed='true'] {
+:is(#syncMinutes,#backupKeep) button[aria-pressed='true'] {
   color: var(--accent); font-weight: 700;
 }
 #runtimeSettings .option:has(:disabled) { cursor: default; }

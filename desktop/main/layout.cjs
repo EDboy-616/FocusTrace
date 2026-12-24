@@ -7,14 +7,14 @@ function valid(rect) {
 }
 
 function layout(saved, displays, fallback, compact = false) {
-  const rect = saved?.bounds;
-  const display = valid(rect) && displays.find(d => d.id === saved.displayId);
+  const rect = valid(saved?.bounds) ? saved.bounds : null;
+  const display = rect && displays.find(d => d.id === saved.displayId);
   const area = (display || fallback).workArea;
   // Leave room for two snapped windows on a narrow/high-DPI desktop.
   const minWidth = Math.min(compact || area.width < 1520 ? 640 : 760, area.width);
   const minHeight = Math.min(compact ? 480 : 520, area.height);
-  const width = clamp(valid(rect) ? rect.width : 1280, minWidth, area.width);
-  const height = clamp(valid(rect) ? rect.height : 820, minHeight, area.height);
+  const width = clamp(rect?.width ?? 1280, minWidth, area.width);
+  const height = clamp(rect?.height ?? 820, minHeight, area.height);
   function position(key, size, available) {
     const left = area[key];
     const space = available - size;
@@ -31,7 +31,7 @@ function layout(saved, displays, fallback, compact = false) {
   return {
     minWidth, minHeight,
     bounds: { width, height, x: position('x', width, area.width), y: position('y', height, area.height) },
-    maximized: !!valid(rect) && saved.maximized === true,
+    maximized: !!rect && saved.maximized === true,
   };
 }
 

@@ -151,7 +151,8 @@ async function run() {
   const power = process.argv.length === 3 && process.argv[2]==='--power';
   check(power || restart || stalled || windowed || menu || process.argv.length === 2, '该测试不接受外部数据库或服务参数');
   mkdirSync(dir);
-  writeFileSync(join(dir,'tray.json'),JSON.stringify({closeAction:'tray'}));
+  // 已有库和托盘配置的隔离档案须明确选择本机记录，才能沿用原有读取授权。
+  writeFileSync(join(dir,'tray.json'),JSON.stringify({closeAction:'tray',sample:false}));
   openDb(dbFile).close();
   const initial = {automatic:true, background:!windowed, battery:true, minutes:1};
   if (menu) initial.automatic = false;

@@ -148,7 +148,7 @@ function showTrends(panel, { state, model, selectedDay: current, scope, go, chan
           if (!days[i].minutes) continue;
           const start = i;
           while (days[i + 1]?.minutes) i++;
-          let path = '';
+          let path;
           if (start === i) {
             const left = Math.max(0, x(i) - 1.6), right = Math.min(100, x(i) + 1.6);
             path = `M${left} ${high[i]} H${right} V${low[i]} H${left}`;

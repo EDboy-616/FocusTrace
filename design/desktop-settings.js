@@ -82,16 +82,23 @@
   }
   for (const id of ['#background','#desktopBattery']) if ($(id)) $('#backgroundOptions').append($(id).closest('label'));
   $('#privacySettings').innerHTML = `
-    <div class="serviceGroup"><h3>本机存储</h3><span id="dbSize"></span></div>
-    <div class="option"><div><span>数据位置</span><small id="storageHint"></small>
-      <div id="dbLocation" hidden><small id="dbPath"></small></div></div>
-      <button class="settingAction" id="openData">打开目录</button></div>
-
-    <div class="option" id="iconUsage" hidden><span>已缓存应用图标</span><span id="iconCount"></span></div>
-
-    <div class="serviceGroup"><h3>备份与恢复</h3></div>
-    <div class="settingActions"><button class="settingAction" id="createBackup" title="备份包含记录、窗口标题和图标">创建备份</button>
-      <button class="settingAction" id="openBackups">打开备份目录</button></div>
+    <div class="serviceGroup"><h3>本机存储</h3><span id="storageUsage"></span></div>
+    <div class="settingActions storageLocations">
+      <button class="disclosure" aria-controls="storagePaths" aria-expanded="false" id="showPaths" disabled>文件位置</button>
+      <button class="settingAction" id="openData" disabled>打开数据目录</button>
+      <button class="settingAction" id="openBackups" disabled>打开备份目录</button>
+    </div>
+    <div id="storagePaths" hidden><small id="dbPath"></small><small id="backupsPath"></small></div>
+    <small id="storageHint" role="status"></small>
+    <div class="serviceGroup"><h3>备份与恢复</h3>
+      <button class="settingAction" id="createBackup" title="手动备份包含窗口标题，需自行删除" disabled>创建备份</button></div>
+    <label class="option" title="数据进程启动时检查，距上次自动备份满 24 小时后创建"><span>每日自动备份</span>
+      <input type="checkbox" role="switch" id="autoBackup" disabled></label>
+    <div class="option" id="retention" hidden><span>保留份数<small>调低后立即删除多余的旧自动备份。</small></span>
+      <div id="backupKeep" role="group" aria-label="保留自动备份份数">
+        ${[1,2,3].map(n=>`<button data-keep="${n}">${n} 份</button>`).join('')}
+      </div></div>
+    <small id="backupWarning" role="status"></small>
     <div class="serviceMessage" role="status" id="storageMessage"></div>
     <div id="backupList" class="backupList" role="region" aria-label="备份列表"></div>`;
   $('#aboutSettings').innerHTML = `
@@ -104,7 +111,7 @@
         <small id="updateStatus" role="status"></small></span>
         <button class="settingAction" id="updateAction">检查更新</button></div>
       <progress id="updateProgress" aria-label="下载进度" max="100" hidden></progress>
-      <label class="option"><span>自动检查更新<small>打开主窗口时每天检查一次 GitHub，不会自动下载。</small></span>
+      <label class="option"><span>自动检查更新<small>每天打开主窗口时检查 GitHub，不自动下载。</small></span>
         <input type="checkbox" role="switch" id="autoUpdate"></label>
     </section>
     <div class="option"><span id="releaseLabel">版本更新</span>
@@ -115,111 +122,105 @@
     <section><div class="serviceGroup"><h3>开源许可与组件</h3></div>
       <p class="settingNote">HourInk · MIT · © 2026 EDboy-616<br>ActivityWatch · MPL 2.0 · © ActivityWatch contributors<br>HourInk 独立开发，未经 ActivityWatch 官方背书。<br>Windows 版随附官方原版 0.14.5，源码获取方式见安装目录 ActivityWatch.txt，其他许可见 THIRD-PARTY.txt。</p>
     </section>
-    <section><div class="serviceGroup"><h3>诊断信息</h3></div>
-      <div class="option"><span><small id="diagnostics"></small></span>
+    <section><div class="option">
+        <button class="disclosure" aria-controls="diagnostics" aria-expanded="false">诊断信息</button>
         <button class="settingAction" id="copyDiagnostic" title="仅复制版本、显示环境与连接状态">复制信息</button></div>
+      <small id="diagnostics" hidden></small>
       <div class="serviceMessage" role="status" id="copyMessage"></div>
     </section>`;
 
+  for (const button of sheet.querySelectorAll('.disclosure')) button.onclick = () => {
+    const target = document.getElementById(button.getAttribute('aria-controls'));
+    target.hidden = !target.hidden;
+    button.setAttribute('aria-expanded', !target.hidden);
+  };
   const request = (action, arg) => api.preferences(action, arg).catch(()=>({ok:false}));
   const backupTime = iso => {
     const date = new Date(iso);
     return Number.isFinite(date.getTime())
       ? `${dateKey(date)} ${pad(date.getHours())}:${pad(date.getMinutes())}` : '';
   };
-  let backups = [], pendingRestore = '', busy = false;
-  sheet.addEventListener('cancel', event => {
-    if (pendingRestore && !$('#privacySettings').hidden) {
-      event.preventDefault();
-      $('#backupList [data-backup-action="cancel"]')?.click();
+  const storageMessage = $('#storageMessage'), list = $('#backupList'), create = $('#createBackup');
+  const autoBackup = $('#autoBackup'), keep = $('#backupKeep');
+  const warnings = {
+    config:'无法读取备份设置，请检查配置目录权限。',
+    invalid:'备份设置已损坏，自动备份已暂停。请重新设置。',
+    list:'无法读取备份列表，请检查目录权限。',
+    recovery:'上次恢复中断。请将数据目录中的 restore-previous.db 移至安全位置后再恢复。',
+    cleanup:'部分旧备份未清理，请检查备份文件和权限。下次启动会重试。',
+    space:'磁盘空间不足，自动备份未完成。',
+    permission:'自动备份未完成，请检查目录权限。',
+    failed:'自动备份未完成，请检查磁盘空间和目录权限。',
+  };
+  let busy = false, settings, retryCleanup;
+  function lockStorage(locked) {
+    busy = list.inert = create.disabled = locked;
+    autoBackup.checked = !!settings?.enabled;
+    autoBackup.disabled = locked || !settings;
+    $('#retention').hidden = !autoBackup.checked;
+    for (const button of keep.children) {
+      button.disabled = locked || !autoBackup.checked;
+      button.setAttribute('aria-pressed', Number(button.dataset.keep) === (settings?.keep ?? 3));
     }
-  });
-  const storageMessage = $('#storageMessage');
-  const create = $('#createBackup');
-  async function runBackup(action, message, name) {
-    busy = create.disabled = true;
-    pendingRestore = '';
+  }
+  const actionButton = (action, text) =>
+    `<button class="settingAction" type="button" data-backup-action="${action}">${text}</button>`;
+  function renderBackups({ items, settings: prefs, warning } = {}) {
+    settings = prefs;
+    retryCleanup = warning === 'cleanup';
+    $('#backupWarning').textContent = warnings[warning] || (prefs?.invalid ? warnings.invalid : '');
+    if (!items) return list.replaceChildren();
+    list.innerHTML = items.map(item => {
+      const title = {manual:'手动', auto:'自动', 'before-restore':'恢复前'}[item.kind];
+      const meta = [item.bytes == null ? '' : (item.bytes/1048576).toFixed(2)+' MB',
+        item.events == null ? '' : item.events+' 条记录',
+        item.unavailable ? '无法读取' : item.damaged ? '已损坏' : item.verified ? '创建时已校验' : '旧版备份']
+        .filter(Boolean).join(' · ');
+      const actions = item.unavailable ? '' :
+        (item.damaged ? '' : actionButton('verify','校验') + actionButton('restore','恢复…')) +
+        (item.damaged || item.kind === 'manual' ? actionButton('delete','删除') : '');
+      return `<div class="backupItem" data-backup-item="${esc(item.name)}">
+        <div class="backupInfo"><strong><span class="backupKind">${title}</span> ${esc(backupTime(item.createdAt))}</strong><small>${esc(meta)}</small></div>
+        <div class="backupActions">${actions}</div></div>`;
+    }).join('') || '<p class="backupEmpty">还没有备份。</p>';
+  }
+  async function runBackup(action, message, arg) {
+    confirm.remove();
+    lockStorage(true);
     storageMessage.textContent = message;
-    renderBackups();
-    const result = await request(action, name);
-    busy = false;
-    create.disabled = sample;
+    const result = await request(action, arg);
+    if (action !== 'verify-backup' && !(action === 'restore' && result.ok)) {
+      const response = await request('backups');
+      renderBackups(response.data ?? {warning:'list'});
+    }
+    lockStorage(false);
     return result;
   }
-  function renderBackups() {
-    const list = $('#backupList');
-    if (sample) { list.replaceChildren(); return; }
-    if (!backups.length) {
-      list.innerHTML = '<p class="backupEmpty">还没有备份。</p>';
-      return;
-    }
-    list.innerHTML = backups.map(item => {
-      const title = item.kind === 'before-restore' ? '恢复前自动备份' : '手动备份';
-      const meta = [backupTime(item.createdAt), (item.bytes/1048576).toFixed(2)+' MB',
-        item.events == null ? '' : item.events+' 条记录', item.verified === true ? '创建时已校验' : '旧版备份']
-        .filter(Boolean).join(' · ');
-      const name = esc(item.name);
-      const actions = busy || pendingRestore === item.name ? '' :
-        `<button class="settingAction" type="button" data-backup-action="verify">校验</button>
-         <button class="settingAction" type="button" data-backup-action="restore">恢复…</button>`;
-      const confirm = pendingRestore === item.name ?
-        `<div class="backupConfirm" role="alert">
-          <span>恢复将覆盖当前记录。HourInk 会先备份现有记录，再恢复并重新载入。</span>
-          <div class="settingActions">
-            <button class="settingAction" type="button" data-backup-action="confirm">覆盖并恢复</button>
-            <button class="settingAction" type="button" data-backup-action="cancel">取消</button>
-          </div>
-        </div>` : '';
-      return `<div class="backupItem" data-backup-item="${name}">
-        <div class="backupInfo"><strong>${title}</strong><small>${esc(meta)}</small></div>
-        <div class="backupActions">${actions}</div>${confirm}</div>`;
-    }).join('');
+  async function saveSettings(enabled, count) {
+    if (busy || sample || !settings) return;
+    const result = await runBackup('backup-settings', '正在保存…', {enabled, keep:count});
+    storageMessage.textContent = result.ok ? '' : '未能保存设置，请检查配置目录权限。';
   }
-  async function loadBackups() {
-    const result = await request('backups');
-    if (sample) return;
-    if (!result.ok) {
-      $('#backupList').replaceChildren();
-      storageMessage.textContent = '暂时无法读取备份列表。';
-      return;
-    }
-    backups = result.data.items;
-    renderBackups();
-  }
-  async function storage() {
-    pendingRestore = '';
-    $('#backupList').replaceChildren();
-    const actions = [create,$('#openBackups'),$('#openData')];
-    for (const button of actions) button.disabled = true;
-    $('#dbLocation').hidden = true;
-    $('#iconUsage').hidden = true;
-    $('#dbPath').textContent = '';
+  autoBackup.onchange = () => saveSettings(autoBackup.checked, settings.keep);
+  keep.onclick = event => {
+    const count = Number(event.target.dataset.keep);
+    if (count && (count !== settings?.keep || retryCleanup)) saveSettings(true, count);
+  };
+  $('#privacyTab').onclick = async () => {
+    if (busy) return;
+    lockStorage(true);
+    storageMessage.textContent = '';
     $('#storageHint').textContent = sample ? '示例模式不可用' : '正在读取…';
-    $('#iconCount').textContent = $('#dbSize').textContent = '';
-    if (sample) {
-      storageMessage.textContent = '';
-      backups = [];
-      return;
-    }
-    const result = await request('storage');
-    if (sample) return;
-    if (!result.ok) {
-      $('#storageHint').textContent = '暂时无法读取数据库，请检查本机记录。';
-      return;
-    }
-    $('#dbPath').textContent = result.data.path;
-    $('#dbLocation').hidden = !result.data.path;
-    $('#storageHint').textContent = '';
-    $('#dbSize').textContent = (result.data.bytes / 1048576).toFixed(2)+' MB';
-    $('#iconCount').textContent = result.data.icons+' 个';
-    $('#iconUsage').hidden = false;
-    for (const button of actions) button.disabled = button === create && busy;
-    await loadBackups();
-  }
-  $('#privacyTab').onclick = storage;
-  $('#source')?.addEventListener('change', () => {
-    if (sample || !$('#privacySettings').hidden) storage();
-  });
+    const {data} = sample ? {} : await request('storage');
+    $('#showPaths').disabled = $('#openBackups').disabled = $('#openData').disabled = !data;
+    $('#dbPath').textContent = data?.path ?? '';
+    $('#backupsPath').textContent = data?.backupsPath ?? '';
+    $('#storageUsage').textContent = data ? `${(data.bytes / 1048576).toFixed(2)} MB · ${data.icons} 个缓存图标` : '';
+    if (!sample) $('#storageHint').textContent = data ? '' : '暂时无法读取数据库，请检查本机记录。';
+    renderBackups(data);
+    lockStorage(false);
+    create.disabled = !data;
+  };
   $('#aboutTab').onclick = async () => {
     $('#aboutMessage').textContent = $('#copyMessage').textContent = '';
     const result = await request('about');
@@ -299,35 +300,52 @@
     if (sample) return;
     storageMessage.textContent = result.ok && result.data.verified ?
       `备份已通过校验（${result.data.events} 条记录）` : '未能完成备份，请检查磁盘空间和目录权限。';
-    await loadBackups();
   };
-  $('#backupList').onclick = async event => {
+  // 整个列表只使用一个确认框。移到当前行即可，不重建其他条目或丢失焦点。
+  const confirm = document.createElement('div');
+  confirm.className = 'backupConfirm';
+  confirm.setAttribute('role','alert');
+  sheet.addEventListener('cancel', event => {
+    if (confirm.isConnected && !$('#privacySettings').hidden) {
+      event.preventDefault();
+      confirm.querySelector('[data-backup-action=cancel]').click();
+    }
+  });
+  list.onclick = async event => {
     const button = event.target.closest('button[data-backup-action]');
     if (!button || busy || sample) return;
-    const action = button.dataset.backupAction, name = button.closest('[data-backup-item]').dataset.backupItem;
-    const focus = key => $('#backupList [data-backup-item="' + CSS.escape(name) + '"] [data-backup-action="' + key + '"]')?.focus();
-    if (action === 'restore' || action === 'cancel') {
-      pendingRestore = action === 'restore' ? name : '';
+    const row = button.closest('[data-backup-item]'), name = row.dataset.backupItem;
+    const action = button.dataset.backupAction;
+    if (action === 'restore' || action === 'delete') {
       storageMessage.textContent = '';
-      renderBackups();
-      focus(pendingRestore ? 'cancel' : 'restore');
+      const deleting = action === 'delete';
+      confirm.dataset.action = action;
+      confirm.innerHTML = `<span>${deleting ? '将永久删除这份备份，当前记录不受影响。' : '将覆盖当前记录并重新载入。恢复前会先备份，最近 2 份会保留。'}</span>
+        <div class="settingActions">${actionButton('confirm',deleting ? '确认删除' : '覆盖并恢复')}${actionButton('cancel','取消')}</div>`;
+      row.append(confirm);
+      confirm.querySelector('[data-backup-action=cancel]').focus();
+    } else if (action === 'cancel') {
+      confirm.remove();
+      row.querySelector('[data-backup-action='+confirm.dataset.action+']').focus();
     } else if (action === 'verify') {
       const result = await runBackup('verify-backup', '正在校验备份…', name);
-      if (sample) return;
       storageMessage.textContent = result.ok ?
         `备份校验通过（${result.data.events} 条记录）。` : '备份校验未通过，请检查备份文件。';
-      renderBackups();
-      focus('verify');
-    } else if (action === 'confirm' && name && pendingRestore === name) {
-      const result = await runBackup('restore', '正在校验备份并恢复…', name);
+      button.focus();
+    } else if (action === 'confirm' && confirm.parentElement === row) {
+      const deleting = confirm.dataset.action === 'delete';
+      const result = deleting ? await runBackup('delete-backup', '正在删除备份…', name) :
+        await runBackup('restore', '正在校验备份并恢复…', name);
       if (!result.ok) {
-        if (sample) return;
-        storageMessage.textContent = result.error?.code === 'UNAVAILABLE' ?
-          '正在处理其他任务，请稍后重试。' : '未能确认恢复结果，请检查当前记录和恢复前的备份。';
-        return loadBackups();
+        storageMessage.textContent = result.error?.code === 'UNAVAILABLE' ? '正在处理其他任务，请稍后重试。' :
+          deleting ? '未能删除备份，请检查目录权限。' : '未能确认恢复结果，请检查当前记录和恢复前的备份。';
+      } else if (deleting) {
+        storageMessage.textContent = '已删除备份。';
+        create.focus();
+      } else {
+        try { sessionStorage.setItem('timetrace.restoreNotice', `已从备份恢复 ${result.data.events} 条记录`); } catch {}
+        location.reload();
       }
-      try { sessionStorage.setItem('timetrace.restoreNotice', `已从备份恢复 ${result.data.events} 条记录`); } catch {}
-      location.reload();
     }
   };
   for (const [id,action,label,success] of [

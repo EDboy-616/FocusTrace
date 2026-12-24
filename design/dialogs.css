@@ -9,7 +9,7 @@ dialog {
   color: inherit;
   font-variant-numeric: tabular-nums;
 }
-dialog > :is(.row, .reportHead, .searchField, .sheetHead, .sheetFoot, #appMatches) { overflow: hidden; }
+dialog > :is(.row, .reportHead, .searchField, .sheetHead, #appMatches) { overflow: hidden; }
 dialog > * { min-width: 0; scrollbar-gutter: stable; scrollbar-width: thin; }
 #analysisBody, .reportHead, #settings > :not(.pickerPanel) {
   padding-inline: var(--panel-pad) var(--panel-end);

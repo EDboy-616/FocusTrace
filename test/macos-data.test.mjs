@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { localDate } from '../src/aw-importer/calendar.mjs';
 import { dayData } from '../src/aw-importer/day.mjs';
-import { localBuckets, syncInterval } from '../src/aw-importer/source.mjs';
+import { hostName, localBuckets, syncInterval } from '../src/aw-importer/source.mjs';
 import { openDb, runSync } from '../src/aw-importer/sync.mjs';
 import { createDataService } from '../src/data-service.mjs';
 import { querySummary } from '../desktop/workers/summary-cache.cjs';
@@ -292,6 +292,46 @@ test('同一批漏记有稳定的缺口标识，新缺口改变标识，重查�
   assert.equal(retry(), undefined);
   assert.deepEqual(dayData(db, second, tz).events, [[0, 1, 'Safari'], [2, 3, '备忘录'], [62, 63, 'Safari']]);
   unchanged(await sync());
+});
+
+test('速览只取两日，保留跨入昨日的窗口、跨午夜重叠和估算', t => {
+  const db = memory(t);
+  const midnight = at(2), yesterday = midnight - 1440 * minute;
+  const put = db.prepare('INSERT INTO events(ts_start,ts_end,exe) VALUES(?,?,?)');
+  put.run(iso(yesterday - minute), iso(yesterday + minute), 'one.exe');
+  put.run(iso(midnight - minute), iso(midnight + minute), 'two.exe');
+  put.run(iso(midnight - 1000), iso(midnight + 1000), 'three.exe');
+  const sample = db.prepare('INSERT INTO sampling(host,s,e,exe) VALUES(?,?,?,?)');
+  sample.run(hostName, yesterday - minute, at(10), '');
+  sample.run(hostName, yesterday + minute, yesterday + minute + 500, 'one.exe');
+  sample.run(hostName, at(3), at(3) + 800, 'two.exe');
+  db.prepare("INSERT INTO sync_state VALUES('confirmed_until',?)").run(iso(at(8)));
+  const service = createDataService(db);
+  const prior = service.day({ date:first, tz }), current = service.day({ date:second, tz });
+  for (const estimates of [false, true]) {
+    const result = querySummary(service, localDate, summarize, tz, estimates, at(9));
+    assert.deepEqual(result, summarize(current, prior, estimates));
+    assert.equal(result.total, minute + (estimates ? 800 : 0));
+    assert.equal(result.delta, estimates ? 300 : 0);
+  }
+});
+
+test('速览共用一组只读查询，在跳过整个自然日时与两次单日读取一致', t => {
+  const db = memory(t), zone = 'Pacific/Apia', now = Date.parse('2011-12-31T12:00:00+14:00');
+  const date = localDate(now,zone);
+  db.prepare("INSERT INTO events(ts_start,ts_end,exe,host,sync_source) VALUES(?,?,?,'','aw')")
+    .run('2011-12-30T09:58:00Z','2011-12-30T10:02:00Z','editor.exe');
+  const service = createDataService(db);
+  const current = service.day({date,tz:zone});
+  const prior = service.day({date:localDate(current.startMs-1,zone),tz:zone});
+  assert.equal(prior.date,'2011-12-29');
+  assert.equal(current.events.length,1);
+  const query = t.mock.method(db,'prepare');
+  for (const estimates of [false,true]) {
+    query.mock.resetCalls();
+    assert.deepEqual(querySummary(service,localDate,summarize,zone,estimates,now),summarize(current,prior,estimates));
+    assert.equal(query.mock.calls.filter(c=>/SELECT/i.test(c.arguments[0])).length,3);
+  }
 });
 
 for (const [date, midnight, hours] of [

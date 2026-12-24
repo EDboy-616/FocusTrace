@@ -1,7 +1,7 @@
 1 ICON "../../desktop/icons/hourink.ico"
 1 VERSIONINFO
-FILEVERSION 1,0,1,0
-PRODUCTVERSION 1,0,1,0
+FILEVERSION 1,0,2,0
+PRODUCTVERSION 1,0,2,0
 FILEOS 0x40004
 FILETYPE 1
 BEGIN
@@ -12,9 +12,9 @@ BEGIN
       VALUE "CompanyName", "EDboy-616"
       VALUE "LegalCopyright", "Copyright (c) 2026 EDboy-616"
       VALUE "FileDescription", "HourInk"
-      VALUE "FileVersion", "1.0.1"
+      VALUE "FileVersion", "1.0.2"
       VALUE "ProductName", "HourInk"
-      VALUE "ProductVersion", "1.0.1"
+      VALUE "ProductVersion", "1.0.2"
     END
   END
   BLOCK "VarFileInfo"

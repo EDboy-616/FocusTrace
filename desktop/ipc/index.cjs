@@ -30,7 +30,7 @@ module.exports = function register(contract, current, openMain, data, tray, pref
   });
   const demo = event => new URL(event.senderFrame.url).searchParams.has('demo');
   ipcMain.handle('window.desktop', (event, prefs) =>
-    tray && sender(event) ? tray.settings(prefs, demo(event)) : contract.error('FORBIDDEN'));
+    tray && sender(event) ? tray.settings(prefs) : contract.error('FORBIDDEN'));
 
   function handle(method, run) {
     ipcMain.handle(method, async (event, ...args) => {

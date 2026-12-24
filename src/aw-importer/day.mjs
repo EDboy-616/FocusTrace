@@ -41,9 +41,10 @@ function byDay(rows) {
   };
 }
 
-// 统计还需前日数据。标题检索仅读请求范围，不取估算或前日标题。
-export function createRangeReader(db, first, last, search = false, host = hostName, titles = search) {
-  const from = search ? first.startMs : first.prevStartMs;
+// 速览已单独读取昨日。仅完整日统计需要为每一天再向前取一日。
+export function createRangeReader(db, first, last, { search = false, summary = false, host = hostName, titles = search } = {}) {
+  const since = bounds => search || summary ? bounds.startMs : bounds.prevStartMs;
+  const from = since(first);
   const hint = orderHint(db, from, last.endMs);
   const windows = byDay(query(db, from, last.endMs, host, titles, hint));
   const samples = !search && byDay(db
@@ -51,23 +52,26 @@ export function createRangeReader(db, first, last, search = false, host = hostNa
     .all(host, last.endMs, from));
   return (date) => {
     const bounds = dayBounds(date, first.timeZone);
-    const { startMs, prevStartMs, endMs } = bounds;
-    const rows = windows(search ? startMs : prevStartMs, endMs);
+    const { startMs, endMs } = bounds;
+    const start = since(bounds);
+    const rows = windows(start, endMs);
     const { events, yesterdayMs, overlapMs } = measure(bounds, rows, titles);
-    if (search) return { ...bounds, events };
-    const sampling = samples(prevStartMs, endMs);
-    return {
-      ...bounds, events,
-      sampling: daySampling(sampling, bounds, events),
-      yesterdayHasEstimates: !yesterdayMs && sampling.some(row => row.exe && row.s < startMs),
-      overlapMs, yesterday: yesterdayMs / 60000,
-    };
+    const day = { ...bounds, events };
+    if (search) return day;
+    const sampling = samples(start, endMs);
+    day.sampling = daySampling(sampling, bounds, events);
+    if (!summary) {
+      day.yesterdayHasEstimates = !yesterdayMs && sampling.some(row => row.exe && row.s < startMs);
+      day.overlapMs = overlapMs;
+      day.yesterday = yesterdayMs / 60000;
+    }
+    return day;
   };
 }
 
 export function dayData(db, date, timeZone, titles = false, host = hostName) {
   const bounds = dayBounds(date, timeZone);
-  return createRangeReader(db, bounds, bounds, false, host, titles)(date);
+  return createRangeReader(db, bounds, bounds, { host, titles })(date);
 }
 
 function totalMs(rows, from, to) {
